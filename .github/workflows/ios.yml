@@ -1,11 +1,9 @@
 name: iOS build (remote, no Mac needed locally)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
