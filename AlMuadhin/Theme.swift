@@ -136,7 +136,7 @@ struct DrawnIcon: View {
             }
             _ = style
             if filled { drawFilled(ctx: &ctx, size: size, X: X, Y: Y, P: P, scale: scale,
-                                   line: line, polyFill: polyFill, fill: fill, rrect: rrect); return }
+                                   rrect: rrect); return }
             switch kind {
             case "home":
                 poly(false, [6,23, 24,8, 42,23]); poly(false, [11,20, 11,40, 37,40, 37,20])
@@ -304,9 +304,6 @@ struct DrawnIcon: View {
     private func drawFilled(ctx: inout GraphicsContext, size: CGSize,
                             X: (CGFloat) -> CGFloat, Y: (CGFloat) -> CGFloat,
                             P: (CGFloat, CGFloat) -> CGPoint, scale: CGFloat,
-                            line: (CGFloat, CGFloat, CGFloat, CGFloat) -> Void,
-                            polyFill: ([CGFloat], Color?) -> Void,
-                            fill: (Path, Color?) -> Void,
                             rrect: (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) -> Path) {
         ctx.drawLayer { layer in
         func fillL(_ path: Path, _ c: Color?) { layer.fill(path, with: .color(c ?? color)) }
@@ -373,6 +370,5 @@ struct DrawnIcon: View {
             fillL(Path(ellipseIn: CGRect(x: X(7.5), y: Y(7.5), width: 33*scale, height: 33*scale)), nil)
         }
         }
-        _ = line
     }
 }
