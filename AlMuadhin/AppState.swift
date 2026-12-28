@@ -63,8 +63,8 @@ final class AppState: ObservableObject {
         english = d.bool(forKey: "english")
         fontScale = d.object(forKey: "fontScale") as? Double ?? 1.0
         accessibility = d.bool(forKey: "a11y")
-        accentHex = d.string(forKey: "accent") ?? "#C9AD7A"
-        if accentHex == "#1B4F9C" { accentHex = "#C9AD7A" }
+        let storedAccent = d.string(forKey: "accent") ?? "#C9AD7A"
+        accentHex = storedAccent == "#1B4F9C" ? "#C9AD7A" : storedAccent
         customHeader = d.bool(forKey: "customHeader")
         headerHex = d.string(forKey: "headerHex") ?? "#1B4F9C"
         bgHex = d.string(forKey: "bgHex") ?? ""
