@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import WebKit
 
 func fmtTime(_ date: Date, tz: TimeZone, english: Bool) -> String {
@@ -385,7 +386,7 @@ struct CalendarView: View {
     var body: some View {
         let now = Date()
         let todayH = Hijri.from(date: now, timeZone: state.timeZone, adjust: state.hijriAdjust)
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = state.timeZone
+        let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = state.timeZone; return c }()
         let base = cal.date(byAdding: .month, value: monthOffset, to: now) ?? now
 
         VStack(spacing: 12) {
