@@ -32,9 +32,6 @@ final class AppState: ObservableObject {
     @Published var adhanSound: Bool { didSet { d.set(adhanSound, forKey: "adhanSound") } }
     @Published var fajrAlarmEnabled: Bool { didSet { d.set(fajrAlarmEnabled, forKey: "fajrAlarm") } }
     @Published var fajrAlarmMinutes: Int { didSet { d.set(fajrAlarmMinutes, forKey: "fajrAlarmMin") } }
-    /// الصامت التلقائي: iOS لا يسمح بتغيير رنين الجهاز؛ البديل إشعارات هادئة + تركيز.
-    @Published var silentEnabled: Bool { didSet { d.set(silentEnabled, forKey: "silent") } }
-    @Published var silentMinutes: Int { didSet { d.set(silentMinutes, forKey: "silentMin") } }
 
     @Published var updateBanner: (version: String, url: URL)? = nil
     @Published var remoteMessage: RemoteMsg? = nil
@@ -73,8 +70,6 @@ final class AppState: ObservableObject {
         adhanSound = d.object(forKey: "adhanSound") as? Bool ?? true
         fajrAlarmEnabled = d.object(forKey: "fajrAlarm") as? Bool ?? true
         fajrAlarmMinutes = d.object(forKey: "fajrAlarmMin") as? Int ?? 5
-        silentEnabled = d.object(forKey: "silent") as? Bool ?? true
-        silentMinutes = d.object(forKey: "silentMin") as? Int ?? 40
     }
 
     func snapshot() -> WidgetSnapshot {

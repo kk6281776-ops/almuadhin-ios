@@ -57,20 +57,12 @@ struct SettingsView: View {
                                 in: 0...60)
                     }
                 }
-                Section(state.t("منبه الفجر والصامت", "Fajr alarm & silent")) {
+                Section(state.t("منبه الفجر", "Fajr alarm")) {
                     Toggle(state.t("منبه قبل الفجر", "Alarm before Fajr"),
                            isOn: $state.fajrAlarmEnabled)
                     Stepper(state.t("قبل الفجر بـ\(state.fajrAlarmMinutes) دقائق",
                                     "\(state.fajrAlarmMinutes) min before Fajr"),
                             value: $state.fajrAlarmMinutes, in: 1...120)
-                    Toggle(state.t("الصامت التلقائي وقت الصلاة", "Auto-silent at prayer"),
-                           isOn: $state.silentEnabled)
-                    Stepper(state.t("مدة الصامت: \(state.silentMinutes) دقيقة",
-                                    "Silent duration: \(state.silentMinutes) min"),
-                            value: $state.silentMinutes, in: 5...120, step: 5)
-                    Text(state.t("آيفون ما يسمح للتطبيق يغيّر رنين الجوال. البديل: فعّل «التركيز» المجدول أو اختصارًا في تطبيق الاختصارات وقت الصلاة، والتطبيق يرسل إشعاراته بصوت قصير فقط.",
-                                 "iPhone does not let apps change the ringer. Use a scheduled Focus or a Shortcut at prayer time instead."))
-                        .font(.caption).foregroundColor(Theme.muted)
                 }
                 Section(state.t("الواجهة", "Interface")) {
                     Picker(state.t("اللغة", "Language"), selection: $state.english) {
@@ -239,8 +231,8 @@ struct AboutView: View {
                     .font(.caption)
             }
             Section(state.t("حدود آيفون", "iPhone limits")) {
-                Text(state.t("صوت إشعار الأذان تكبير قصير (حد آبل 30 ثانية). الأذان الكامل يعمل داخل التطبيق إذا فتحته، ويُقفل بزر الصوت. الصامت التلقائي غير ممكن في آيفون؛ استخدم التركيز المجدول.",
-                             "Notification adhan is a short takbir (Apple 30s limit). Full adhan plays in-app and volume buttons stop it. Auto-silent is not possible on iPhone; use scheduled Focus."))
+                Text(state.t("صوت إشعار الأذان تكبير قصير (حد آبل 30 ثانية). الأذان الكامل يعمل داخل التطبيق إذا فتحته، ويُقفل بزر الصوت.",
+                             "Notification adhan is a short takbir (Apple 30s limit). Full adhan plays in-app and volume buttons stop it."))
                     .font(.caption)
             }
         }
