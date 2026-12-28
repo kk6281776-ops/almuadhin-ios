@@ -61,9 +61,11 @@ final class AppState: ObservableObject {
         hijriAdjust = d.integer(forKey: "hijriAdjust")
         iqama = (d.array(forKey: "iqama") as? [Int]) ?? [25, 15, 15, 10, 15]
         english = d.bool(forKey: "english")
-        fontScale = d.object(forKey: "fontScale") as? Double ?? 1.0
-        accessibility = d.bool(forKey: "a11y")
-        appFontScale = CGFloat(fontScale * (accessibility ? 1.18 : 1))
+        let storedFontScale = d.object(forKey: "fontScale") as? Double ?? 1.0
+        let storedAccessibility = d.bool(forKey: "a11y")
+        fontScale = storedFontScale
+        accessibility = storedAccessibility
+        appFontScale = CGFloat(storedFontScale * (storedAccessibility ? 1.18 : 1))
         let storedAccent = d.string(forKey: "accent") ?? "#C9AD7A"
         accentHex = storedAccent == "#1B4F9C" ? "#C9AD7A" : storedAccent
         customHeader = d.bool(forKey: "customHeader")
