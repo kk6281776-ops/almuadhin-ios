@@ -39,7 +39,6 @@ final class AppState: ObservableObject {
     @Published var updateBanner: (version: String, url: URL)? = nil
     @Published var remoteMessage: RemoteMsg? = nil
     @Published var showWhatsNew = false
-    @Published var weatherText: String? = nil
 
     struct RemoteMsg: Identifiable { let id: String; let title: String; let text: String }
 
@@ -64,7 +63,8 @@ final class AppState: ObservableObject {
         english = d.bool(forKey: "english")
         fontScale = d.object(forKey: "fontScale") as? Double ?? 1.0
         accessibility = d.bool(forKey: "a11y")
-        accentHex = d.string(forKey: "accent") ?? "#1B4F9C"
+        accentHex = d.string(forKey: "accent") ?? "#C9AD7A"
+        if accentHex == "#1B4F9C" { accentHex = "#C9AD7A" }
         customHeader = d.bool(forKey: "customHeader")
         headerHex = d.string(forKey: "headerHex") ?? "#1B4F9C"
         bgHex = d.string(forKey: "bgHex") ?? ""

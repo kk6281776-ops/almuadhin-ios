@@ -17,7 +17,7 @@ struct SettingsView: View {
                         HStack {
                             Text(state.t("اختيار المدينة", "Choose city"))
                             Spacer()
-                            Text(state.city).foregroundColor(.secondary)
+                            Text(state.city).foregroundColor(Theme.muted)
                         }
                     }
                     Picker(state.t("طريقة الحساب", "Calculation method"), selection: $state.methodID) {
@@ -44,7 +44,7 @@ struct SettingsView: View {
                            isOn: $state.fullAdhan)
                     Text(state.t("الإشعار بصوت تكبير قصير. إذا فتحت الإشعار أو التطبيق مفتوح يكمل الأذان داخل التطبيق ويُقفل بزر رفع أو خفض الصوت.",
                                  "Notification plays a short takbir. Opening it, or having the app open, continues the adhan in-app; volume buttons stop it."))
-                        .font(.caption).foregroundColor(.secondary)
+                        .font(.caption).foregroundColor(Theme.muted)
                     Button(state.t("تجربة الأذان", "Test adhan")) {
                         AdhanPlayer.shared.play(state: state, prayerIndex: 0)
                     }
@@ -70,7 +70,7 @@ struct SettingsView: View {
                             value: $state.silentMinutes, in: 5...120, step: 5)
                     Text(state.t("آيفون ما يسمح للتطبيق يغيّر رنين الجوال. البديل: فعّل «التركيز» المجدول أو اختصارًا في تطبيق الاختصارات وقت الصلاة، والتطبيق يرسل إشعاراته بصوت قصير فقط.",
                                  "iPhone does not let apps change the ringer. Use a scheduled Focus or a Shortcut at prayer time instead."))
-                        .font(.caption).foregroundColor(.secondary)
+                        .font(.caption).foregroundColor(Theme.muted)
                 }
                 Section(state.t("الواجهة", "Interface")) {
                     Picker(state.t("اللغة", "Language"), selection: $state.english) {
@@ -98,7 +98,7 @@ struct SettingsView: View {
                     } else {
                         Text(state.t("الرأس نهاري هادي من الشروق وليلي من المغرب.",
                                      "Header is calm daylight from sunrise, night from Maghrib."))
-                            .font(.caption).foregroundColor(.secondary)
+                            .font(.caption).foregroundColor(Theme.muted)
                     }
                 }
                 Section {
@@ -106,7 +106,18 @@ struct SettingsView: View {
                     NavigationLink(state.t("عن التطبيق", "About")) { AboutView() }
                 }
             }
-            .navigationTitle(state.t("الإعدادات", "Settings"))
+            .scrollContentBackground(.hidden)
+            .background(Theme.bg)
+            .foregroundColor(Theme.text)
+            .tint(Theme.gold)
+            .navigationBarHidden(true)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Text(state.t("الإعدادات", "Settings"))
+                    .font(.system(size: 28, weight: .bold)).foregroundColor(Theme.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Theme.bg)
+            }
             .onDisappear { state.refreshAll() }
         }
     }
@@ -115,7 +126,7 @@ struct SettingsView: View {
 struct ColorRow: View {
     let title: String
     @Binding var hex: String
-    private let presets = ["#1B4F9C", "#0E7C5B", "#7A4FA3", "#B3541E", "#8C1D40", "#2F5D50"]
+    private let presets = ["#C9AD7A", "#D9A441", "#F5F0E6", "#7FB3E8", "#6FCF97", "#B79CED", "#F0A6C0", "#6FD3D0"]
     var body: some View {
         HStack {
             Text(title)
@@ -158,7 +169,7 @@ struct CityPickerView: View {
         HStack {
             Text(state.english ? p.nameEn : p.nameAr)
             Spacer()
-            Text(p.tz).font(.caption).foregroundColor(.secondary)
+            Text(p.tz).font(.caption).foregroundColor(Theme.muted)
         }
     }
     private func choose(_ p: Place) {
@@ -179,7 +190,7 @@ struct FeedbackView: View {
         VStack(spacing: 14) {
             Text(state.t("اكتب ملاحظتك أو المشكلة اللي واجهتك، وتوصلنا بدون ما يظهر عنوان.",
                          "Write your note or problem; it reaches us privately."))
-                .font(.subheadline).foregroundColor(.secondary)
+                .font(.subheadline).foregroundColor(Theme.muted)
             TextEditor(text: $note)
                 .frame(minHeight: 160)
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.4)))

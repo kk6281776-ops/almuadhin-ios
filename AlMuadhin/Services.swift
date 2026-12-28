@@ -181,36 +181,6 @@ final class AdhanPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) { stop() }
 }
 
-// MARK: - الطقس (Open-Meteo، نفس مصدر أندرويد)
-enum WeatherService {
-    static func fetch(state: AppState) {
-        let urlStr = "https://api.open-meteo.com/v1/forecast?latitude=\(state.lat)"
-            + "&longitude=\(state.lng)&current=temperature_2m,weather_code"
-        guard let url = URL(string: urlStr) else { return }
-        URLSession.shared.dataTask(with: url) { data, _, _ in
-            guard let data,
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let cur = obj["current"] as? [String: Any],
-                  let temp = cur["temperature_2m"] as? Double,
-                  let code = cur["weather_code"] as? Int else { return }
-            let icon: String
-            switch code {
-            case 0: icon = "☀️"
-            case 1, 2: icon = "🌤️"
-            case 3: icon = "☁️"
-            case 45, 48: icon = "🌫️"
-            case 51...67, 80...82: icon = "🌧️"
-            case 71...77, 85, 86: icon = "🌨️"
-            case 95...99: icon = "⛈️"
-            default: icon = "🌡️"
-            }
-            DispatchQueue.main.async {
-                state.weatherText = "\(icon) \(Int(temp.rounded()))°"
-            }
-        }.resume()
-    }
-}
-
 // MARK: - تحديث + رسالة منبثقة عن بعد من نفس muezzin-version.json
 final class RemoteService {
     static let shared = RemoteService()
