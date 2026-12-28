@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// عامل حجم خط التطبيق كما أندرويد: خيار «حجم الخط» (0.9/1/1.15/1.3)
+/// مضروبًا في عامل «أصحاب الهمم» 1.18، يطبَّق على نصوص التطبيق كلها.
+/// خط المصحف المضبوط بأزراره +/− لا يتأثر به كما أندرويد.
+var appFontScale: CGFloat = 1
+func fs(_ size: CGFloat) -> CGFloat { size * appFontScale }
+
 /// لوحة أندرويد 1.46 الحرفية (BgTheme البني الداكن + Accent ذهبي هادئ).
 enum Theme {
     static let bg = Color(red: 20/255, green: 14/255, blue: 8/255)

@@ -60,7 +60,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Text(state.t("الإعدادات", "Settings"))
-                        .font(.system(size: 28, weight: .bold))
+                        .font(.system(size: fs(28), weight: .bold))
                         .foregroundColor(Theme.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
@@ -87,7 +87,7 @@ struct SettingsView: View {
     private var languageCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(state.t("اللغة / Language 🌐", "Language / اللغة 🌐"))
-                .font(.system(size: 19, weight: .bold)).foregroundColor(Theme.gold)
+                .font(.system(size: fs(19), weight: .bold)).foregroundColor(Theme.gold)
             HStack(spacing: 10) {
                 chip("العربية", selected: !state.english) { state.english = false }
                 chip("English", selected: state.english) { state.english = true }
@@ -105,7 +105,7 @@ struct SettingsView: View {
         ]
         return VStack(alignment: .leading, spacing: 10) {
             Text(state.t("حجم الخط 🔤", "Font size 🔤"))
-                .font(.system(size: 19, weight: .bold)).foregroundColor(Theme.gold)
+                .font(.system(size: fs(19), weight: .bold)).foregroundColor(Theme.gold)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10),
                                 GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(levels, id: \.value) { level in
@@ -118,7 +118,7 @@ struct SettingsView: View {
             }
             Text(state.t("يطبَّق على نصوص التطبيق كلها ويُحفظ. خط المصحف يُضبط من داخل المصحف بأزرار الخط +/−.",
                          "Applies to all app text and is saved. The mushaf font is set inside the mushaf with its +/− buttons."))
-                .font(.system(size: 13)).foregroundColor(Theme.muted)
+                .font(.system(size: fs(13))).foregroundColor(Theme.muted)
         }
         .androidCard()
     }
@@ -129,10 +129,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(state.t("أصحاب الهمم ♿", "Accessibility ♿"),
                    isOn: $state.accessibility)
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: fs(17), weight: .bold))
             Text(state.t("خط أكبر وتباين أعلى وأزرار ومناطق لمس أكبر، وزر سماع المواقيت هنا داخل بطاقة أصحاب الهمم فقط.",
                          "Larger text, higher contrast and bigger buttons and touch areas; hearing the prayer times lives only in this card."))
-                .font(.system(size: 14)).foregroundColor(Theme.muted)
+                .font(.system(size: fs(14))).foregroundColor(Theme.muted)
             if state.accessibility {
                 AndroidButton(title: state.t("🔊 سماع المواقيت", "🔊 Hear prayer times")) {
                     SpeechService.speakTimes(state: state)
@@ -142,7 +142,7 @@ struct SettingsView: View {
                 }
                 Text(state.t("يوقفه أيضًا زر رفع الصوت أو خفضه.",
                              "The volume buttons also stop it."))
-                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
             }
         }
         .androidCard()
@@ -153,7 +153,7 @@ struct SettingsView: View {
                       action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: fontSize, weight: selected ? .bold : .regular))
+                .font(.system(size: fs(fontSize), weight: selected ? .bold : .regular))
                 .foregroundColor(selected ? Theme.inkOnGold : Theme.text)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity)
@@ -177,16 +177,16 @@ struct SettingsView: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(option.title)
-                        .font(.system(size: 19, weight: .bold))
+                        .font(.system(size: fs(19), weight: .bold))
                         .foregroundColor(Theme.text)
                         .multilineTextAlignment(.leading)
                     Text(option.sub)
-                        .font(.system(size: 13)).foregroundColor(Theme.muted)
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
                 Text(state.english ? "›" : "‹")
-                    .font(.system(size: 26, weight: .bold))
+                    .font(.system(size: fs(26), weight: .bold))
                     .foregroundColor(Theme.gold)
             }
             .androidCard()
@@ -208,7 +208,7 @@ struct SettingsScreen<Content: View>: View {
             HStack(spacing: 10) {
                 Button { dismiss() } label: {
                     Text(state.t("↩ رجوع", "↩ Back"))
-                        .font(.system(size: 16)).foregroundColor(Theme.text)
+                        .font(.system(size: fs(16))).foregroundColor(Theme.text)
                         .padding(.horizontal, 14).padding(.vertical, 9)
                         .background(Theme.soft)
                         .overlay(RoundedRectangle(cornerRadius: 14)
@@ -217,7 +217,7 @@ struct SettingsScreen<Content: View>: View {
                 }
                 .buttonStyle(.plain)
                 Text(title)
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.system(size: fs(24), weight: .bold))
                     .foregroundColor(Theme.text)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
@@ -258,7 +258,7 @@ struct LocationSettingsView: View {
                     }
                 Text(state.t("عند تفعيل GPS تُحدَّد أقرب مدينة ودولتها من بيانات التطبيق، وتُستنتج منها طريقة الحساب والمنطقة الزمنية. واختيار مدينة يدويًا يوقف GPS.",
                              "With GPS on, the nearest city and its country come from the app data, giving the calculation method and time zone. Choosing a city manually turns GPS off."))
-                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 Divider().background(Theme.stroke)
                 NavigationLink {
                     CityPickerView()
@@ -307,7 +307,7 @@ struct AdhanSettingsView: View {
                        isOn: $state.fullAdhan)
                 Text(state.t("الإشعار بصوت تكبير قصير. إذا فتحت الإشعار أو التطبيق مفتوح يكمل الأذان داخل التطبيق ويُقفل بزر رفع أو خفض الصوت.",
                              "Notification plays a short takbir. Opening it, or having the app open, continues the adhan in-app; volume buttons stop it."))
-                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 AndroidButton(title: state.t("تجربة الأذان", "Test adhan")) {
                     AdhanPlayer.shared.play(state: state, prayerIndex: 0)
                 }
@@ -367,7 +367,7 @@ struct InterfaceSettingsView: View {
                 } else {
                     Text(state.t("الرأس نهاري هادي من الشروق وليلي من المغرب.",
                                  "Header is calm daylight from sunrise, night from Maghrib."))
-                        .font(.system(size: 13)).foregroundColor(Theme.muted)
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 }
             }
         }
@@ -446,7 +446,7 @@ struct FeedbackView: View {
             SettingsCard {
                 Text(state.t("اكتب ملاحظتك أو المشكلة اللي واجهتك، وتوصلنا بدون ما يظهر عنوان.",
                              "Write your note or problem; it reaches us privately."))
-                    .font(.system(size: 14)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(14))).foregroundColor(Theme.muted)
                 TextEditor(text: $note)
                     .frame(minHeight: 160)
                     .scrollContentBackground(.hidden)
@@ -475,7 +475,7 @@ struct FeedbackView: View {
                 .disabled(sending || note.trimmingCharacters(in: .whitespaces).isEmpty)
                 .opacity(sending || note.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
                 if let result {
-                    Text(result).font(.system(size: 15)).foregroundColor(Theme.gold)
+                    Text(result).font(.system(size: fs(15))).foregroundColor(Theme.gold)
                 }
             }
         }
@@ -495,22 +495,22 @@ struct AboutView: View {
             }
             SettingsCard {
                 Text(state.t("المصادر", "Sources"))
-                    .font(.system(size: 17, weight: .bold)).foregroundColor(Theme.gold)
+                    .font(.system(size: fs(17), weight: .bold)).foregroundColor(Theme.gold)
                 Text("نص المصحف: مشروع تنزيل Tanzil (tanzil.net) — CC BY 3.0")
-                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 Text(state.t("بيانات المدن GeoNames بترخيص CC BY 4.0، وأسماء الدول العربية من Unicode CLDR.",
                              "City data GeoNames CC BY 4.0; Arabic country names from Unicode CLDR."))
-                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 Text(state.t("الفتاوى تُعرض مباشرة من المواقع الرسمية مع رابط الأصل، ولا تُنسخ داخل التطبيق.",
                              "Fatwas are displayed directly from official sites with original links."))
-                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
             }
             SettingsCard {
                 Text(state.t("حدود آيفون", "iPhone limits"))
-                    .font(.system(size: 17, weight: .bold)).foregroundColor(Theme.gold)
+                    .font(.system(size: fs(17), weight: .bold)).foregroundColor(Theme.gold)
                 Text(state.t("صوت إشعار الأذان تكبير قصير (حد آبل 30 ثانية). الأذان الكامل يعمل داخل التطبيق إذا فتحته، ويُقفل بزر الصوت.",
                              "Notification adhan is a short takbir (Apple 30s limit). Full adhan plays in-app and volume buttons stop it."))
-                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
             }
         }
     }

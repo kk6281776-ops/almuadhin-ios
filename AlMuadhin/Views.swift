@@ -1,6 +1,5 @@
 import SwiftUI
 import Combine
-import WebKit
 
 func fmtTime(_ date: Date, tz: TimeZone, english: Bool) -> String {
     let f = DateFormatter()
@@ -23,7 +22,7 @@ struct AndroidButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: fontSize, weight: gold ? .bold : .regular))
+                .font(.system(size: fs(fontSize), weight: gold ? .bold : .regular))
                 .foregroundColor(gold ? Theme.inkOnGold : Theme.text)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 10).padding(.vertical, 9)
@@ -69,10 +68,10 @@ struct HomeView: View {
                     HStack(alignment: .center) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(weekdayName())
-                                .font(.system(size: 40, weight: .bold))
+                                .font(.system(size: fs(40), weight: .bold))
                                 .foregroundColor(ink)
                             Text("📍 \(state.city)")
-                                .font(.system(size: 16, weight: .bold))
+                                .font(.system(size: fs(16), weight: .bold))
                                 .foregroundColor(ink)
                                 .padding(.horizontal, 12).padding(.vertical, 7)
                                 .background(day ? Color.white.opacity(0.59) : Color.black.opacity(0.27))
@@ -90,14 +89,14 @@ struct HomeView: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("\(arabicNum(hijri.2)) \(state.english ? Hijri.monthsEN[hijri.1] : Hijri.months[hijri.1])")
-                                .font(.system(size: 17, weight: .bold)).foregroundColor(ink)
+                                .font(.system(size: fs(17), weight: .bold)).foregroundColor(ink)
                             Text("\(arabicNum(hijri.0)) \(state.english ? "AH" : "هـ")")
-                                .font(.system(size: 14)).foregroundColor(inkSoft)
+                                .font(.system(size: fs(14))).foregroundColor(inkSoft)
                         }
                         Spacer()
                         VStack(alignment: .trailing, spacing: 1) {
-                            Text(gregDate()).font(.system(size: 17, weight: .bold)).foregroundColor(ink)
-                            Text(gregYear()).font(.system(size: 14)).foregroundColor(inkSoft)
+                            Text(gregDate()).font(.system(size: fs(17), weight: .bold)).foregroundColor(ink)
+                            Text(gregYear()).font(.system(size: fs(14))).foregroundColor(inkSoft)
                         }
                     }
                     // شريط عدّاد الصلاة القادمة الداكن داخل الرأس
@@ -108,17 +107,17 @@ struct HomeView: View {
                                            "\(state.prayerName(next.index)) iqama")
                                  : state.t("أذان \(state.prayerName(next.index)) \(fmtTime(times.dates[next.index], tz: state.timeZone, english: state.english))",
                                            "\(state.prayerName(next.index)) \(fmtTime(times.dates[next.index], tz: state.timeZone, english: state.english))"))
-                                .font(.system(size: 18, weight: .bold))
+                                .font(.system(size: fs(18), weight: .bold))
                                 .foregroundColor(Theme.gold)
                             Spacer()
                             Text(countdownText(to: next.date, now: now))
-                                .font(.system(size: 26, weight: .bold))
+                                .font(.system(size: fs(26), weight: .bold))
                                 .foregroundColor(Theme.gold)
                                 .monospacedDigit()
                         }
                         if next.isIqama {
                             Text(state.t("العدّاد للإقامة", "Counting to iqama"))
-                                .font(.system(size: 14, weight: .bold))
+                                .font(.system(size: fs(14), weight: .bold))
                                 .foregroundColor(Theme.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -131,10 +130,10 @@ struct HomeView: View {
                     // الساعة داخل الأزرق تحت العدّاد (الطقس محذوف بطلب عمر)
                     HStack {
                         Text(state.t("🕐 الآن", "🕐 Now"))
-                            .font(.system(size: 12.5, weight: .bold)).foregroundColor(ink)
+                            .font(.system(size: fs(12.5), weight: .bold)).foregroundColor(ink)
                         Spacer()
                         Text(clockText())
-                            .font(.system(size: 16, weight: .bold)).foregroundColor(ink)
+                            .font(.system(size: fs(16), weight: .bold)).foregroundColor(ink)
                             .monospacedDigit()
                     }
                     .padding(.horizontal, 10).padding(.vertical, 6)
@@ -155,10 +154,10 @@ struct HomeView: View {
                 if let banner = state.updateBanner {
                     Button { UIApplication.shared.open(banner.url) } label: {
                         HStack {
-                            Text("⬇️").font(.system(size: 18))
+                            Text("⬇️").font(.system(size: fs(18)))
                             Text(state.t("يوجد تحديث جديد: نسخة \(banner.version) — اضغط للتحديث من آبل ستور",
                                          "Update available: \(banner.version) — tap to update"))
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.system(size: fs(15), weight: .bold))
                                 .foregroundColor(Theme.text)
                                 .multilineTextAlignment(.leading)
                             Spacer()
@@ -177,9 +176,9 @@ struct HomeView: View {
                     IconHolder(kind: "sun", size: 56)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(state.t("وقت الضحى", "Duha time"))
-                            .font(.system(size: 20, weight: .bold)).foregroundColor(Theme.text)
+                            .font(.system(size: fs(20), weight: .bold)).foregroundColor(Theme.text)
                         Text(duhaStatus(times: times))
-                            .font(.system(size: 15)).foregroundColor(Theme.muted)
+                            .font(.system(size: fs(15))).foregroundColor(Theme.muted)
                     }
                     Spacer()
                 }
@@ -198,7 +197,7 @@ struct HomeView: View {
                 .padding(.horizontal, 11)
 
                 Text(state.t("مواقيت الصلاة", "Prayer times"))
-                    .font(.system(size: 19, weight: .bold)).foregroundColor(Theme.gold)
+                    .font(.system(size: fs(19), weight: .bold)).foregroundColor(Theme.gold)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 2)
 
@@ -213,7 +212,7 @@ struct HomeView: View {
                 }
                 Text(state.t("اضغط بطاقة الصلاة لتعديل مدة الانتظار قبل إقامتها في الإعدادات",
                              "Adjust iqama wait in Settings"))
-                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                     .padding(.horizontal, 16).padding(.top, 8)
                 if AdhanPlayer.shared.playingPrayer != nil {
                     AndroidButton(title: state.t("إيقاف الأذان", "Stop adhan"), gold: true) {
@@ -232,9 +231,9 @@ struct HomeView: View {
     private func homeMiniCard(icon: String, title: String, sub: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             IconHolder(kind: icon, size: 48)
-            Text(title).font(.system(size: 18, weight: .bold)).foregroundColor(Theme.gold)
+            Text(title).font(.system(size: fs(18), weight: .bold)).foregroundColor(Theme.gold)
                 .padding(.top, 8)
-            Text(sub).font(.system(size: 14)).foregroundColor(Theme.muted)
+            Text(sub).font(.system(size: fs(14))).foregroundColor(Theme.muted)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -247,14 +246,14 @@ struct HomeView: View {
     private func prayerCard(i: Int, times: DayTimes, highlighted: Bool) -> some View {
         VStack(spacing: 2) {
             Text("\(prayerIcons[i]) \(state.prayerName(i))")
-                .font(.system(size: 19, weight: .bold))
+                .font(.system(size: fs(19), weight: .bold))
                 .foregroundColor(highlighted ? Theme.inkOnGold : Theme.text)
             Text(fmtTime(times.dates[i], tz: state.timeZone, english: state.english))
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: fs(22), weight: .bold))
                 .foregroundColor(highlighted ? Theme.inkOnGold : Theme.text)
                 .lineLimit(1).minimumScaleFactor(0.6)
             Text(iqamaText(i: i, times: times))
-                .font(.system(size: 13))
+                .font(.system(size: fs(13)))
                 .foregroundColor(highlighted ? Theme.inkOnGold.opacity(0.85) : Theme.muted)
                 .frame(minHeight: 32, alignment: .top)
                 .multilineTextAlignment(.center)
@@ -393,7 +392,7 @@ struct CreditView: View {
             Text("عني وعن والديّ")
             Text("الحقوق محفوظة لـ عالم هواوي huaweiworld")
         }
-        .font(.system(size: 13)).foregroundColor(Theme.muted)
+        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.top, 16)
@@ -410,11 +409,11 @@ struct QiblaView: View {
         ScrollView {
             VStack(spacing: 0) {
                 Text(state.t("اتجاه القبلة 🕋", "Qibla direction 🕋"))
-                    .font(.system(size: 28, weight: .bold)).foregroundColor(Theme.text)
+                    .font(.system(size: fs(28), weight: .bold)).foregroundColor(Theme.text)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 12)
                 Text("📍 \(state.city)")
-                    .font(.system(size: 16)).foregroundColor(Theme.muted)
+                    .font(.system(size: fs(16))).foregroundColor(Theme.muted)
                     .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
                 VStack(spacing: 10) {
                     ZStack {
@@ -426,7 +425,7 @@ struct QiblaView: View {
                                 .offset(y: -132)
                                 .rotationEffect(.degrees(Double(i) * 30 - heading))
                         }
-                        Text(state.t("شمال", "N")).font(.system(size: 15, weight: .bold))
+                        Text(state.t("شمال", "N")).font(.system(size: fs(15), weight: .bold))
                             .foregroundColor(Theme.gold)
                             .offset(y: -108)
                             .rotationEffect(.degrees(-heading))
@@ -446,17 +445,17 @@ struct QiblaView: View {
                     }
                     .frame(width: 300, height: 300)
                     Text("\(Int(bearing.rounded()))°")
-                        .font(.system(size: 30, weight: .bold)).foregroundColor(Theme.gold)
+                        .font(.system(size: fs(30), weight: .bold)).foregroundColor(Theme.gold)
                     Text(state.t("اتجاه القبلة من الشمال", "Qibla bearing from north"))
-                        .font(.system(size: 16)).foregroundColor(Theme.text)
+                        .font(.system(size: fs(16))).foregroundColor(Theme.text)
                     Text(state.t("ضع الهاتف بشكل مسطح وابتعد عن المعادن، ووجّه السهم الملوّن والكعبة للأمام",
                                  "Lay the phone flat, away from metal, point the arrow forward"))
-                        .font(.system(size: 13)).foregroundColor(Theme.muted)
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                         .multilineTextAlignment(.center)
                     if location.heading == nil {
                         Text(state.t("حرّك الجوال على شكل 8 لمعايرة البوصلة",
                                      "Move the phone in a figure-8 to calibrate"))
-                            .font(.system(size: 13)).foregroundColor(Theme.muted)
+                            .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -468,95 +467,219 @@ struct QiblaView: View {
     }
 }
 
-// MARK: - المصحف (نسخ أندرويد: بطاقات، أرقام عربية ﴿١﴾ بلون التمييز أصغر)
+// MARK: - المصحف (نسخ أندرويد تمامًا: متابعة القراءة والعلامة، حفظ آخر
+// موضع عند التمرير والضغط، بحث باسم السورة أو رقمها، بطاقات آيات
+// بأرقام عربية ﴿١﴾ بلون التمييز أصغر، ليلي/نهاري وخط خاص بالمصحف)
+
+let suraNamesEN = ["Al-Fatihah", "Al-Baqarah", "Aal-e-Imran", "An-Nisa", "Al-Ma'idah", "Al-An'am", "Al-A'raf", "Al-Anfal", "At-Tawbah", "Yunus", "Hud", "Yusuf", "Ar-Ra'd", "Ibrahim", "Al-Hijr", "An-Nahl", "Al-Isra", "Al-Kahf", "Maryam", "Ta-Ha", "Al-Anbiya", "Al-Hajj", "Al-Mu'minun", "An-Nur", "Al-Furqan", "Ash-Shu'ara", "An-Naml", "Al-Qasas", "Al-Ankabut", "Ar-Rum", "Luqman", "As-Sajdah", "Al-Ahzab", "Saba", "Fatir", "Ya-Sin", "As-Saffat", "Sad", "Az-Zumar", "Ghafir", "Fussilat", "Ash-Shura", "Az-Zukhruf", "Ad-Dukhan", "Al-Jasiyah", "Al-Ahqaf", "Muhammad", "Al-Fath", "Al-Hujurat", "Qaf", "Adh-Dhariyat", "At-Tur", "An-Najm", "Al-Qamar", "Ar-Rahman", "Al-Waqi'ah", "Al-Hadid", "Al-Mujadila", "Al-Hashr", "Al-Mumtahanah", "As-Saff", "Al-Jumu'ah", "Al-Munafiqun", "At-Taghabun", "At-Talaq", "At-Tahrim", "Al-Mulk", "Al-Qalam", "Al-Haqqah", "Al-Ma'arij", "Nuh", "Al-Jinn", "Al-Muzzammil", "Al-Muddaththir", "Al-Qiyamah", "Al-Insan", "Al-Mursalat", "An-Naba", "An-Nazi'at", "Abasa", "At-Takwir", "Al-Infitar", "Al-Mutaffifin", "Al-Inshiqaq", "Al-Buruj", "At-Tariq", "Al-A'la", "Al-Ghashiyah", "Al-Fajr", "Al-Balad", "Ash-Shams", "Al-Layl", "Ad-Duha", "Ash-Sharh", "At-Tin", "Al-Alaq", "Al-Qadr", "Al-Bayyinah", "Az-Zalzalah", "Al-Adiyat", "Al-Qari'ah", "At-Takathur", "Al-Asr", "Al-Humazah", "Al-Fil", "Quraysh", "Al-Ma'un", "Al-Kawthar", "Al-Kafirun", "An-Nasr", "Al-Masad", "Al-Ikhlas", "Al-Falaq", "An-Nas"]
+
+/// ألوان المصحف من لون التمييز الخام كما Accent في أندرويد.
+enum MushafColors {
+    static func rgb(_ hex: String) -> (Double, Double, Double) {
+        var s = hex.trimmingCharacters(in: .whitespaces)
+        if s.hasPrefix("#") { s.removeFirst() }
+        var v: UInt64 = 0
+        Scanner(string: s).scanHexInt64(&v)
+        return (Double((v >> 16) & 0xFF), Double((v >> 8) & 0xFF), Double(v & 0xFF))
+    }
+    static func color(_ c: (Double, Double, Double)) -> Color {
+        Color(red: c.0 / 255, green: c.1 / 255, blue: c.2 / 255)
+    }
+    static func mix(_ a: (Double, Double, Double),
+                    _ b: (Double, Double, Double), _ f: Double) -> (Double, Double, Double) {
+        (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f, a.2 + (b.2 - a.2) * f)
+    }
+    static func luminance(_ c: (Double, Double, Double)) -> Double {
+        func lin(_ x: Double) -> Double {
+            let s = x / 255
+            return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2)
+    }
+    static func contrast(_ a: (Double, Double, Double),
+                         _ b: (Double, Double, Double)) -> Double {
+        let la = luminance(a), lb = luminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
+    /// Accent.onLight: تغميق حتى تباين 4.5 على الورق.
+    static func onLight(_ hex: String) -> Color {
+        var out = rgb(hex)
+        let paper = (247.0, 239.0, 216.0)
+        var i = 0
+        while i < 24 && contrast(out, paper) < 4.5 {
+            out = mix(out, (0, 0, 0), 0.14)
+            i += 1
+        }
+        return color(out)
+    }
+    /// Accent.muted: خلط نحو رمادي فاتح ثم تفتيح للقراءة.
+    static func muted(_ hex: String) -> Color {
+        var out = mix(rgb(hex), (190, 185, 175), 0.45)
+        let card = (43.0, 28.0, 16.0)
+        var i = 0
+        while i < 24 && contrast(out, card) < 4.5 {
+            out = mix(out, (255, 255, 255), 0.14)
+            i += 1
+        }
+        return color(out)
+    }
+    /// Accent.stroke: خلط نحو الخلفية الداكنة 60%.
+    static func stroke(_ hex: String) -> Color {
+        color(mix(rgb(hex), (20, 14, 8), 0.60))
+    }
+    /// حد نهاري: mix(mAccent, mBg, 0.45) كما أندرويد تقريبًا.
+    static func strokeDay(_ hex: String) -> Color {
+        var out = rgb(hex)
+        let paper = (247.0, 239.0, 216.0)
+        var i = 0
+        while i < 24 && contrast(out, paper) < 4.5 {
+            out = mix(out, (0, 0, 0), 0.14)
+            i += 1
+        }
+        return color(mix(out, paper, 0.45))
+    }
+}
+
 struct MushafView: View {
     @EnvironmentObject var state: AppState
     @State private var query = ""
-    @AppStorage("mushafFont") private var fontSize = 24.0
+    @AppStorage("mushafFont") private var fontSize = 26.0
     @AppStorage("lastSura") private var lastSura = 0
     @AppStorage("lastAya") private var lastAya = 0
     @AppStorage("bookmarkSura") private var bookmarkSura = 0
     @AppStorage("bookmarkAya") private var bookmarkAya = 0
-    @AppStorage("mushafNight") private var night = true
+    @AppStorage("mushafNight") private var night = false
+
+    init() { QuranData.loadIfNeeded() }
 
     private var mBg: Color { night ? Theme.mBgNight : Theme.mBgDay }
     private var mCard: Color { night ? Theme.mCardNight : Theme.mCardDay }
     private var mText: Color { night ? Theme.text : Theme.mTextDay }
-    private var mMuted: Color { night ? Theme.muted : Theme.mMutedDay }
-    private var mAccent: Color { night ? Theme.gold : Color(red: 122/255, green: 94/255, blue: 40/255) }
-    private var mStroke: Color { night ? Theme.stroke : Theme.mMutedDay.opacity(0.55) }
+    private var mMuted: Color { night ? MushafColors.muted(state.accentHex) : Theme.mMutedDay }
+    private var mAccent: Color {
+        night ? Color(hex: state.accentHex) : MushafColors.onLight(state.accentHex)
+    }
+    private var mStroke: Color {
+        night ? MushafColors.stroke(state.accentHex) : MushafColors.strokeDay(state.accentHex)
+    }
+
+    private func suraName(_ s: Sura) -> String {
+        state.english && s.n >= 1 && s.n <= 114 ? suraNamesEN[s.n - 1] : s.name
+    }
+
+    /// تطبيع للبحث في أسماء السور فقط كما أندرويد (لا يمس نص الآيات).
+    private func normalizeSearch(_ s: String) -> String {
+        var out = ""
+        for ch in s {
+            var c = ch
+            if let v = c.unicodeScalars.first?.value, v >= 0x660, v <= 0x669 {
+                c = Character(String(v - 0x660))
+            }
+            if let v = c.unicodeScalars.first?.value,
+               (v >= 0x64B && v <= 0x65F) || v == 0x670 || v == 0x640 { continue }
+            if c == "آ" || c == "أ" || c == "إ" { c = "ا" }
+            else if c == "ة" { c = "ه" }
+            else if c == "ى" || c == "ئ" { c = "ي" }
+            else if c == "ؤ" { c = "و" }
+            out.append(c)
+        }
+        return out.trimmingCharacters(in: .whitespaces)
+    }
+
+    private var filteredSuras: [Sura] {
+        let q = normalizeSearch(query)
+        if q.isEmpty { return QuranData.suras }
+        let qNoAl = q.hasPrefix("ال") ? String(q.dropFirst(2)) : q
+        return QuranData.suras.filter { s in
+            let name = normalizeSearch(s.name)
+            let nameNoAl = name.hasPrefix("ال") ? String(name.dropFirst(2)) : name
+            return name.contains(q) || nameNoAl.contains(qNoAl)
+                || (s.n >= 1 && s.n <= 114
+                    && suraNamesEN[s.n - 1].lowercased()
+                        .contains(query.trimmingCharacters(in: .whitespaces).lowercased()))
+                || String(s.n) == q || String(s.n).hasPrefix(q)
+        }
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
                     Text(state.t("المصحف 📖", "Mushaf 📖"))
-                        .font(.system(size: 28, weight: .bold)).foregroundColor(mText)
+                        .font(.system(size: fs(28), weight: .bold)).foregroundColor(mText)
                         .padding(.top, 12)
                     Text(state.t("النص العثماني برواية حفص • ١١٤ سورة • يعمل دون إنترنت",
                                  "Uthmani text (Hafs) • 114 surahs • offline"))
-                        .font(.system(size: 14)).foregroundColor(mMuted)
+                        .font(.system(size: fs(14))).foregroundColor(mMuted)
+                    // متابعة القراءة والعلامة المرجعية ووضع القراءة كما أندرويد
                     HStack(spacing: 6) {
-                        if lastSura >= 1 && lastSura <= 114 && lastAya >= 1 {
+                        if QuranData.suras.count == 114,
+                           lastSura >= 1 && lastSura <= 114 && lastAya >= 1 {
                             NavigationLink {
-                                SuraView(sura: QuranData.suras[lastSura - 1], fontSize: $fontSize,
-                                         night: $night, bookmarkSura: $bookmarkSura,
+                                SuraView(sura: QuranData.suras[lastSura - 1],
+                                         initialAya: lastAya,
+                                         fontSize: $fontSize, night: $night,
+                                         bookmarkSura: $bookmarkSura,
                                          bookmarkAya: $bookmarkAya,
                                          lastSura: $lastSura, lastAya: $lastAya)
                             } label: {
-                                chip(state.t("▶ متابعة القراءة: سورة \(QuranData.suras[lastSura - 1].name)، الآية \(arabicNum(lastAya))",
-                                             "▶ Continue: \(lastSura):\(lastAya)"), gold: true)
+                                chip("▶ متابعة القراءة: سورة \(suraName(QuranData.suras[lastSura - 1]))، الآية \(arabicNum(lastAya))",
+                                     gold: true)
                             }
+                            .frame(maxWidth: .infinity)
+                            .layoutPriority(2)
+                        }
+                        if QuranData.suras.count == 114,
+                           bookmarkSura >= 1 && bookmarkSura <= 114 && bookmarkAya >= 1 {
+                            NavigationLink {
+                                SuraView(sura: QuranData.suras[bookmarkSura - 1],
+                                         initialAya: bookmarkAya,
+                                         fontSize: $fontSize, night: $night,
+                                         bookmarkSura: $bookmarkSura,
+                                         bookmarkAya: $bookmarkAya,
+                                         lastSura: $lastSura, lastAya: $lastAya)
+                            } label: {
+                                chip("🔖 العلامة: \(suraName(QuranData.suras[bookmarkSura - 1])) \(arabicNum(bookmarkAya))",
+                                     gold: false)
+                            }
+                            .frame(maxWidth: .infinity)
                         }
                         Button { night.toggle() } label: {
-                            chip(night ? state.t("☀️ نهاري", "☀️ Day") : state.t("🌙 ليلي", "🌙 Night"),
-                                 gold: false)
+                            chip(night ? "☀️ نهاري" : "🌙 ليلي", gold: false)
                         }
+                        .frame(maxWidth: .infinity)
                     }
                     .padding(.horizontal, 11).padding(.top, 8)
-                    TextField(state.t("ابحث باسم السورة أو رقمها…", "Search surah name or number…"),
+                    TextField(state.t("ابحث باسم السورة أو رقمها…",
+                                      "Search surah name or number…"),
                               text: $query)
                         .foregroundColor(mText)
+                        .submitLabel(.search)
                         .padding(.horizontal, 14).padding(.vertical, 10)
                         .background(mCard)
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(mStroke, lineWidth: 1))
                         .cornerRadius(14)
                         .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
-                    if query.isEmpty {
-                        ForEach(QuranData.suras) { sura in
+                    if QuranData.suras.isEmpty {
+                        Text("جارٍ تحميل المصحف…")
+                            .font(.system(size: fs(16))).foregroundColor(mMuted)
+                            .padding(24)
+                    } else if filteredSuras.isEmpty {
+                        Text("لا توجد سورة بهذا الاسم أو الرقم")
+                            .font(.system(size: fs(16))).foregroundColor(mMuted)
+                            .padding(24)
+                    } else {
+                        ForEach(filteredSuras) { sura in
                             NavigationLink {
-                                SuraView(sura: sura, fontSize: $fontSize, night: $night,
-                                         bookmarkSura: $bookmarkSura, bookmarkAya: $bookmarkAya,
+                                SuraView(sura: sura, initialAya: 1,
+                                         fontSize: $fontSize, night: $night,
+                                         bookmarkSura: $bookmarkSura,
+                                         bookmarkAya: $bookmarkAya,
                                          lastSura: $lastSura, lastAya: $lastAya)
                             } label: { suraRow(sura) }
                             .buttonStyle(.plain)
                         }
-                    } else {
-                        ForEach(Array(QuranData.search(query).enumerated()), id: \.offset) { _, hit in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verseWithMarker(hit.text, aya: hit.aya))
-                                    .font(.system(size: 20)).lineSpacing(8)
-                                    .foregroundColor(mText)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                Text("\(QuranData.suras.first { $0.n == hit.sura }?.name ?? "") \(arabicNum(hit.aya))")
-                                    .font(.system(size: 13)).foregroundColor(mMuted)
-                            }
-                            .padding(.horizontal, 16).padding(.vertical, 10)
-                            .background(mCard)
-                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(mStroke, lineWidth: 1))
-                            .cornerRadius(16)
-                            .padding(.horizontal, 14).padding(.vertical, 4)
-                            .environment(\.layoutDirection, .rightToLeft)
-                        }
-                        if QuranData.search(query).isEmpty {
-                            Text(state.t("لا توجد سورة بهذا الاسم أو الرقم", "No surah found"))
-                                .font(.system(size: 16)).foregroundColor(mMuted)
-                                .padding(24)
-                        }
                     }
-                    Text("نص المصحف: مشروع تنزيل Tanzil (tanzil.net) — CC BY 3.0")
-                        .font(.system(size: 11)).foregroundColor(mMuted)
-                        .padding(.top, 14)
                 }
                 .padding(.bottom, 110)
             }
@@ -568,38 +691,38 @@ struct MushafView: View {
 
     private func chip(_ title: String, gold: Bool) -> some View {
         Text(title)
-            .font(.system(size: 14, weight: gold ? .bold : .regular))
+            .font(.system(size: fs(14), weight: gold ? .bold : .regular))
             .foregroundColor(gold ? Theme.inkOnGold : mText)
             .lineLimit(1).minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 10).padding(.vertical, 9)
             .background(gold
-                ? AnyShapeStyle(LinearGradient(colors: [Theme.gold.opacity(0.96), Theme.goldDark],
+                ? AnyShapeStyle(LinearGradient(colors: [mAccent.opacity(0.96), Theme.goldDark],
                                                startPoint: .top, endPoint: .bottom))
                 : AnyShapeStyle(mCard))
             .overlay(RoundedRectangle(cornerRadius: 14)
-                .stroke(gold ? Theme.gold.opacity(0.65) : mStroke, lineWidth: 1))
+                .stroke(gold ? mAccent.opacity(0.65) : mStroke, lineWidth: 1))
             .cornerRadius(14)
     }
 
     private func suraRow(_ sura: Sura) -> some View {
         HStack(spacing: 12) {
             Text(arabicNum(sura.n))
-                .font(.system(size: 16, weight: .bold)).foregroundColor(Theme.inkOnGold)
+                .font(.system(size: fs(16), weight: .bold)).foregroundColor(Theme.inkOnGold)
                 .frame(minWidth: 48)
                 .padding(.horizontal, 8).padding(.vertical, 6)
-                .background(LinearGradient(colors: [Theme.gold.opacity(0.96), Theme.goldDark],
+                .background(LinearGradient(colors: [mAccent.opacity(0.96), Theme.goldDark],
                                            startPoint: .top, endPoint: .bottom))
                 .cornerRadius(12)
             VStack(alignment: .leading, spacing: 1) {
-                Text("سورة \(sura.name)")
-                    .font(.system(size: 20, weight: .bold)).foregroundColor(mText)
+                Text("سورة \(suraName(sura))")
+                    .font(.system(size: fs(20), weight: .bold)).foregroundColor(mText)
                 Text("\(arabicNum(sura.ayas)) آية • \(sura.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)")
-                    .font(.system(size: 14)).foregroundColor(mMuted)
+                    .font(.system(size: fs(14))).foregroundColor(mMuted)
             }
             Spacer()
             Text((lastSura == sura.n ? "▶ " : "") + (bookmarkSura == sura.n ? "🔖" : ""))
-                .font(.system(size: 16, weight: .bold)).foregroundColor(mAccent)
+                .font(.system(size: fs(16), weight: .bold)).foregroundColor(mAccent)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(mCard)
@@ -611,7 +734,7 @@ struct MushafView: View {
 
 /// الآية حرفيًا ورقمها بعدها ﴿١﴾ بلون التمييز وبحجم 0.72 كما أندرويد.
 func verseWithMarker(_ verse: String, aya: Int, accent: Color = Theme.gold,
-                     size: CGFloat = 24) -> AttributedString {
+                     size: CGFloat = 26) -> AttributedString {
     var s = AttributedString(verse)
     var marker = AttributedString(" ﴿\(arabicNum(aya))﴾")
     marker.foregroundColor = accent
@@ -620,107 +743,227 @@ func verseWithMarker(_ verse: String, aya: Int, accent: Color = Theme.gold,
     return s
 }
 
+private struct AyaFrameKey: PreferenceKey {
+    static var defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
 struct SuraView: View {
-    let sura: Sura
+    let startSura: Sura
+    let initialAya: Int
     @Binding var fontSize: Double
     @Binding var night: Bool
     @Binding var bookmarkSura: Int
     @Binding var bookmarkAya: Int
     @Binding var lastSura: Int
     @Binding var lastAya: Int
+    @EnvironmentObject var state: AppState
     @Environment(\.dismiss) private var dismiss
+    @State private var suraNum: Int
+    @State private var toast: String?
+    @State private var toastWork: DispatchWorkItem?
+    @State private var suppressSaveUntil = Date().addingTimeInterval(0.7)
+    @State private var lastScrollSaveAt = Date.distantPast
 
+    init(sura: Sura, initialAya: Int = 1, fontSize: Binding<Double>,
+         night: Binding<Bool>, bookmarkSura: Binding<Int>, bookmarkAya: Binding<Int>,
+         lastSura: Binding<Int>, lastAya: Binding<Int>) {
+        self.startSura = sura
+        self.initialAya = initialAya
+        self._fontSize = fontSize
+        self._night = night
+        self._bookmarkSura = bookmarkSura
+        self._bookmarkAya = bookmarkAya
+        self._lastSura = lastSura
+        self._lastAya = lastAya
+        self._suraNum = State(initialValue: sura.n)
+        QuranData.loadIfNeeded()
+    }
+
+    private var sura: Sura {
+        QuranData.suras.indices.contains(suraNum - 1)
+            ? QuranData.suras[suraNum - 1] : startSura
+    }
     private var mBg: Color { night ? Theme.mBgNight : Theme.mBgDay }
     private var mCard: Color { night ? Theme.mCardNight : Theme.mCardDay }
     private var mText: Color { night ? Theme.text : Theme.mTextDay }
-    private var mMuted: Color { night ? Theme.muted : Theme.mMutedDay }
-    private var mAccent: Color { night ? Theme.gold : Color(red: 122/255, green: 94/255, blue: 40/255) }
-    private var mStroke: Color { night ? Theme.stroke : Theme.mMutedDay.opacity(0.55) }
+    private var mMuted: Color { night ? MushafColors.muted(state.accentHex) : Theme.mMutedDay }
+    private var mAccent: Color {
+        night ? Color(hex: state.accentHex) : MushafColors.onLight(state.accentHex)
+    }
+    private var mStroke: Color {
+        night ? MushafColors.stroke(state.accentHex) : MushafColors.strokeDay(state.accentHex)
+    }
+    private func suraName(_ n: Int) -> String {
+        guard QuranData.suras.indices.contains(n - 1) else { return "" }
+        let s = QuranData.suras[n - 1]
+        return state.english ? suraNamesEN[n - 1] : s.name
+    }
+    private func meta(_ s: Sura) -> String {
+        "\(arabicNum(s.ayas)) آية • \(s.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)"
+    }
+    private func showToast(_ msg: String) {
+        toastWork?.cancel()
+        withAnimation { toast = msg }
+        let work = DispatchWorkItem { withAnimation { toast = nil } }
+        toastWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                VStack(spacing: 0) {
-                    HStack(spacing: 6) {
-                        Button { dismiss() } label: { chip("☰ السور", gold: false) }
-                        VStack(spacing: 1) {
-                            Text("سورة \(sura.name)")
-                                .font(.system(size: 24, weight: .bold)).foregroundColor(mText)
-                            Text("\(arabicNum(sura.ayas)) آية • \(sura.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)")
-                                .font(.system(size: 13)).foregroundColor(mMuted)
+            ZStack(alignment: .bottom) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        // ترويسة: رجوع للسور، اسم السورة، وضع القراءة
+                        HStack(spacing: 6) {
+                            Button { dismiss() } label: { chip("☰ السور", gold: false) }
+                                .frame(maxWidth: .infinity)
+                            VStack(spacing: 1) {
+                                Text("سورة \(suraName(sura.n))")
+                                    .font(.system(size: fs(24), weight: .bold)).foregroundColor(mText)
+                                Text(meta(sura))
+                                    .font(.system(size: fs(13))).foregroundColor(mMuted)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .layoutPriority(2)
+                            Button { night.toggle() } label: {
+                                chip(night ? "☀️" : "🌙", gold: false)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .padding(.horizontal, 11).padding(.top, 10)
+                        // أدوات: حجم الخط والعلامة المرجعية
+                        HStack(spacing: 6) {
+                            Button { fontSize = max(18, fontSize - 2) } label: {
+                                chip("الخط −", gold: false)
+                            }
+                            .frame(maxWidth: .infinity)
+                            Text("\(Int(fontSize))")
+                                .font(.system(size: fs(15), weight: .bold)).foregroundColor(mMuted)
+                                .frame(maxWidth: .infinity)
+                            Button { fontSize = min(42, fontSize + 2) } label: {
+                                chip("الخط +", gold: false)
+                            }
+                            .frame(maxWidth: .infinity)
+                            if bookmarkSura >= 1 && bookmarkSura <= 114 && bookmarkAya >= 1 {
+                                Button {
+                                    goTo(sura: bookmarkSura, aya: bookmarkAya, proxy: proxy)
+                                } label: {
+                                    chip("🔖 العلامة: \(suraName(bookmarkSura)) \(arabicNum(bookmarkAya))",
+                                         gold: false)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .layoutPriority(2)
+                            }
+                        }
+                        .padding(.horizontal, 11).padding(.top, 6)
+                        Text("اضغط أي آية لحفظها كآخر موضع قراءة، وزر 🔖 لوضع العلامة عليها")
+                            .font(.system(size: fs(12))).foregroundColor(mMuted)
+                            .padding(.top, 6)
+                        // بطاقة اسم السورة والبسملة عنوانًا غير مرقّم
+                        VStack(spacing: 2) {
+                            Text("سورة \(suraName(sura.n))")
+                                .font(.system(size: fs(26), weight: .bold)).foregroundColor(mAccent)
+                            Text(meta(sura))
+                                .font(.system(size: fs(14))).foregroundColor(mMuted)
+                            if sura.n != 1 && sura.n != 9 {
+                                Text(QuranData.basmala)
+                                    .font(.system(size: fontSize)).foregroundColor(mText)
+                                    .multilineTextAlignment(.center)
+                                    .padding(.top, 10).padding(.bottom, 2)
+                            }
                         }
                         .frame(maxWidth: .infinity)
-                        Button { night.toggle() } label: { chip(night ? "☀️" : "🌙", gold: false) }
-                    }
-                    .padding(.horizontal, 11).padding(.top, 10)
-                    HStack(spacing: 6) {
-                        Button { fontSize = max(16, fontSize - 2) } label: { chip("الخط −", gold: false) }
-                        Text("\(Int(fontSize))")
-                            .font(.system(size: 15, weight: .bold)).foregroundColor(mMuted)
-                            .frame(maxWidth: .infinity)
-                        Button { fontSize = min(40, fontSize + 2) } label: { chip("الخط +", gold: false) }
-                    }
-                    .padding(.horizontal, 11).padding(.top, 6)
-                    Text("اضغط أي آية لحفظها كآخر موضع قراءة، وزر 🔖 لوضع العلامة عليها")
-                        .font(.system(size: 12)).foregroundColor(mMuted)
-                        .padding(.top, 6)
-                    // بطاقة اسم السورة والبسملة عنوانًا غير مرقّم
-                    VStack(spacing: 2) {
-                        Text("سورة \(sura.name)")
-                            .font(.system(size: 26, weight: .bold)).foregroundColor(mAccent)
-                        Text("\(arabicNum(sura.ayas)) آية • \(sura.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)")
-                            .font(.system(size: 14)).foregroundColor(mMuted)
-                        if sura.n != 1 && sura.n != 9 {
-                            Text(QuranData.basmala)
-                                .font(.system(size: fontSize)).foregroundColor(mText)
-                                .multilineTextAlignment(.center)
-                                .padding(.top, 10).padding(.bottom, 2)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .background(mCard)
-                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(mAccent, lineWidth: 1))
-                    .cornerRadius(16)
-                    .padding(.horizontal, 14).padding(.vertical, 6)
-                    .environment(\.layoutDirection, .rightToLeft)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .background(mCard)
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(mAccent, lineWidth: 1))
+                        .cornerRadius(16)
+                        .padding(.horizontal, 14).padding(.vertical, 6)
+                        .environment(\.layoutDirection, .rightToLeft)
 
-                    ForEach(Array((QuranData.verses[sura.n] ?? []).enumerated()), id: \.offset) { i, verse in
-                        ayaCard(i: i, verse: verse).id(i + 1)
-                    }
-                    // السابق/التالي
-                    HStack(spacing: 6) {
-                        if sura.n > 1 {
-                            NavigationLink {
-                                SuraView(sura: QuranData.suras[sura.n - 2], fontSize: $fontSize,
-                                         night: $night, bookmarkSura: $bookmarkSura,
-                                         bookmarkAya: $bookmarkAya, lastSura: $lastSura, lastAya: $lastAya)
-                            } label: { chip("→ السورة السابقة", gold: false) }
+                        ForEach(Array((QuranData.verses[sura.n] ?? []).enumerated()),
+                                id: \.offset) { i, verse in
+                            ayaCard(i: i, verse: verse).id(i + 1)
                         }
-                        if sura.n < 114 {
-                            NavigationLink {
-                                SuraView(sura: QuranData.suras[sura.n], fontSize: $fontSize,
-                                         night: $night, bookmarkSura: $bookmarkSura,
-                                         bookmarkAya: $bookmarkAya, lastSura: $lastSura, lastAya: $lastAya)
-                            } label: { chip("السورة التالية ←", gold: false) }
+                        // تنقل بين السور بأسمائها كما أندرويد
+                        HStack(spacing: 6) {
+                            if sura.n > 1 {
+                                Button {
+                                    goTo(sura: sura.n - 1, aya: 1, proxy: proxy)
+                                } label: {
+                                    chip("السورة السابقة: \(suraName(sura.n - 1))", gold: false)
+                                }
+                                .frame(maxWidth: .infinity)
+                            } else {
+                                chip("لا سورة سابقة", gold: false)
+                                    .frame(maxWidth: .infinity).opacity(0.5)
+                            }
+                            if sura.n < 114 {
+                                Button {
+                                    goTo(sura: sura.n + 1, aya: 1, proxy: proxy)
+                                } label: {
+                                    chip("السورة التالية: \(suraName(sura.n + 1))", gold: false)
+                                }
+                                .frame(maxWidth: .infinity)
+                            } else {
+                                chip("لا سورة تالية", gold: false)
+                                    .frame(maxWidth: .infinity).opacity(0.5)
+                            }
                         }
+                        .padding(.horizontal, 11).padding(.top, 8)
                     }
-                    .padding(.horizontal, 11).padding(.top, 8)
-                    Text("نص المصحف: مشروع تنزيل Tanzil (tanzil.net) — CC BY 3.0")
-                        .font(.system(size: 11)).foregroundColor(mMuted)
-                        .padding(.top, 14)
+                    .padding(.bottom, 110)
                 }
-                .padding(.bottom, 110)
+                .coordinateSpace(name: "mushafScroll")
+                .onPreferenceChange(AyaFrameKey.self) { frames in
+                    saveScrollPosition(frames)
+                }
+                if let toast {
+                    Text(toast)
+                        .font(.system(size: fs(14))).foregroundColor(.white)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(Color.black.opacity(0.82))
+                        .cornerRadius(20)
+                        .padding(.bottom, 118)
+                        .transition(.opacity)
+                }
             }
             .background(mBg)
             .navigationBarHidden(true)
             .onAppear {
-                if lastSura == sura.n && lastAya > 1 {
+                suppressSaveUntil = Date().addingTimeInterval(0.7)
+                if initialAya > 1 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        proxy.scrollTo(lastAya, anchor: .top)
+                        proxy.scrollTo(initialAya, anchor: .top)
                     }
                 }
             }
+        }
+    }
+
+    private func goTo(sura n: Int, aya: Int, proxy: ScrollViewProxy) {
+        suppressSaveUntil = Date().addingTimeInterval(0.7)
+        suraNum = n
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            proxy.scrollTo(max(1, aya), anchor: .top)
+        }
+    }
+
+    /// حفظ آخر موضع عند التمرير (أول آية ظاهرة) كما أندرويد.
+    private func saveScrollPosition(_ frames: [Int: CGFloat]) {
+        let now = Date()
+        guard now > suppressSaveUntil,
+              now.timeIntervalSince(lastScrollSaveAt) > 0.8 else { return }
+        let top = frames.filter { $0.value <= 40 }
+            .max { $0.value < $1.value }
+        guard let top, top.key >= 1 else { return }
+        lastScrollSaveAt = now
+        if lastSura != sura.n || lastAya != top.key {
+            lastSura = sura.n
+            lastAya = top.key
         }
     }
 
@@ -731,22 +974,30 @@ struct SuraView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("الآية \(arabicNum(aya))\(isLast ? "  ▶ آخر موضع" : "")")
-                    .font(.system(size: 13, weight: .bold)).foregroundColor(mMuted)
+                    .font(.system(size: fs(13), weight: .bold)).foregroundColor(mMuted)
                 Spacer()
                 Button {
-                    if isBookmark { bookmarkSura = 0; bookmarkAya = 0 }
-                    else { bookmarkSura = sura.n; bookmarkAya = aya }
+                    if isBookmark {
+                        bookmarkSura = 0
+                        bookmarkAya = 0
+                        showToast("أُزيلت العلامة المرجعية")
+                    } else {
+                        bookmarkSura = sura.n
+                        bookmarkAya = aya
+                        showToast("انحفظت العلامة: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))")
+                    }
                 } label: {
                     Text(isBookmark ? "🔖 محفوظة" : "🔖 علامة")
-                        .font(.system(size: 12, weight: isBookmark ? .bold : .regular))
+                        .font(.system(size: fs(12), weight: isBookmark ? .bold : .regular))
                         .foregroundColor(isBookmark ? Theme.inkOnGold : mText)
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(isBookmark
-                            ? AnyShapeStyle(LinearGradient(colors: [Theme.gold.opacity(0.96), Theme.goldDark],
-                                                           startPoint: .top, endPoint: .bottom))
+                            ? AnyShapeStyle(LinearGradient(
+                                colors: [mAccent.opacity(0.96), Theme.goldDark],
+                                startPoint: .top, endPoint: .bottom))
                             : AnyShapeStyle(mCard))
                         .overlay(RoundedRectangle(cornerRadius: 14)
-                            .stroke(isBookmark ? Theme.gold.opacity(0.65) : mStroke, lineWidth: 1))
+                            .stroke(isBookmark ? mAccent.opacity(0.65) : mStroke, lineWidth: 1))
                         .cornerRadius(14)
                 }
                 .buttonStyle(.plain)
@@ -766,22 +1017,31 @@ struct SuraView: View {
         .cornerRadius(16)
         .padding(.horizontal, 14).padding(.vertical, 4)
         .environment(\.layoutDirection, .rightToLeft)
-        .onTapGesture { lastSura = sura.n; lastAya = aya }
+        .background(GeometryReader { geo in
+            Color.clear.preference(
+                key: AyaFrameKey.self,
+                value: [aya: geo.frame(in: .named("mushafScroll")).minY])
+        })
+        .onTapGesture {
+            lastSura = sura.n
+            lastAya = aya
+            showToast("انحفظ آخر موضع: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))")
+        }
     }
 
     private func chip(_ title: String, gold: Bool) -> some View {
         Text(title)
-            .font(.system(size: 14, weight: gold ? .bold : .regular))
+            .font(.system(size: fs(14), weight: gold ? .bold : .regular))
             .foregroundColor(gold ? Theme.inkOnGold : mText)
             .lineLimit(1).minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 10).padding(.vertical, 9)
             .background(gold
-                ? AnyShapeStyle(LinearGradient(colors: [Theme.gold.opacity(0.96), Theme.goldDark],
+                ? AnyShapeStyle(LinearGradient(colors: [mAccent.opacity(0.96), Theme.goldDark],
                                                startPoint: .top, endPoint: .bottom))
                 : AnyShapeStyle(mCard))
             .overlay(RoundedRectangle(cornerRadius: 14)
-                .stroke(gold ? Theme.gold.opacity(0.65) : mStroke, lineWidth: 1))
+                .stroke(gold ? mAccent.opacity(0.65) : mStroke, lineWidth: 1))
             .cornerRadius(14)
     }
 }
@@ -794,12 +1054,12 @@ struct SectionsView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Text(state.t("الأقسام", "Sections"))
-                        .font(.system(size: 28, weight: .bold)).foregroundColor(Theme.text)
+                        .font(.system(size: fs(28), weight: .bold)).foregroundColor(Theme.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 2)
                     Text(state.t("أذكار وأدعية وأقسام التطبيق كلها هنا",
                                  "All adhkar, duas and sections are here"))
-                        .font(.system(size: 13)).foregroundColor(Theme.muted)
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16).padding(.bottom, 8)
                     let items = sectionItems()
@@ -852,14 +1112,11 @@ struct SectionsView: View {
             Item(title: state.t("التقويم", "Calendar"), icon: "calendar", dest: AnyView(CalendarView())),
             Item(title: state.t("المناسبات", "Occasions"), icon: "lantern", dest: AnyView(OccasionsView())),
             Item(title: state.t("فتاوى ابن باز", "Ibn Baz fatwas"), icon: "book",
-                 dest: AnyView(FatwaView(title: "فتاوى ابن باز",
-                                         url: URL(string: "https://binbaz.org.sa/fatwas/kind/1")!))),
+                 dest: AnyView(BinBazView())),
             Item(title: state.t("فتاوى ابن عثيمين", "Ibn Uthaymeen fatwas"), icon: "book",
-                 dest: AnyView(FatwaView(title: "فتاوى ابن عثيمين",
-                                         url: URL(string: "https://binothaimeen.net")!))),
+                 dest: AnyView(UthaymeenView())),
             Item(title: state.t("فتاوى عثمان الخميس", "Othman Al-Khamees fatwas"), icon: "book",
-                 dest: AnyView(FatwaView(title: "فتاوى عثمان الخميس",
-                                         url: URL(string: "https://othmanalkamees.net/fatwas")!))),
+                 dest: AnyView(KhameesView())),
         ]
     }
 
@@ -868,7 +1125,7 @@ struct SectionsView: View {
             HStack(spacing: 9) {
                 IconHolder(kind: item.icon, size: 48)
                 Text(item.title)
-                    .font(.system(size: 17, weight: .bold)).foregroundColor(Theme.text)
+                    .font(.system(size: fs(17), weight: .bold)).foregroundColor(Theme.text)
                     .multilineTextAlignment(.leading)
                     .lineLimit(3).minimumScaleFactor(0.72)
                 Spacer(minLength: 0)
@@ -891,7 +1148,7 @@ struct SectionHeader: View {
         HStack {
             Button { dismiss() } label: {
                 Text("→ رجوع")
-                    .font(.system(size: 16)).foregroundColor(Theme.text)
+                    .font(.system(size: fs(16))).foregroundColor(Theme.text)
                     .padding(.horizontal, 14).padding(.vertical, 9)
                     .background(Theme.soft)
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke, lineWidth: 1))
@@ -899,7 +1156,7 @@ struct SectionHeader: View {
             }
             .buttonStyle(.plain)
             Text(title)
-                .font(.system(size: 24, weight: .bold)).foregroundColor(Theme.gold)
+                .font(.system(size: fs(24), weight: .bold)).foregroundColor(Theme.gold)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity)
             Spacer().frame(width: 86)
@@ -953,20 +1210,20 @@ struct AdhkarItemsView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if let note {
-                        Text(note).font(.system(size: 14)).foregroundColor(Theme.muted)
+                        Text(note).font(.system(size: fs(14))).foregroundColor(Theme.muted)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 2)
                     }
                     if entries.isEmpty {
                         Text("لا توجد عناصر بعد.\nاضغط نجمة ☆ على أي ذكر أو دعاء ليظهر هنا في المفضلة.")
-                            .font(.system(size: 17)).foregroundColor(Theme.muted)
+                            .font(.system(size: fs(17))).foregroundColor(Theme.muted)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 20).padding(.vertical, 30)
                     } else {
                         // بطاقة التقدم
                         VStack(spacing: 8) {
                             Text(progressText())
-                                .font(.system(size: 16, weight: .bold)).foregroundColor(Theme.gold)
+                                .font(.system(size: fs(16), weight: .bold)).foregroundColor(Theme.gold)
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
                                     RoundedRectangle(cornerRadius: 5).fill(Theme.soft)
@@ -1015,16 +1272,16 @@ struct AdhkarItemsView: View {
         let done = count >= item.repeatCount
         return VStack(alignment: .leading, spacing: 0) {
             if !item.title.isEmpty {
-                Text(item.title).font(.system(size: 17, weight: .bold)).foregroundColor(Theme.gold)
+                Text(item.title).font(.system(size: fs(17), weight: .bold)).foregroundColor(Theme.gold)
             } else if let cat = entry.catTitle {
-                Text(cat).font(.system(size: 14, weight: .bold)).foregroundColor(Theme.gold)
+                Text(cat).font(.system(size: fs(14), weight: .bold)).foregroundColor(Theme.gold)
             }
             Text(itemDisplay(item))
-                .font(.system(size: item.sura > 0 ? 21 : 19))
+                .font(.system(size: fs(item.sura > 0 ? 21 : 19)))
                 .foregroundColor(Theme.text)
-                .lineSpacing(9)
+                .lineSpacing(fs(9))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(item.source).font(.system(size: 13)).foregroundColor(Theme.muted)
+            Text(item.source).font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 .padding(.top, 6).padding(.bottom, 2)
             HStack(spacing: 6) {
                 AndroidButton(
@@ -1036,7 +1293,7 @@ struct AdhkarItemsView: View {
                 .frame(maxWidth: .infinity)
                 Button { toggleFav(entry.id) } label: {
                     Text(isFav(entry.id) ? "★" : "☆")
-                        .font(.system(size: 22)).foregroundColor(Theme.gold)
+                        .font(.system(size: fs(22))).foregroundColor(Theme.gold)
                         .frame(width: 64)
                         .padding(.vertical, 7)
                         .background(Theme.soft)
@@ -1069,15 +1326,15 @@ struct NamesView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Text("العدد والفضل متفق عليهما، وسرد الأسماء بالترتيب المشهور في رواية الترمذي مختلف في ثبوته مرفوعًا، وأسماء الله لا تنحصر فيها.")
-                        .font(.system(size: 14)).foregroundColor(Theme.muted)
+                        .font(.system(size: fs(14))).foregroundColor(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 18).padding(.top, 8)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                         ForEach(Array((AdhkarData.file?.names99 ?? []).enumerated()), id: \.offset) { i, name in
                             VStack(spacing: 2) {
-                                Text(name).font(.system(size: 19, weight: .bold))
+                                Text(name).font(.system(size: fs(19), weight: .bold))
                                     .foregroundColor(Theme.gold)
-                                Text(arabicNum(i + 1)).font(.system(size: 13))
+                                Text(arabicNum(i + 1)).font(.system(size: fs(13)))
                                     .foregroundColor(Theme.muted)
                             }
                             .frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -1110,12 +1367,12 @@ struct TasbihView: View {
                 VStack(spacing: 0) {
                     VStack(spacing: 10) {
                         Text(phrases[min(stage, 3)])
-                            .font(.system(size: 26, weight: .bold)).foregroundColor(Theme.gold)
+                            .font(.system(size: fs(26), weight: .bold)).foregroundColor(Theme.gold)
                             .multilineTextAlignment(.center)
                         Text("\(count)")
-                            .font(.system(size: 64, weight: .bold)).foregroundColor(Theme.gold)
+                            .font(.system(size: fs(64), weight: .bold)).foregroundColor(Theme.gold)
                         Text(stage == 3 ? "مرة واحدة • الجولة \(round)" : "من 33 • الجولة \(round)")
-                            .font(.system(size: 15)).foregroundColor(Theme.muted)
+                            .font(.system(size: fs(15))).foregroundColor(Theme.muted)
                         HStack(spacing: 6) {
                             AndroidButton(title: "＋ سبّح", gold: true, fontSize: 19) {
                                 count += 1
@@ -1155,11 +1412,11 @@ struct IstighfarView: View {
                 VStack(spacing: 0) {
                     VStack(spacing: 10) {
                         Text("أستغفر الله وأتوب إليه")
-                            .font(.system(size: 26, weight: .bold)).foregroundColor(Theme.gold)
+                            .font(.system(size: fs(26), weight: .bold)).foregroundColor(Theme.gold)
                         Text("\(count)")
-                            .font(.system(size: 64, weight: .bold)).foregroundColor(Theme.gold)
+                            .font(.system(size: fs(64), weight: .bold)).foregroundColor(Theme.gold)
                         Text(count >= 100 ? "✓ اكتملت المائة، تقبل الله" : "من 100")
-                            .font(.system(size: 15)).foregroundColor(Theme.muted)
+                            .font(.system(size: fs(15))).foregroundColor(Theme.muted)
                         HStack(spacing: 6) {
                             AndroidButton(title: "＋ استغفر", gold: true, fontSize: 19) {
                                 if count < 100 { count += 1 }
@@ -1169,7 +1426,7 @@ struct IstighfarView: View {
                                 .frame(width: 110)
                         }
                         Text("«والله إني لأستغفر الله وأتوب إليه في اليوم أكثر من سبعين مرة» — رواه البخاري، وفي رواية مسلم: مائة مرة.")
-                            .font(.system(size: 13)).foregroundColor(Theme.muted)
+                            .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
@@ -1203,9 +1460,9 @@ struct TrackingView: View {
                 VStack(spacing: 0) {
                     VStack(spacing: 8) {
                         Text("عبادات اليوم")
-                            .font(.system(size: 22, weight: .bold)).foregroundColor(Theme.gold)
+                            .font(.system(size: fs(22), weight: .bold)).foregroundColor(Theme.gold)
                         Text("إنجاز اليوم: \(pct)%  (\(done) من \(tasks.count))")
-                            .font(.system(size: 30, weight: .bold)).foregroundColor(Theme.gold)
+                            .font(.system(size: fs(30), weight: .bold)).foregroundColor(Theme.gold)
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
                                 RoundedRectangle(cornerRadius: 6).fill(Theme.soft)
@@ -1224,9 +1481,9 @@ struct TrackingView: View {
                         } label: {
                             HStack {
                                 Text(mask & (1 << i) != 0 ? "✓" : "○")
-                                    .font(.system(size: 20, weight: .bold))
+                                    .font(.system(size: fs(20), weight: .bold))
                                     .foregroundColor(mask & (1 << i) != 0 ? Theme.gold : Theme.muted)
-                                Text(task).font(.system(size: 17)).foregroundColor(Theme.text)
+                                Text(task).font(.system(size: fs(17))).foregroundColor(Theme.text)
                                 Spacer()
                             }
                             .padding(.horizontal, 16).padding(.vertical, 12)
@@ -1273,7 +1530,7 @@ struct CalendarView: View {
             HStack {
                 Button { monthOffset -= 1 } label: { Image(systemName: "chevron.right") }
                 Spacer()
-                Text(title(todayH: todayH, base: base, cal: cal)).font(.system(size: 19, weight: .bold)).foregroundColor(Theme.gold)
+                Text(title(todayH: todayH, base: base, cal: cal)).font(.system(size: fs(19), weight: .bold)).foregroundColor(Theme.gold)
                 Spacer()
                 Button { monthOffset += 1 } label: { Image(systemName: "chevron.left") }
             }
@@ -1384,13 +1641,13 @@ struct OccasionsView: View {
                     ForEach(items, id: \.0) { item in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(item.0).font(.system(size: 18, weight: .bold))
+                                Text(item.0).font(.system(size: fs(18), weight: .bold))
                                     .foregroundColor(Theme.text)
-                                Text(item.2).font(.system(size: 13)).foregroundColor(Theme.muted)
+                                Text(item.2).font(.system(size: fs(13))).foregroundColor(Theme.muted)
                             }
                             Spacer()
                             Text(item.1 == 0 ? "اليوم" : "\(item.1) يوم")
-                                .font(.system(size: 20, weight: .bold)).foregroundColor(Theme.gold)
+                                .font(.system(size: fs(20), weight: .bold)).foregroundColor(Theme.gold)
                         }
                         .androidCard()
                     }
@@ -1410,55 +1667,5 @@ struct OccasionsView: View {
         if target >= today { return target - today }
         let yearLen = dayOfYear(h.0, 11, Hijri.monthLength(year: h.0, month0: 11))
         return yearLen - today + dayOfYear(h.0 + 1, m, d)
-    }
-}
-
-// MARK: - الفتاوى: عرض مباشر من الموقع الرسمي مع رابط الأصل
-struct FatwaView: View {
-    let title: String
-    let url: URL
-    @State private var query = ""
-    var body: some View {
-        VStack(spacing: 0) {
-            SectionHeader(title: title)
-            HStack(spacing: 8) {
-                TextField("ابحث في الفتاوى", text: $query)
-                    .foregroundColor(Theme.text)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(Theme.card2)
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke, lineWidth: 1))
-                    .cornerRadius(14)
-                Link("رابط الأصل 🌐", destination: url)
-                    .font(.system(size: 14, weight: .bold)).foregroundColor(Theme.gold)
-            }
-            .padding(10)
-            .background(Theme.bg)
-            WebView(url: searchURL)
-        }
-        .background(Theme.bg)
-        .navigationBarHidden(true)
-    }
-    private var searchURL: URL {
-        guard !query.isEmpty else { return url }
-        let q = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        if url.host?.contains("binbaz") == true {
-            return URL(string: "https://binbaz.org.sa/search?q=\(q)") ?? url
-        }
-        if url.host?.contains("binothaimeen") == true {
-            return URL(string: "https://binothaimeen.net/content/search?query=\(q)") ?? url
-        }
-        return URL(string: "https://othmanalkamees.net/fatwas?search=\(q)") ?? url
-    }
-}
-
-struct WebView: UIViewRepresentable {
-    let url: URL
-    func makeUIView(context: Context) -> WKWebView {
-        let v = WKWebView()
-        v.load(URLRequest(url: url))
-        return v
-    }
-    func updateUIView(_ v: WKWebView, context: Context) {
-        if v.url != url { v.load(URLRequest(url: url)) }
     }
 }

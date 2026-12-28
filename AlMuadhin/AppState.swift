@@ -19,8 +19,8 @@ final class AppState: ObservableObject {
     @Published var iqama: [Int] { didSet { d.set(iqama, forKey: "iqama"); syncSnapshot() } }
 
     @Published var english: Bool { didSet { d.set(english, forKey: "english"); syncSnapshot() } }
-    @Published var fontScale: Double { didSet { d.set(fontScale, forKey: "fontScale") } }
-    @Published var accessibility: Bool { didSet { d.set(accessibility, forKey: "a11y") } }
+    @Published var fontScale: Double { didSet { d.set(fontScale, forKey: "fontScale"); updateFontScale() } }
+    @Published var accessibility: Bool { didSet { d.set(accessibility, forKey: "a11y"); updateFontScale() } }
     @Published var accentHex: String { didSet { d.set(accentHex, forKey: "accent"); syncSnapshot() } }
     @Published var customHeader: Bool { didSet { d.set(customHeader, forKey: "customHeader") } }
     @Published var headerHex: String { didSet { d.set(headerHex, forKey: "headerHex") } }
@@ -44,6 +44,9 @@ final class AppState: ObservableObject {
         PrayerCalc.method(id: methodID) ?? PrayerCalc.autoMethod(country: countryCode)
     }
     func t(_ ar: String, _ en: String) -> String { english ? en : ar }
+    func updateFontScale() {
+        appFontScale = CGFloat(fontScale * (accessibility ? 1.18 : 1))
+    }
     func prayerName(_ i: Int) -> String { english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i] }
 
     private init() {
@@ -60,6 +63,7 @@ final class AppState: ObservableObject {
         english = d.bool(forKey: "english")
         fontScale = d.object(forKey: "fontScale") as? Double ?? 1.0
         accessibility = d.bool(forKey: "a11y")
+        appFontScale = CGFloat(fontScale * (accessibility ? 1.18 : 1))
         let storedAccent = d.string(forKey: "accent") ?? "#C9AD7A"
         accentHex = storedAccent == "#1B4F9C" ? "#C9AD7A" : storedAccent
         customHeader = d.bool(forKey: "customHeader")

@@ -92,7 +92,7 @@ struct RootView: View {
                                         .frame(width: 44, height: 44)
                                         .scaleEffect(tab == i ? 1.06 : 1)
                                     Text(labels[i])
-                                        .font(.system(size: 14, weight: tab == i ? .bold : .regular))
+                                        .font(.system(size: fs(14), weight: tab == i ? .bold : .regular))
                                         .foregroundColor(tab == i ? Theme.gold : Theme.text)
                                         .lineLimit(1).minimumScaleFactor(0.65)
                                 }
