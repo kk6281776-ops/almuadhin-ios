@@ -9,7 +9,14 @@ workflows:
     scripts:
       - name: Build unsigned IPA
         script: sh scripts/build-unsigned-ipa.sh
+      - name: Zip IPA for download
+        # آيفون يفتح IPA كتثبيت مباشر؛ zip يُنزَّل كملف ثم يُفك ويُوقَّع.
+        script: |
+          rm -f muadhin-ios-ipa.zip
+          zip -q muadhin-ios-ipa.zip muadhin-ios.ipa
+          ls -lh muadhin-ios.ipa muadhin-ios-ipa.zip
     artifacts:
+      - muadhin-ios-ipa.zip
       - muadhin-ios.ipa
   ios-release:
     name: AlMuadhin iOS
