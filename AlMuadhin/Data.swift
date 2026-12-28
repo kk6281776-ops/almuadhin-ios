@@ -1,0 +1,171 @@
+import Foundation
+import Compression
+
+// MARK: - مدن العالم (GeoNames + CLDR، نفس بيانات أندرويد)
+struct Country: Identifiable { let code: String; let nameAr: String; let nameEn: String
+    var id: String { code } }
+struct Place: Identifiable {
+    let country: String; let admin1: String; let nameEn: String; let nameAr: String
+    let lat: Double; let lng: Double; let tz: String; let population: Int
+    var id: String { "\(country)|\(nameEn)|\(lat)" }
+}
+
+enum PlacesData {
+    static private(set) var countries: [Country] = []
+    static private(set) var regions: [String: [String]] = [:] // cc -> أسماء مناطق
+    static private(set) var places: [Place] = []
+    private static var loaded = false
+
+    static func loadIfNeeded() {
+        guard !loaded else { return }
+        loaded = true
+        if let url = Bundle.main.url(forResource: "countries", withExtension: "txt"),
+           let text = try? String(contentsOf: url, encoding: .utf8) {
+            countries = text.split(separator: "\n").compactMap { line in
+                let p = line.split(separator: "|", omittingEmptySubsequences: false)
+                guard p.count >= 3 else { return nil }
+                return Country(code: String(p[0]), nameAr: String(p[1]), nameEn: String(p[2]))
+            }.sorted { $0.nameAr < $1.nameAr }
+        }
+        if let url = Bundle.main.url(forResource: "admin1", withExtension: "txt"),
+           let text = try? String(contentsOf: url, encoding: .utf8) {
+            for line in text.split(separator: "\n") {
+                let p = line.split(separator: "|", omittingEmptySubsequences: false)
+                guard p.count >= 2 else { continue }
+                let key = String(p[0]) // CC.code
+                let cc = String(key.prefix(2))
+                regions[cc, default: []].append(String(p[1]))
+            }
+        }
+        if let text = gunzip(resource: "places.txt") {
+            places = text.split(separator: "\n").compactMap { line in
+                let p = line.split(separator: "|", omittingEmptySubsequences: false)
+                guard p.count >= 9, let lat = Double(p[5]), let lng = Double(p[6])
+                else { return nil }
+                return Place(country: String(p[0]), admin1: String(p[1]),
+                             nameEn: String(p[3]),
+                             nameAr: p[4].isEmpty ? String(p[3]) : String(p[4]),
+                             lat: lat, lng: lng, tz: String(p[7]),
+                             population: Int(p[8]) ?? 0)
+            }
+        }
+    }
+
+    static func places(country: String, region: String?) -> [Place] {
+        loadIfNeeded()
+        return places.filter { $0.country == country }
+            .sorted { $0.population > $1.population }
+    }
+    static func search(_ query: String) -> [Place] {
+        loadIfNeeded()
+        let q = query.lowercased()
+        return places.filter {
+            $0.nameEn.lowercased().contains(q) || $0.nameAr.contains(query)
+        }.sorted { $0.population > $1.population }.prefix(60).map { $0 }
+    }
+}
+
+func gunzip(resource: String) -> String? {
+    guard let url = Bundle.main.url(forResource: resource, withExtension: "gz"),
+          let data = try? Data(contentsOf: url) else { return nil }
+    // تخطي ترويسة gzip (10 بايت + حقول اختيارية) ثم فك deflate الخام
+    guard data.count > 18 else { return nil }
+    var offset = 10
+    let flg = data[3]
+    if flg & 0x04 != 0 { // FEXTRA
+        let xlen = Int(data[offset]) | (Int(data[offset + 1]) << 8)
+        offset += 2 + xlen
+    }
+    if flg & 0x08 != 0 { while offset < data.count && data[offset] != 0 { offset += 1 }; offset += 1 }
+    if flg & 0x10 != 0 { while offset < data.count && data[offset] != 0 { offset += 1 }; offset += 1 }
+    if flg & 0x02 != 0 { offset += 2 }
+    let deflate = data.subdata(in: offset..<(data.count - 8))
+    let capacity = max(deflate.count * 12, 1 << 20)
+    var dst = Data(count: capacity)
+    let written = dst.withUnsafeMutableBytes { dstPtr in
+        deflate.withUnsafeBytes { srcPtr in
+            compression_decode_buffer(
+                dstPtr.baseAddress!.assumingMemoryBound(to: UInt8.self), capacity,
+                srcPtr.baseAddress!.assumingMemoryBound(to: UInt8.self), deflate.count,
+                nil, COMPRESSION_ZLIB)
+        }
+    }
+    guard written > 0 else { return nil }
+    dst.count = written
+    return String(data: dst, encoding: .utf8)
+}
+
+// MARK: - المصحف: نص تنزيل العثماني حرفيًا بدون أي تعديل
+struct Sura: Decodable, Identifiable {
+    let n: Int; let name: String; let ayas: Int; let type: String
+    var id: Int { n }
+}
+enum QuranData {
+    static private(set) var suras: [Sura] = []
+    static private(set) var verses: [Int: [String]] = [:] // سورة -> آيات
+    private static var loaded = false
+
+    static func loadIfNeeded() {
+        guard !loaded else { return }
+        loaded = true
+        if let url = Bundle.main.url(forResource: "suras", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let list = try? JSONDecoder().decode([Sura].self, from: data) {
+            suras = list
+        }
+        if let text = gunzip(resource: "quran-uthmani.txt") {
+            for line in text.split(separator: "\n") {
+                let p = line.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
+                guard p.count == 3, let s = Int(p[0]) else { continue }
+                verses[s, default: []].append(String(p[2]))
+            }
+        }
+    }
+    static var basmala: String { verses[1]?.first ?? "" } // من 1:1 حرفيًا
+    static func verse(sura: Int, aya: Int) -> String {
+        loadIfNeeded()
+        guard let list = verses[sura], aya >= 1, aya <= list.count else { return "" }
+        return list[aya - 1]
+    }
+    static func search(_ query: String) -> [(sura: Int, aya: Int, text: String)] {
+        loadIfNeeded()
+        var out: [(Int, Int, String)] = []
+        for s in 1...114 {
+            for (i, v) in (verses[s] ?? []).enumerated() where v.contains(query) {
+                out.append((s, i + 1, v))
+                if out.count >= 60 { return out }
+            }
+        }
+        return out
+    }
+}
+
+// MARK: - الأذكار والأدعية والرقية وأسماء الله (منقولة من أندرويد)
+struct AdhkarItem: Decodable {
+    let text: String; let source: String; let repeatCount: Int
+    let sura: Int; let from: Int; let to: Int; let title: String
+    enum CodingKeys: String, CodingKey {
+        case text, source, sura, from, to, title
+        case repeatCount = "repeat"
+    }
+    var displayText: String {
+        if sura > 0 {
+            return (from...to).map { QuranData.verse(sura: sura, aya: $0) }
+                .joined(separator: " ")
+        }
+        return text
+    }
+}
+struct AdhkarCategory: Decodable, Identifiable {
+    let id: String; let title: String; let items: [AdhkarItem]
+}
+struct AdhkarFile: Decodable {
+    let categories: [AdhkarCategory]; let names99: [String]
+}
+enum AdhkarData {
+    static let file: AdhkarFile? = {
+        guard let url = Bundle.main.url(forResource: "adhkar", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(AdhkarFile.self, from: data)
+    }()
+}

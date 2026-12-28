@@ -1,0 +1,252 @@
+AN|Netherlands Antilles|Netherlands Antilles|Willemstad|NA
+CS|Serbia and Montenegro|Serbia and Montenegro|Belgrade|EU
+IS|آيسلندا|Iceland|Reykjavik|EU
+AZ|أذربيجان|Azerbaijan|Baku|AS
+AM|أرمينيا|Armenia|Yerevan|AS
+AW|أروبا|Aruba|Oranjestad|NA
+AU|أستراليا|Australia|Canberra|OC
+AF|أفغانستان|Afghanistan|Kabul|AS
+AL|ألبانيا|Albania|Tirana|EU
+DE|ألمانيا|Germany|Berlin|EU
+AQ|أنتاركتيكا|Antarctica||AN
+AG|أنتيغوا وبربودا|Antigua and Barbuda|St. John's|NA
+AD|أندورا|Andorra|Andorra la Vella|EU
+AO|أنغولا|Angola|Luanda|AF
+AI|أنغويلا|Anguilla|The Valley|NA
+UY|أورغواي|Uruguay|Montevideo|SA
+UZ|أوزبكستان|Uzbekistan|Tashkent|AS
+UG|أوغندا|Uganda|Kampala|AF
+UA|أوكرانيا|Ukraine|Kyiv|EU
+IE|أيرلندا|Ireland|Dublin|EU
+ET|إثيوبيا|Ethiopia|Addis Ababa|AF
+ER|إريتريا|Eritrea|Asmara|AF
+ES|إسبانيا|Spain|Madrid|EU
+EE|إستونيا|Estonia|Tallinn|EU
+IL|إسرائيل|Israel|Jerusalem|AS
+SZ|إسواتيني|Eswatini|Mbabane|AF
+ID|إندونيسيا|Indonesia|Jakarta|AS
+IR|إيران|Iran|Tehran|AS
+IT|إيطاليا|Italy|Rome|EU
+PS|الأراضي الفلسطينية|Palestinian Territory|East Jerusalem|AS
+AR|الأرجنتين|Argentina|Buenos Aires|SA
+JO|الأردن|Jordan|Amman|AS
+TF|الأقاليم الجنوبية الفرنسية|French Southern Territories|Port-aux-Francais|AN
+IO|الإقليم البريطاني في المحيط الهندي|British Indian Ocean Territory|Diego Garcia|AS
+EC|الإكوادور|Ecuador|Quito|SA
+AE|الإمارات العربية المتحدة|United Arab Emirates|Abu Dhabi|AS
+BH|البحرين|Bahrain|Manama|AS
+BR|البرازيل|Brazil|Brasilia|SA
+PT|البرتغال|Portugal|Lisbon|EU
+BA|البوسنة والهرسك|Bosnia and Herzegovina|Sarajevo|EU
+CZ|التشيك|Czechia|Prague|EU
+ME|الجبل الأسود|Montenegro|Podgorica|EU
+DZ|الجزائر|Algeria|Algiers|AF
+DK|الدانمرك|Denmark|Copenhagen|EU
+CV|الرأس الأخضر|Cabo Verde|Praia|AF
+SV|السلفادور|El Salvador|San Salvador|NA
+SN|السنغال|Senegal|Dakar|AF
+SD|السودان|Sudan|Khartoum|AF
+SE|السويد|Sweden|Stockholm|EU
+EH|الصحراء الغربية|Western Sahara|El-Aaiun|AF
+SO|الصومال|Somalia|Mogadishu|AF
+CN|الصين|China|Beijing|AS
+IQ|العراق|Iraq|Baghdad|AS
+GA|الغابون|Gabon|Libreville|AF
+VA|الفاتيكان|Vatican|Vatican City|EU
+PH|الفلبين|Philippines|Manila|AS
+CM|الكاميرون|Cameroon|Yaounde|AF
+CG|الكونغو - برازافيل|Republic of the Congo|Brazzaville|AF
+CD|الكونغو - كينشاسا|Democratic Republic of the Congo|Kinshasa|AF
+KW|الكويت|Kuwait|Kuwait City|AS
+MA|المغرب|Morocco|Rabat|AF
+MX|المكسيك|Mexico|Mexico City|NA
+SA|المملكة العربية السعودية|Saudi Arabia|Riyadh|AS
+GB|المملكة المتحدة|United Kingdom|London|EU
+NO|النرويج|Norway|Oslo|EU
+AT|النمسا|Austria|Vienna|EU
+NE|النيجر|Niger|Niamey|AF
+IN|الهند|India|New Delhi|AS
+US|الولايات المتحدة|United States|Washington|NA
+JP|اليابان|Japan|Tokyo|AS
+YE|اليمن|Yemen|Sanaa|AS
+GR|اليونان|Greece|Athens|EU
+PG|بابوا غينيا الجديدة|Papua New Guinea|Port Moresby|OC
+PY|باراغواي|Paraguay|Asuncion|SA
+PK|باكستان|Pakistan|Islamabad|AS
+PW|بالاو|Palau|Melekeok|OC
+BB|بربادوس|Barbados|Bridgetown|NA
+BM|برمودا|Bermuda|Hamilton|NA
+BN|بروناي|Brunei|Bandar Seri Begawan|AS
+BE|بلجيكا|Belgium|Brussels|EU
+BG|بلغاريا|Bulgaria|Sofia|EU
+BZ|بليز|Belize|Belmopan|NA
+BD|بنغلاديش|Bangladesh|Dhaka|AS
+PA|بنما|Panama|Panama City|NA
+BJ|بنين|Benin|Porto-Novo|AF
+BT|بوتان|Bhutan|Thimphu|AS
+BW|بوتسوانا|Botswana|Gaborone|AF
+PR|بورتوريكو|Puerto Rico|San Juan|NA
+BF|بوركينا فاسو|Burkina Faso|Ouagadougou|AF
+BI|بوروندي|Burundi|Gitega|AF
+PL|بولندا|Poland|Warsaw|EU
+BO|بوليفيا|Bolivia|Sucre|SA
+PF|بولينيزيا الفرنسية|French Polynesia|Papeete|OC
+PE|بيرو|Peru|Lima|SA
+BY|بيلاروس|Belarus|Minsk|EU
+TH|تايلاند|Thailand|Bangkok|AS
+TW|تايوان|Taiwan|Taipei|AS
+TM|تركمانستان|Turkmenistan|Ashgabat|AS
+TR|تركيا|Turkey|Ankara|AS
+TT|ترينيداد وتوباغو|Trinidad and Tobago|Port of Spain|NA
+TD|تشاد|Chad|N'Djamena|AF
+CL|تشيلي|Chile|Santiago|SA
+TZ|تنزانيا|Tanzania|Dodoma|AF
+TG|توغو|Togo|Lome|AF
+TV|توفالو|Tuvalu|Funafuti|OC
+TK|توكيلاو|Tokelau||OC
+TN|تونس|Tunisia|Tunis|AF
+TO|تونغا|Tonga|Nuku'alofa|OC
+TL|تيمور - ليشتي|Timor Leste|Dili|OC
+JM|جامايكا|Jamaica|Kingston|NA
+GI|جبل طارق|Gibraltar|Gibraltar|EU
+AX|جزر آلاند|Aland Islands|Mariehamn|EU
+BS|جزر البهاما|Bahamas|Nassau|NA
+KM|جزر القمر|Comoros|Moroni|AF
+MQ|جزر المارتينيك|Martinique|Fort-de-France|NA
+MV|جزر المالديف|Maldives|Male|AS
+UM|جزر الولايات المتحدة النائية|United States Minor Outlying Islands||OC
+PN|جزر بيتكيرن|Pitcairn|Adamstown|OC
+TC|جزر توركس وكايكوس|Turks and Caicos Islands|Cockburn Town|NA
+SB|جزر سليمان|Solomon Islands|Honiara|OC
+FO|جزر فارو|Faroe Islands|Torshavn|EU
+FK|جزر فوكلاند|Falkland Islands|Stanley|SA
+VI|جزر فيرجن الأمريكية|U.S. Virgin Islands|Charlotte Amalie|NA
+VG|جزر فيرجن البريطانية|British Virgin Islands|Road Town|NA
+KY|جزر كايمان|Cayman Islands|George Town|NA
+CK|جزر كوك|Cook Islands|Avarua|OC
+CC|جزر كوكوس (كيلينغ)|Cocos Islands|West Island|AS
+MH|جزر مارشال|Marshall Islands|Majuro|OC
+MP|جزر ماريانا الشمالية|Northern Mariana Islands|Saipan|OC
+WF|جزر والس وفوتونا|Wallis and Futuna|Mata Utu|OC
+BV|جزيرة بوفيه|Bouvet Island||AN
+CX|جزيرة كريسماس|Christmas Island|Flying Fish Cove|OC
+IM|جزيرة مان|Isle of Man|Douglas|EU
+NF|جزيرة نورفولك|Norfolk Island|Kingston|OC
+HM|جزيرة هيرد وجزر ماكدونالد|Heard Island and McDonald Islands||AN
+CF|جمهورية أفريقيا الوسطى|Central African Republic|Bangui|AF
+DO|جمهورية الدومينيكان|Dominican Republic|Santo Domingo|NA
+ZA|جنوب أفريقيا|South Africa|Pretoria|AF
+SS|جنوب السودان|South Sudan|Juba|AF
+GE|جورجيا|Georgia|Tbilisi|AS
+GS|جورجيا الجنوبية وجزر ساندويتش الجنوبية|South Georgia and the South Sandwich Islands|Grytviken|AN
+DJ|جيبوتي|Djibouti|Djibouti|AF
+JE|جيرسي|Jersey|Saint Helier|EU
+DM|دومينيكا|Dominica|Roseau|NA
+RW|رواندا|Rwanda|Kigali|AF
+RU|روسيا|Russia|Moscow|EU
+RO|رومانيا|Romania|Bucharest|EU
+RE|روينيون|Reunion|Saint-Denis|AF
+ZM|زامبيا|Zambia|Lusaka|AF
+ZW|زيمبابوي|Zimbabwe|Harare|AF
+CI|ساحل العاج|Ivory Coast|Yamoussoukro|AF
+WS|ساموا|Samoa|Apia|OC
+AS|ساموا الأمريكية|American Samoa|Pago Pago|OC
+BL|سان بارتليمي|Saint Barthelemy|Gustavia|NA
+PM|سان بيير ومكويلون|Saint Pierre and Miquelon|Saint-Pierre|NA
+MF|سان مارتن|Saint Martin|Marigot|NA
+SM|سان مارينو|San Marino|San Marino|EU
+VC|سانت فنسنت وجزر غرينادين|Saint Vincent and the Grenadines|Kingstown|NA
+KN|سانت كيتس ونيفيس|Saint Kitts and Nevis|Basseterre|NA
+LC|سانت لوسيا|Saint Lucia|Castries|NA
+SX|سانت مارتن|Sint Maarten|Philipsburg|NA
+SH|سانت هيلينا|Saint Helena|Jamestown|AF
+ST|ساو تومي وبرينسيبي|Sao Tome and Principe|Sao Tome|AF
+LK|سريلانكا|Sri Lanka|Colombo|AS
+SJ|سفالبارد وجان ماين|Svalbard and Jan Mayen|Longyearbyen|EU
+SK|سلوفاكيا|Slovakia|Bratislava|EU
+SI|سلوفينيا|Slovenia|Ljubljana|EU
+SG|سنغافورة|Singapore|Singapore|AS
+SY|سوريا|Syria|Damascus|AS
+SR|سورينام|Suriname|Paramaribo|SA
+CH|سويسرا|Switzerland|Bern|EU
+SL|سيراليون|Sierra Leone|Freetown|AF
+SC|سيشل|Seychelles|Victoria|AF
+RS|صربيا|Serbia|Belgrade|EU
+TJ|طاجيكستان|Tajikistan|Dushanbe|AS
+OM|عُمان|Oman|Muscat|AS
+GM|غامبيا|Gambia|Banjul|AF
+GH|غانا|Ghana|Accra|AF
+GD|غرينادا|Grenada|St. George's|NA
+GL|غرينلاند|Greenland|Nuuk|NA
+GT|غواتيمالا|Guatemala|Guatemala City|NA
+GP|غوادلوب|Guadeloupe|Basse-Terre|NA
+GU|غوام|Guam|Hagatna|OC
+GF|غويانا الفرنسية|French Guiana|Cayenne|SA
+GY|غيانا|Guyana|Georgetown|SA
+GG|غيرنزي|Guernsey|St Peter Port|EU
+GN|غينيا|Guinea|Conakry|AF
+GQ|غينيا الاستوائية|Equatorial Guinea|Ciudad de la Paz|AF
+GW|غينيا بيساو|Guinea-Bissau|Bissau|AF
+VU|فانواتو|Vanuatu|Port Vila|OC
+FR|فرنسا|France|Paris|EU
+VE|فنزويلا|Venezuela|Caracas|SA
+FI|فنلندا|Finland|Helsinki|EU
+VN|فيتنام|Vietnam|Hanoi|AS
+FJ|فيجي|Fiji|Suva|OC
+CY|قبرص|Cyprus|Nicosia|EU
+QA|قطر|Qatar|Doha|AS
+KG|قيرغيزستان|Kyrgyzstan|Bishkek|AS
+KZ|كازاخستان|Kazakhstan|Nur-Sultan|AS
+NC|كاليدونيا الجديدة|New Caledonia|Noumea|OC
+HR|كرواتيا|Croatia|Zagreb|EU
+KH|كمبوديا|Cambodia|Phnom Penh|AS
+CA|كندا|Canada|Ottawa|NA
+CU|كوبا|Cuba|Havana|NA
+CW|كوراساو|Curacao| Willemstad|NA
+KR|كوريا الجنوبية|South Korea|Seoul|AS
+KP|كوريا الشمالية|North Korea|Pyongyang|AS
+CR|كوستاريكا|Costa Rica|San Jose|NA
+XK|كوسوفو|Kosovo|Pristina|EU
+CO|كولومبيا|Colombia|Bogota|SA
+KI|كيريباتي|Kiribati|Tarawa|OC
+KE|كينيا|Kenya|Nairobi|AF
+LV|لاتفيا|Latvia|Riga|EU
+LA|لاوس|Laos|Vientiane|AS
+LB|لبنان|Lebanon|Beirut|AS
+LU|لوكسمبورغ|Luxembourg|Luxembourg|EU
+LY|ليبيا|Libya|Tripoli|AF
+LR|ليبيريا|Liberia|Monrovia|AF
+LT|ليتوانيا|Lithuania|Vilnius|EU
+LI|ليختنشتاين|Liechtenstein|Vaduz|EU
+LS|ليسوتو|Lesotho|Maseru|AF
+MT|مالطا|Malta|Valletta|EU
+ML|مالي|Mali|Bamako|AF
+MY|ماليزيا|Malaysia|Kuala Lumpur|AS
+YT|مايوت|Mayotte|Mamoudzou|AF
+MG|مدغشقر|Madagascar|Antananarivo|AF
+EG|مصر|Egypt|Cairo|AF
+MK|مقدونيا الشمالية|North Macedonia|Skopje|EU
+MW|ملاوي|Malawi|Lilongwe|AF
+MO|منطقة ماكاو الإدارية الخاصة|Macao|Macao|AS
+MN|منغوليا|Mongolia|Ulaanbaatar|AS
+MR|موريتانيا|Mauritania|Nouakchott|AF
+MU|موريشيوس|Mauritius|Port Louis|AF
+MZ|موزمبيق|Mozambique|Maputo|AF
+MD|مولدوفا|Moldova|Chisinau|EU
+MC|موناكو|Monaco|Monaco|EU
+MS|مونتسرات|Montserrat|Plymouth|NA
+MM|ميانمار (بورما)|Myanmar|Nay Pyi Taw|AS
+FM|ميكرونيزيا|Micronesia|Palikir|OC
+NA|ناميبيا|Namibia|Windhoek|AF
+NR|ناورو|Nauru|Yaren|OC
+NP|نيبال|Nepal|Kathmandu|AS
+NG|نيجيريا|Nigeria|Abuja|AF
+NI|نيكاراغوا|Nicaragua|Managua|NA
+NZ|نيوزيلندا|New Zealand|Wellington|OC
+NU|نيوي|Niue|Alofi|OC
+HT|هايتي|Haiti|Port-au-Prince|NA
+HN|هندوراس|Honduras|Tegucigalpa|NA
+HU|هنغاريا|Hungary|Budapest|EU
+NL|هولندا|The Netherlands|Amsterdam|EU
+BQ|هولندا الكاريبية|Bonaire, Saint Eustatius and Saba ||NA
+HK|هونغ كونغ الصينية (منطقة إدارية خاصة)|Hong Kong|Hong Kong|AS

@@ -1,0 +1,71 @@
+name: AlMuadhin
+options:
+  bundleIdPrefix: com.omar
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  AlMuadhin:
+    type: application
+    platform: iOS
+    sources:
+      - AlMuadhin
+      - Shared
+    info:
+      path: AlMuadhin/Info.plist
+      properties:
+        CFBundleDisplayName: المؤذن
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchStoryboardName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSLocationWhenInUseUsageDescription: لحساب مواقيت الصلاة واتجاه القبلة في موقعك
+        UIBackgroundModes: [audio]
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: AlMuadhin/AlMuadhin.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.omar.almuadhin]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omar.almuadhin
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: AlMuadhinWidgets
+        embed: true
+  AlMuadhinWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - AlMuadhinWidgets
+      - Shared
+    info:
+      path: AlMuadhinWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: المؤذن
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: AlMuadhinWidgets/AlMuadhinWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.omar.almuadhin]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omar.almuadhin.widgets
+  AlMuadhinTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AlMuadhinTests, Shared]
+    dependencies: [{target: AlMuadhin}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omar.almuadhin.tests

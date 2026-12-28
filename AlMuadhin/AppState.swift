@@ -1,0 +1,123 @@
+import Foundation
+import SwiftUI
+import WidgetKit
+
+/// إعدادات المستخدم — نفس خيارات أندرويد 1.46 قدر ما يسمح iOS.
+final class AppState: ObservableObject {
+    static let shared = AppState()
+    private let d = UserDefaults.standard
+
+    @Published var city: String { didSet { d.set(city, forKey: "city"); syncSnapshot() } }
+    @Published var lat: Double { didSet { d.set(lat, forKey: "lat"); syncSnapshot() } }
+    @Published var lng: Double { didSet { d.set(lng, forKey: "lng"); syncSnapshot() } }
+    @Published var timeZoneID: String { didSet { d.set(timeZoneID, forKey: "tz"); syncSnapshot() } }
+    @Published var countryCode: String { didSet { d.set(countryCode, forKey: "cc"); syncSnapshot() } }
+    @Published var useGPS: Bool { didSet { d.set(useGPS, forKey: "useGPS") } }
+    @Published var methodID: String { didSet { d.set(methodID, forKey: "method"); syncSnapshot() } }
+    @Published var asrOverride: Int { didSet { d.set(asrOverride, forKey: "asr"); syncSnapshot() } }
+    @Published var hijriAdjust: Int { didSet { d.set(hijriAdjust, forKey: "hijriAdjust"); syncSnapshot() } }
+    @Published var iqama: [Int] { didSet { d.set(iqama, forKey: "iqama"); syncSnapshot() } }
+
+    @Published var english: Bool { didSet { d.set(english, forKey: "english"); syncSnapshot() } }
+    @Published var fontScale: Double { didSet { d.set(fontScale, forKey: "fontScale") } }
+    @Published var accessibility: Bool { didSet { d.set(accessibility, forKey: "a11y") } }
+    @Published var accentHex: String { didSet { d.set(accentHex, forKey: "accent"); syncSnapshot() } }
+    @Published var customHeader: Bool { didSet { d.set(customHeader, forKey: "customHeader") } }
+    @Published var headerHex: String { didSet { d.set(headerHex, forKey: "headerHex") } }
+    @Published var bgHex: String { didSet { d.set(bgHex, forKey: "bgHex") } }
+
+    /// الأذان: التكبير فقط افتراضيًا، والكامل اختياري (طلب عمر لنسخة آيفون).
+    @Published var fullAdhan: Bool { didSet { d.set(fullAdhan, forKey: "fullAdhan") } }
+    @Published var voice: String { didSet { d.set(voice, forKey: "voice") } } // salman | farouk
+    @Published var adhanSound: Bool { didSet { d.set(adhanSound, forKey: "adhanSound") } }
+    @Published var fajrAlarmEnabled: Bool { didSet { d.set(fajrAlarmEnabled, forKey: "fajrAlarm") } }
+    @Published var fajrAlarmMinutes: Int { didSet { d.set(fajrAlarmMinutes, forKey: "fajrAlarmMin") } }
+    /// الصامت التلقائي: iOS لا يسمح بتغيير رنين الجهاز؛ البديل إشعارات هادئة + تركيز.
+    @Published var silentEnabled: Bool { didSet { d.set(silentEnabled, forKey: "silent") } }
+    @Published var silentMinutes: Int { didSet { d.set(silentMinutes, forKey: "silentMin") } }
+
+    @Published var updateBanner: (version: String, url: URL)? = nil
+    @Published var remoteMessage: RemoteMsg? = nil
+    @Published var showWhatsNew = false
+    @Published var weatherText: String? = nil
+
+    struct RemoteMsg: Identifiable { let id: String; let title: String; let text: String }
+
+    var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
+    var method: PrayerMethod {
+        PrayerCalc.method(id: methodID) ?? PrayerCalc.autoMethod(country: countryCode)
+    }
+    func t(_ ar: String, _ en: String) -> String { english ? en : ar }
+    func prayerName(_ i: Int) -> String { english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i] }
+
+    private init() {
+        city = d.string(forKey: "city") ?? "جدة"
+        lat = d.object(forKey: "lat") as? Double ?? 21.4858
+        lng = d.object(forKey: "lng") as? Double ?? 39.1925
+        timeZoneID = d.string(forKey: "tz") ?? "Asia/Riyadh"
+        countryCode = d.string(forKey: "cc") ?? "SA"
+        useGPS = d.object(forKey: "useGPS") as? Bool ?? true
+        methodID = d.string(forKey: "method") ?? ""
+        asrOverride = d.integer(forKey: "asr")
+        hijriAdjust = d.integer(forKey: "hijriAdjust")
+        iqama = (d.array(forKey: "iqama") as? [Int]) ?? [25, 15, 15, 10, 15]
+        english = d.bool(forKey: "english")
+        fontScale = d.object(forKey: "fontScale") as? Double ?? 1.0
+        accessibility = d.bool(forKey: "a11y")
+        accentHex = d.string(forKey: "accent") ?? "#1B4F9C"
+        customHeader = d.bool(forKey: "customHeader")
+        headerHex = d.string(forKey: "headerHex") ?? "#1B4F9C"
+        bgHex = d.string(forKey: "bgHex") ?? ""
+        fullAdhan = d.bool(forKey: "fullAdhan")
+        voice = d.string(forKey: "voice") ?? "salman"
+        adhanSound = d.object(forKey: "adhanSound") as? Bool ?? true
+        fajrAlarmEnabled = d.object(forKey: "fajrAlarm") as? Bool ?? true
+        fajrAlarmMinutes = d.object(forKey: "fajrAlarmMin") as? Int ?? 5
+        silentEnabled = d.object(forKey: "silent") as? Bool ?? true
+        silentMinutes = d.object(forKey: "silentMin") as? Int ?? 40
+    }
+
+    func snapshot() -> WidgetSnapshot {
+        var s = WidgetSnapshot()
+        s.city = city; s.lat = lat; s.lng = lng; s.timeZoneID = timeZoneID
+        s.countryCode = countryCode; s.methodID = methodID
+        s.asrOverride = asrOverride; s.hijriAdjust = hijriAdjust
+        s.iqama = iqama; s.english = english; s.accentHex = accentHex
+        s.tasbihCount = d.integer(forKey: "tasbihCount")
+        s.tasbihStage = d.integer(forKey: "tasbihStage")
+        return s
+    }
+    func syncSnapshot() {
+        SharedStore.save(snapshot())
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+    func refreshAll() {
+        syncSnapshot()
+        NotificationScheduler.shared.reschedule(state: self)
+    }
+
+    // وش الجديد: مرة بعد أول تثبيت ومرة بعد كل تحديث.
+    func checkWhatsNew() {
+        let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1") ?? 1
+        let seen = d.integer(forKey: "whatsNewSeenBuild")
+        if seen < build { showWhatsNew = true }
+    }
+    func dismissWhatsNew() {
+        let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1") ?? 1
+        d.set(build, forKey: "whatsNewSeenBuild")
+        showWhatsNew = false
+        RemoteService.shared.presentPendingIfAny(state: self)
+    }
+}
+
+extension Color {
+    init(hex: String) {
+        var s = hex.trimmingCharacters(in: .whitespaces)
+        if s.hasPrefix("#") { s.removeFirst() }
+        var v: UInt64 = 0
+        Scanner(string: s).scanHexInt64(&v)
+        self.init(red: Double((v >> 16) & 0xFF) / 255,
+                  green: Double((v >> 8) & 0xFF) / 255,
+                  blue: Double(v & 0xFF) / 255)
+    }
+}
