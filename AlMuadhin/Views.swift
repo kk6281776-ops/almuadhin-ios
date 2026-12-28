@@ -925,14 +925,17 @@ struct AdhkarListView: View {
 
 struct FavoritesView: View {
     @AppStorage("favorites") private var favsRaw = ""
-    var body: some View {
+    private var entries: [(id: String, item: AdhkarItem, catTitle: String?)] {
         let favs = Set(favsRaw.split(separator: ",").map(String.init))
-        var entries: [(id: String, item: AdhkarItem, catTitle: String?)] = []
+        var result: [(id: String, item: AdhkarItem, catTitle: String?)] = []
         for cat in AdhkarData.file?.categories ?? [] {
             for (i, item) in cat.items.enumerated() where favs.contains("\(cat.id):\(i)") {
-                entries.append((id: "\(cat.id):\(i)", item: item, catTitle: cat.title))
+                result.append((id: "\(cat.id):\(i)", item: item, catTitle: cat.title))
             }
         }
+        return result
+    }
+    var body: some View {
         AdhkarItemsView(title: "المفضلة ⭐", entries: entries, note: nil)
     }
 }
