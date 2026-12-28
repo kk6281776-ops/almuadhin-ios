@@ -1,116 +1,375 @@
 import SwiftUI
 
+/// الإعدادات كما أندرويد 1.46 (منذ 1.16): فهرس خيارات، وكل خيار
+/// يفتح شاشته الداخلية بزر رجوع، بدل القائمة الطويلة الواحدة.
+/// في الفهرس بطاقات اللغة وحجم الخط وأصحاب الهمم ثم الخيارات
+/// بعنوان ووصف وسهم، والتذييل المعتمد أسفلها. لا خيار صامت
+/// في آيفون (حُذف بطلب عمر) ولا طقس.
 struct SettingsView: View {
     @EnvironmentObject var state: AppState
+
+    private struct Option: Identifiable {
+        let id: Int
+        let title: String
+        let sub: String
+        let dest: AnyView
+    }
+
+    private var options: [Option] {
+        [
+            Option(id: 0,
+                   title: state.t("الموقع والدولة 📍", "Location & country 📍"),
+                   sub: state.t("GPS أو اختيار دولة ومدينة وطريقة الحساب",
+                                "GPS or choose country, city and calculation method"),
+                   dest: AnyView(LocationSettingsView())),
+            Option(id: 1,
+                   title: state.t("صوت الأذان 🔊", "Adhan sound 🔊"),
+                   sub: state.t("تشغيل الأذان وسماعه واختيار صوت المؤذن",
+                                "Adhan on/off, test it and choose the muezzin"),
+                   dest: AnyView(AdhanSettingsView())),
+            Option(id: 2,
+                   title: state.t("مدة الإقامة", "Iqama wait"),
+                   sub: state.t("اختر الصلاة ثم مدة الانتظار قبل إقامتها",
+                                "Choose the prayer, then the wait before its iqama"),
+                   dest: AnyView(IqamaSettingsView())),
+            Option(id: 3,
+                   title: state.t("منبه الفجر ⏰", "Fajr alarm ⏰"),
+                   sub: state.t("تنبيه بصوت قبل أذان الفجر",
+                                "A sound alert before the Fajr adhan"),
+                   dest: AnyView(FajrSettingsView())),
+            Option(id: 4,
+                   title: state.t("تخصيص الواجهة 🎨", "Customize interface 🎨"),
+                   sub: state.t("لون التمييز ولون الرأس",
+                                "Accent color and header color"),
+                   dest: AnyView(InterfaceSettingsView())),
+            Option(id: 5,
+                   title: state.t("الملاحظات 📝", "Feedback 📝"),
+                   sub: state.t("اكتب ملاحظتك أو مشكلتك وأرسلها مباشرة",
+                                "Write your note or problem and send it directly"),
+                   dest: AnyView(FeedbackView())),
+            Option(id: 6,
+                   title: state.t("عن التطبيق", "About"),
+                   sub: state.t("الإصدار والحقوق ومصادر البيانات",
+                                "Version, credits and data sources"),
+                   dest: AnyView(AboutView())),
+        ]
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                Section(state.t("الموقع", "Location")) {
-                    Toggle(state.t("الموقع التلقائي GPS", "Automatic GPS location"),
-                           isOn: $state.useGPS)
-                        .onChange(of: state.useGPS) { on in
-                            if on { LocationService.shared.requestOnce() }
-                        }
-                    NavigationLink {
-                        CityPickerView()
-                    } label: {
-                        HStack {
-                            Text(state.t("اختيار المدينة", "Choose city"))
-                            Spacer()
-                            Text(state.city).foregroundColor(Theme.muted)
-                        }
-                    }
-                    Picker(state.t("طريقة الحساب", "Calculation method"), selection: $state.methodID) {
-                        Text(state.t("تلقائي حسب الدولة", "Automatic by country")).tag("")
-                        ForEach(PrayerCalc.methods) { Text($0.name).tag($0.id) }
-                    }
-                    Picker(state.t("العصر", "Asr"), selection: $state.asrOverride) {
-                        Text(state.t("حسب الطريقة", "By method")).tag(0)
-                        Text(state.t("ظل واحد (الجمهور)", "One shadow")).tag(1)
-                        Text(state.t("ظلان (حنفي)", "Two shadows (Hanafi)")).tag(2)
-                    }
-                    Stepper(state.t("تعديل الهجري: \(state.hijriAdjust) يوم",
-                                    "Hijri adjustment: \(state.hijriAdjust) day"),
-                            value: $state.hijriAdjust, in: -2...2)
+            ScrollView {
+                VStack(spacing: 0) {
+                    Text(state.t("الإعدادات", "Settings"))
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundColor(Theme.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+
+                    languageCard
+                    fontCard
+                    accessibilityCard
+
+                    ForEach(options) { option in optionRow(option) }
+
+                    CreditView()
                 }
-                Section(state.t("الأذان", "Adhan")) {
-                    Toggle(state.t("صوت الأذان", "Adhan sound"), isOn: $state.adhanSound)
-                    Picker(state.t("صوت المؤذن", "Muezzin voice"), selection: $state.voice) {
-                        Text("سلمان العتيبي").tag("salman")
-                        Text("فاروق خضراوي").tag("farouk")
-                    }
-                    Toggle(state.t("الأذان الكامل (الافتراضي التكبير فقط)",
-                                   "Full adhan (default takbir only)"),
-                           isOn: $state.fullAdhan)
-                    Text(state.t("الإشعار بصوت تكبير قصير. إذا فتحت الإشعار أو التطبيق مفتوح يكمل الأذان داخل التطبيق ويُقفل بزر رفع أو خفض الصوت.",
-                                 "Notification plays a short takbir. Opening it, or having the app open, continues the adhan in-app; volume buttons stop it."))
-                        .font(.caption).foregroundColor(Theme.muted)
-                    Button(state.t("تجربة الأذان", "Test adhan")) {
-                        AdhanPlayer.shared.play(state: state, prayerIndex: 0)
-                    }
-                }
-                Section(state.t("مدة الإقامة", "Iqama wait")) {
-                    ForEach(Array(PrayerCalc.prayers.enumerated()), id: \.offset) { order, idx in
-                        Stepper("\(state.prayerName(idx)): \(state.iqama[order]) \(state.t("دقيقة", "min"))",
-                                value: Binding(get: { state.iqama[order] },
-                                               set: { state.iqama[order] = $0 }),
-                                in: 0...60)
-                    }
-                }
-                Section(state.t("منبه الفجر", "Fajr alarm")) {
-                    Toggle(state.t("منبه قبل الفجر", "Alarm before Fajr"),
-                           isOn: $state.fajrAlarmEnabled)
-                    Stepper(state.t("قبل الفجر بـ\(state.fajrAlarmMinutes) دقائق",
-                                    "\(state.fajrAlarmMinutes) min before Fajr"),
-                            value: $state.fajrAlarmMinutes, in: 1...120)
-                }
-                Section(state.t("الواجهة", "Interface")) {
-                    Picker(state.t("اللغة", "Language"), selection: $state.english) {
-                        Text("العربية").tag(false)
-                        Text("English").tag(true)
-                    }
-                    Picker(state.t("حجم الخط", "Font size"), selection: $state.fontScale) {
-                        Text(state.t("صغير", "Small")).tag(0.9)
-                        Text(state.t("متوسط", "Medium")).tag(1.0)
-                        Text(state.t("كبير", "Large")).tag(1.15)
-                        Text(state.t("كبير جدًا", "Extra large")).tag(1.3)
-                    }
-                    Toggle(state.t("أصحاب الهمم", "Accessibility"), isOn: $state.accessibility)
-                    if state.accessibility {
-                        Button(state.t("سماع المواقيت", "Hear prayer times")) {
-                            SpeechService.speakTimes(state: state)
-                        }
-                        Button(state.t("إيقاف السماع", "Stop")) { SpeechService.stop() }
-                    }
-                    ColorRow(title: state.t("لون التمييز", "Accent color"), hex: $state.accentHex)
-                    Toggle(state.t("لون رأس مخصص", "Custom header color"),
-                           isOn: $state.customHeader)
-                    if state.customHeader {
-                        ColorRow(title: state.t("لون الرأس", "Header color"), hex: $state.headerHex)
-                    } else {
-                        Text(state.t("الرأس نهاري هادي من الشروق وليلي من المغرب.",
-                                     "Header is calm daylight from sunrise, night from Maghrib."))
-                            .font(.caption).foregroundColor(Theme.muted)
-                    }
-                }
-                Section {
-                    NavigationLink(state.t("الملاحظات", "Feedback")) { FeedbackView() }
-                    NavigationLink(state.t("عن التطبيق", "About")) { AboutView() }
-                }
+                .padding(.bottom, 110)
             }
-            .scrollContentBackground(.hidden)
             .background(Theme.bg)
             .foregroundColor(Theme.text)
             .tint(Theme.gold)
             .navigationBarHidden(true)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                Text(state.t("الإعدادات", "Settings"))
-                    .font(.system(size: 28, weight: .bold)).foregroundColor(Theme.text)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(Theme.bg)
-            }
             .onDisappear { state.refreshAll() }
+        }
+    }
+
+    // بطاقة اللغة في الفهرس كما أندرويد: العربية / English
+    private var languageCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(state.t("اللغة / Language 🌐", "Language / اللغة 🌐"))
+                .font(.system(size: 19, weight: .bold)).foregroundColor(Theme.gold)
+            HStack(spacing: 10) {
+                chip("العربية", selected: !state.english) { state.english = false }
+                chip("English", selected: state.english) { state.english = true }
+            }
+        }
+        .androidCard()
+    }
+
+    // بطاقة حجم الخط في الفهرس كما أندرويد: أربعة خيارات،
+    // خط كل زر بمقاسه النسبي معاينةً لاختياره
+    private var fontCard: some View {
+        let levels: [(value: Double, ar: String, en: String)] = [
+            (0.9, "صغير", "Small"), (1.0, "متوسط", "Medium"),
+            (1.15, "كبير", "Large"), (1.3, "كبير جدًا", "Very large"),
+        ]
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(state.t("حجم الخط 🔤", "Font size 🔤"))
+                .font(.system(size: 19, weight: .bold)).foregroundColor(Theme.gold)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10),
+                                GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(levels, id: \.value) { level in
+                    chip(state.t(level.ar, level.en),
+                         selected: state.fontScale == level.value,
+                         fontSize: 15 * CGFloat(level.value / state.fontScale)) {
+                        state.fontScale = level.value
+                    }
+                }
+            }
+            Text(state.t("يطبَّق على نصوص التطبيق كلها ويُحفظ. خط المصحف يُضبط من داخل المصحف بأزرار الخط +/−.",
+                         "Applies to all app text and is saved. The mushaf font is set inside the mushaf with its +/− buttons."))
+                .font(.system(size: 13)).foregroundColor(Theme.muted)
+        }
+        .androidCard()
+    }
+
+    // بطاقة أصحاب الهمم في الفهرس كما أندرويد، وسماع المواقيت
+    // هنا فقط عند التفعيل
+    private var accessibilityCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(state.t("أصحاب الهمم ♿", "Accessibility ♿"),
+                   isOn: $state.accessibility)
+                .font(.system(size: 17, weight: .bold))
+            Text(state.t("خط أكبر وتباين أعلى وأزرار ومناطق لمس أكبر، وزر سماع المواقيت هنا داخل بطاقة أصحاب الهمم فقط.",
+                         "Larger text, higher contrast and bigger buttons and touch areas; hearing the prayer times lives only in this card."))
+                .font(.system(size: 14)).foregroundColor(Theme.muted)
+            if state.accessibility {
+                AndroidButton(title: state.t("🔊 سماع المواقيت", "🔊 Hear prayer times")) {
+                    SpeechService.speakTimes(state: state)
+                }
+                AndroidButton(title: state.t("إيقاف السماع", "Stop")) {
+                    SpeechService.stop()
+                }
+                Text(state.t("يوقفه أيضًا زر رفع الصوت أو خفضه.",
+                             "The volume buttons also stop it."))
+                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+            }
+        }
+        .androidCard()
+    }
+
+    private func chip(_ title: String, selected: Bool,
+                      fontSize: CGFloat = 15,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: fontSize, weight: selected ? .bold : .regular))
+                .foregroundColor(selected ? Theme.inkOnGold : Theme.text)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 10).padding(.vertical, 9)
+                .background(selected
+                    ? AnyShapeStyle(LinearGradient(
+                        colors: [Theme.gold.opacity(0.96), Theme.goldDark],
+                        startPoint: .top, endPoint: .bottom))
+                    : AnyShapeStyle(Theme.soft))
+                .overlay(RoundedRectangle(cornerRadius: 14)
+                    .stroke(selected ? Theme.gold.opacity(0.65) : Theme.stroke,
+                            lineWidth: 1))
+                .cornerRadius(14)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // صف خيار كما أندرويد: بطاقة بعنوان ووصف وسهم ذهبي
+    private func optionRow(_ option: Option) -> some View {
+        NavigationLink { option.dest } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(option.title)
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundColor(Theme.text)
+                        .multilineTextAlignment(.leading)
+                    Text(option.sub)
+                        .font(.system(size: 13)).foregroundColor(Theme.muted)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Text(state.english ? "›" : "‹")
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundColor(Theme.gold)
+            }
+            .androidCard()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// شاشة داخلية كما أندرويد: زر رجوع للفهرس وعنوان الخيار،
+/// ثم بطاقات الضوابط.
+struct SettingsScreen<Content: View>: View {
+    @EnvironmentObject var state: AppState
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Button { dismiss() } label: {
+                    Text(state.t("↩ رجوع", "↩ Back"))
+                        .font(.system(size: 16)).foregroundColor(Theme.text)
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(Theme.soft)
+                        .overlay(RoundedRectangle(cornerRadius: 14)
+                            .stroke(Theme.stroke, lineWidth: 1))
+                        .cornerRadius(14)
+                }
+                .buttonStyle(.plain)
+                Text(title)
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundColor(Theme.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            ScrollView {
+                VStack(spacing: 0) { content }
+                    .padding(.bottom, 110)
+            }
+        }
+        .background(Theme.bg)
+        .foregroundColor(Theme.text)
+        .tint(Theme.gold)
+        .navigationBarHidden(true)
+        .onDisappear { state.refreshAll() }
+    }
+}
+
+/// بطاقة ضوابط داخل شاشة داخلية: صفوف مفصولة بخطوط.
+struct SettingsCard<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) { content }
+            .androidCard()
+    }
+}
+
+struct LocationSettingsView: View {
+    @EnvironmentObject var state: AppState
+    var body: some View {
+        SettingsScreen(title: state.t("الموقع والدولة 📍", "Location & country 📍")) {
+            SettingsCard {
+                Toggle(state.t("استخدام موقعي الحالي (GPS) للمواقيت والقبلة",
+                               "Use my current location (GPS) for times and qibla"),
+                       isOn: $state.useGPS)
+                    .onChange(of: state.useGPS) { on in
+                        if on { LocationService.shared.requestOnce() }
+                    }
+                Text(state.t("عند تفعيل GPS تُحدَّد أقرب مدينة ودولتها من بيانات التطبيق، وتُستنتج منها طريقة الحساب والمنطقة الزمنية. واختيار مدينة يدويًا يوقف GPS.",
+                             "With GPS on, the nearest city and its country come from the app data, giving the calculation method and time zone. Choosing a city manually turns GPS off."))
+                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                Divider().background(Theme.stroke)
+                NavigationLink {
+                    CityPickerView()
+                } label: {
+                    HStack {
+                        Text(state.t("اختيار المدينة", "Choose city"))
+                        Spacer()
+                        Text(state.city).foregroundColor(Theme.muted)
+                        Text(state.english ? "›" : "‹")
+                            .foregroundColor(Theme.gold)
+                    }
+                }
+                .buttonStyle(.plain)
+                Divider().background(Theme.stroke)
+                Picker(state.t("طريقة الحساب", "Calculation method"),
+                       selection: $state.methodID) {
+                    Text(state.t("تلقائي حسب الدولة", "Automatic by country")).tag("")
+                    ForEach(PrayerCalc.methods) { Text($0.name).tag($0.id) }
+                }
+                Picker(state.t("العصر", "Asr"), selection: $state.asrOverride) {
+                    Text(state.t("حسب الطريقة", "By method")).tag(0)
+                    Text(state.t("ظل واحد (الجمهور)", "One shadow")).tag(1)
+                    Text(state.t("ظلان (حنفي)", "Two shadows (Hanafi)")).tag(2)
+                }
+                Stepper(state.t("تعديل الهجري: \(state.hijriAdjust) يوم",
+                                "Hijri adjustment: \(state.hijriAdjust) day"),
+                        value: $state.hijriAdjust, in: -2...2)
+            }
+        }
+    }
+}
+
+struct AdhanSettingsView: View {
+    @EnvironmentObject var state: AppState
+    var body: some View {
+        SettingsScreen(title: state.t("صوت الأذان 🔊", "Adhan sound 🔊")) {
+            SettingsCard {
+                Toggle(state.t("صوت الأذان", "Adhan sound"), isOn: $state.adhanSound)
+                Divider().background(Theme.stroke)
+                Picker(state.t("صوت المؤذن", "Muezzin voice"), selection: $state.voice) {
+                    Text("سلمان العتيبي").tag("salman")
+                    Text("فاروق خضراوي").tag("farouk")
+                }
+                Toggle(state.t("الأذان الكامل (الافتراضي التكبير فقط)",
+                               "Full adhan (default takbir only)"),
+                       isOn: $state.fullAdhan)
+                Text(state.t("الإشعار بصوت تكبير قصير. إذا فتحت الإشعار أو التطبيق مفتوح يكمل الأذان داخل التطبيق ويُقفل بزر رفع أو خفض الصوت.",
+                             "Notification plays a short takbir. Opening it, or having the app open, continues the adhan in-app; volume buttons stop it."))
+                    .font(.system(size: 13)).foregroundColor(Theme.muted)
+                AndroidButton(title: state.t("تجربة الأذان", "Test adhan")) {
+                    AdhanPlayer.shared.play(state: state, prayerIndex: 0)
+                }
+            }
+        }
+    }
+}
+
+struct IqamaSettingsView: View {
+    @EnvironmentObject var state: AppState
+    var body: some View {
+        SettingsScreen(title: state.t("مدة الإقامة", "Iqama wait")) {
+            SettingsCard {
+                ForEach(Array(PrayerCalc.prayers.enumerated()), id: \.offset) { order, idx in
+                    Stepper("\(state.prayerName(idx)): \(state.iqama[order]) \(state.t("دقيقة", "min"))",
+                            value: Binding(get: { state.iqama[order] },
+                                           set: { state.iqama[order] = $0 }),
+                            in: 0...60)
+                    if order < PrayerCalc.prayers.count - 1 {
+                        Divider().background(Theme.stroke)
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct FajrSettingsView: View {
+    @EnvironmentObject var state: AppState
+    var body: some View {
+        SettingsScreen(title: state.t("منبه الفجر ⏰", "Fajr alarm ⏰")) {
+            SettingsCard {
+                Toggle(state.t("منبه قبل الفجر", "Alarm before Fajr"),
+                       isOn: $state.fajrAlarmEnabled)
+                Divider().background(Theme.stroke)
+                Stepper(state.t("قبل الفجر بـ\(state.fajrAlarmMinutes) دقائق",
+                                "\(state.fajrAlarmMinutes) min before Fajr"),
+                        value: $state.fajrAlarmMinutes, in: 1...120)
+            }
+        }
+    }
+}
+
+struct InterfaceSettingsView: View {
+    @EnvironmentObject var state: AppState
+    var body: some View {
+        SettingsScreen(title: state.t("تخصيص الواجهة 🎨", "Customize interface 🎨")) {
+            SettingsCard {
+                ColorRow(title: state.t("لون التمييز", "Accent color"),
+                         hex: $state.accentHex)
+                Divider().background(Theme.stroke)
+                Toggle(state.t("لون رأس مخصص", "Custom header color"),
+                       isOn: $state.customHeader)
+                if state.customHeader {
+                    ColorRow(title: state.t("لون الرأس", "Header color"),
+                             hex: $state.headerHex)
+                } else {
+                    Text(state.t("الرأس نهاري هادي من الشروق وليلي من المغرب.",
+                                 "Header is calm daylight from sunrise, night from Maghrib."))
+                        .font(.system(size: 13)).foregroundColor(Theme.muted)
+                }
+            }
         }
     }
 }
@@ -152,6 +411,10 @@ struct CityPickerView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg)
+        .foregroundColor(Theme.text)
+        .tint(Theme.gold)
         .searchable(text: $query, prompt: state.t("ابحث عن مدينة", "Search city"))
         .navigationTitle(country.map { state.english ? $0.nameEn : $0.nameAr }
                          ?? state.t("الدولة", "Country"))
@@ -179,64 +442,77 @@ struct FeedbackView: View {
     @State private var sending = false
     @State private var result: String? = nil
     var body: some View {
-        VStack(spacing: 14) {
-            Text(state.t("اكتب ملاحظتك أو المشكلة اللي واجهتك، وتوصلنا بدون ما يظهر عنوان.",
-                         "Write your note or problem; it reaches us privately."))
-                .font(.subheadline).foregroundColor(Theme.muted)
-            TextEditor(text: $note)
-                .frame(minHeight: 160)
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.4)))
-            Button(sending ? state.t("جارٍ الإرسال…", "Sending…")
-                           : state.t("إرسال", "Send")) {
-                sending = true; result = nil
-                FeedbackService.send(note: note) { ok in
-                    sending = false
-                    if ok {
-                        note = ""
-                        result = state.t("وصلتنا ملاحظتك، شكرًا لك", "Received, thank you")
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { result = nil }
-                    } else {
-                        result = state.t("ما وصلت، تأكد من الإنترنت وحاول مرة ثانية",
-                                         "Failed; check connection and retry")
+        SettingsScreen(title: state.t("الملاحظات 📝", "Feedback 📝")) {
+            SettingsCard {
+                Text(state.t("اكتب ملاحظتك أو المشكلة اللي واجهتك، وتوصلنا بدون ما يظهر عنوان.",
+                             "Write your note or problem; it reaches us privately."))
+                    .font(.system(size: 14)).foregroundColor(Theme.muted)
+                TextEditor(text: $note)
+                    .frame(minHeight: 160)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .background(Theme.card2)
+                    .overlay(RoundedRectangle(cornerRadius: 10)
+                        .stroke(Theme.stroke, lineWidth: 1))
+                    .cornerRadius(10)
+                AndroidButton(title: sending
+                              ? state.t("جارٍ الإرسال…", "Sending…")
+                              : state.t("إرسال", "Send"),
+                              gold: true) {
+                    sending = true; result = nil
+                    FeedbackService.send(note: note) { ok in
+                        sending = false
+                        if ok {
+                            note = ""
+                            result = state.t("وصلتنا ملاحظتك، شكرًا لك", "Received, thank you")
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { result = nil }
+                        } else {
+                            result = state.t("ما وصلت، تأكد من الإنترنت وحاول مرة ثانية",
+                                             "Failed; check connection and retry")
+                        }
                     }
                 }
+                .disabled(sending || note.trimmingCharacters(in: .whitespaces).isEmpty)
+                .opacity(sending || note.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
+                if let result {
+                    Text(result).font(.system(size: 15)).foregroundColor(Theme.gold)
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(sending || note.trimmingCharacters(in: .whitespaces).isEmpty)
-            if let result { Text(result).font(.subheadline) }
-            Spacer()
         }
-        .padding()
-        .navigationTitle(state.t("الملاحظات", "Feedback"))
     }
 }
 
 struct AboutView: View {
     @EnvironmentObject var state: AppState
+    private var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    }
     var body: some View {
-        List {
-            Section {
+        SettingsScreen(title: state.t("عن التطبيق", "About")) {
+            SettingsCard {
                 CreditView()
-                let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-                Text(state.t("النسخة \(v)", "Version \(v)"))
+                Text(state.t("النسخة \(version)", "Version \(version)"))
             }
-            Section(state.t("المصادر", "Sources")) {
+            SettingsCard {
+                Text(state.t("المصادر", "Sources"))
+                    .font(.system(size: 17, weight: .bold)).foregroundColor(Theme.gold)
                 Text("نص المصحف: مشروع تنزيل Tanzil (tanzil.net) — CC BY 3.0")
-                    .font(.caption)
+                    .font(.system(size: 13)).foregroundColor(Theme.muted)
                 Text(state.t("بيانات المدن GeoNames بترخيص CC BY 4.0، وأسماء الدول العربية من Unicode CLDR.",
                              "City data GeoNames CC BY 4.0; Arabic country names from Unicode CLDR."))
-                    .font(.caption)
+                    .font(.system(size: 13)).foregroundColor(Theme.muted)
                 Text(state.t("الفتاوى تُعرض مباشرة من المواقع الرسمية مع رابط الأصل، ولا تُنسخ داخل التطبيق.",
                              "Fatwas are displayed directly from official sites with original links."))
-                    .font(.caption)
+                    .font(.system(size: 13)).foregroundColor(Theme.muted)
             }
-            Section(state.t("حدود آيفون", "iPhone limits")) {
+            SettingsCard {
+                Text(state.t("حدود آيفون", "iPhone limits"))
+                    .font(.system(size: 17, weight: .bold)).foregroundColor(Theme.gold)
                 Text(state.t("صوت إشعار الأذان تكبير قصير (حد آبل 30 ثانية). الأذان الكامل يعمل داخل التطبيق إذا فتحته، ويُقفل بزر الصوت.",
                              "Notification adhan is a short takbir (Apple 30s limit). Full adhan plays in-app and volume buttons stop it."))
-                    .font(.caption)
+                    .font(.system(size: 13)).foregroundColor(Theme.muted)
             }
         }
-        .navigationTitle(state.t("عن التطبيق", "About"))
     }
 }
 
