@@ -294,13 +294,20 @@ final class AdhanPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
 /// اللمس ليس إغلاقًا (didReceive يعلّمه ملموسًا فلا يُحسب مسحًا،
 /// وتظهر الداخلية حتى تُغلق). الجلب عند كل فتح وعودة للمقدمة
 /// (منع تكرار قصير نحو 10 ثوانٍ فقط) ودوريًا كل نحو 60 ثانية
-/// أثناء المقدمة، وعبر BGAppRefreshTask في الخلفية بأقرب وقت
-/// بعد 15 دقيقة؛ وقت التشغيل الفعلي في الخلفية يقرره النظام.
+/// أثناء المقدمة، وفي الخلفية عبر BGAppRefreshTask وBGProcessingTask
+/// بأقرب وقت ممكن (earliestBeginDate = الآن، بلا تأخير مصطنع)؛
+/// وقت التشغيل الفعلي في الخلفية يقرره النظام وحده وقد يؤخره
+/// دقائق أو أكثر حسب الاستخدام والبطارية، فلا وصول فوري مضمون
+/// دون APNs من خادم.
 final class RemoteService {
     static let shared = RemoteService()
-    /// معرّف ثابت لمهمة الخلفية؛ يجب أن يطابق
+    /// معرّفات ثابتة لمهام الخلفية؛ يجب أن تطابق
     /// BGTaskSchedulerPermittedIdentifiers في project.yml.
     static let backgroundTaskIdentifier = "com.omar.almuadhin.remote-refresh"
+    /// قناة ثانية مستقلة: مهمة معالجة يشغّلها النظام عادة وقت
+    /// الخمول/الشحن؛ ليست أسرع من التحديث لكنها فرصة إضافية
+    /// إن أخّر النظام مهمة التحديث أو نفدت ميزانيتها.
+    static let processingTaskIdentifier = "com.omar.almuadhin.remote-processing"
     private let jsonURL = URL(string:
         "https://drive.google.com/uc?id=1HgDvXZuhSQmuZaI4-jLjCNd4bjPI77fm&export=download")!
     private let lock = NSLock()
@@ -475,36 +482,49 @@ final class RemoteService {
         }
     }
 
-    // MARK: مهمة الخلفية BGAppRefreshTask
+    // MARK: مهام الخلفية BGAppRefreshTask + BGProcessingTask
 
     /// يُستدعى من AlMuadhinApp.init قبل انتهاء الإقلاع كما تشترط آبل.
     func registerBackgroundRefresh() {
-        BGTaskScheduler.shared.register(
-            forTaskWithIdentifier: Self.backgroundTaskIdentifier,
-            using: nil) { [weak self] task in
-            guard let self, let refresh = task as? BGAppRefreshTask else {
-                task.setTaskCompleted(success: false)
-                return
+        for identifier in [Self.backgroundTaskIdentifier,
+                           Self.processingTaskIdentifier] {
+            BGTaskScheduler.shared.register(
+                forTaskWithIdentifier: identifier,
+                using: nil) { [weak self] task in
+                guard let self else {
+                    task.setTaskCompleted(success: false)
+                    return
+                }
+                self.handleBackgroundTask(task)
             }
-            self.handleBackgroundRefresh(refresh)
         }
     }
 
-    /// جدولة التشغيل التالي بعد 15 دقيقة كأقرب وقت ممكن؛ هذا
-    /// حد أدنى فقط، والنظام وحده يقرر وقت التشغيل الفعلي وقد
-    /// يؤخره أكثر حسب الاستخدام والبطارية. تُستدعى عند الفتح وعند
-    /// الذهاب للخلفية وبعد كل تشغيل خلفي. قد يرفض النظام الجدولة
-    /// إن أوقف المستخدم «تحديث التطبيقات في الخلفية»؛ لا شيء نفعله.
-    func scheduleBackgroundRefresh() {
-        let request = BGAppRefreshTaskRequest(
+    /// جدولة المهمتين بأقرب وقت ممكن: earliestBeginDate = الآن،
+    /// بلا أي تأخير مصطنع (كان 15 دقيقة من لحظة الإغلاق فاستحال
+    /// وصول رسالة تُرسل بعد دقيقة-دقيقتين). هذا حد أدنى فقط؛
+    /// النظام وحده يقرر وقت التشغيل الفعلي وقد يؤخره دقائق أو
+    /// ساعات حسب الاستخدام والبطارية و«تحديث التطبيقات في
+    /// الخلفية». تُستدعى عند الإقلاع والفتح والعودة للمقدمة
+    /// ودخول الخلفية وداخل معالج المهمة نفسه، فتبقى دائمًا
+    /// مهمة معلّقة جاهزة لأقرب فرصة يمنحها النظام. قد يرفض
+    /// النظام الجدولة إن أوقف المستخدم تحديث الخلفية؛ لا حيلة.
+    func scheduleBackgroundTasks() {
+        let refresh = BGAppRefreshTaskRequest(
             identifier: Self.backgroundTaskIdentifier)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
-        try? BGTaskScheduler.shared.submit(request)
+        refresh.earliestBeginDate = Date()
+        try? BGTaskScheduler.shared.submit(refresh)
+        let processing = BGProcessingTaskRequest(
+            identifier: Self.processingTaskIdentifier)
+        processing.earliestBeginDate = Date()
+        processing.requiresNetworkConnectivity = true
+        processing.requiresExternalPower = false
+        try? BGTaskScheduler.shared.submit(processing)
     }
 
-    private func handleBackgroundRefresh(_ task: BGAppRefreshTask) {
-        // جدوِل التالي أولًا حتى تستمر السلسلة لو انتهت مهلة هذه.
-        scheduleBackgroundRefresh()
+    private func handleBackgroundTask(_ task: BGTask) {
+        // جدوِل التاليتين أولًا حتى تستمر السلسلة لو انتهت مهلة هذه.
+        scheduleBackgroundTasks()
         let completion = BackgroundTaskCompletion(task: task)
         task.expirationHandler = { completion.expire() }
         let work = Task {
@@ -775,12 +795,12 @@ final class RemoteService {
 /// إنهاء مهمة الخلفية مرة واحدة فقط: نجاح العمل أو انتهاء المهلة
 /// (expiration) أيهما أولًا، مع إلغاء العمل عند انتهاء المهلة.
 private final class BackgroundTaskCompletion {
-    private let task: BGAppRefreshTask
+    private let task: BGTask
     private let lock = NSLock()
     private var finished = false
     private var work: Task<Void, Never>?
 
-    init(task: BGAppRefreshTask) { self.task = task }
+    init(task: BGTask) { self.task = task }
 
     func setWork(_ work: Task<Void, Never>) {
         lock.lock()

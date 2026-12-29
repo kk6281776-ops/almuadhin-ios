@@ -10,6 +10,9 @@ struct AlMuadhinApp: App {
         // تسجيل BGAppRefreshTask مبكرًا قبل انتهاء إقلاع التطبيق كما
         // تشترط آبل؛ التسجيل المتأخر (onAppear مثلًا) قد لا يُقبل.
         RemoteService.shared.registerBackgroundRefresh()
+        // وجدولة فورية عند الإقلاع نفسه (حتى إقلاع الخلفية)،
+        // بأقرب وقت ممكن؛ النظام يقرر وقت التشغيل الفعلي.
+        RemoteService.shared.scheduleBackgroundTasks()
         // «وش الجديد» يُحسم قبل أول رسم حتى لا تسبقه رسالة عن بعد
         // ملموسة عند الإقلاع البارد؛ أولويته في dialogOverlay.
         AppState.shared.checkWhatsNew()
@@ -44,15 +47,20 @@ struct AlMuadhinApp: App {
                 RemoteService.shared.reconcile(state: state)
                 RemoteService.shared.check(state: state)
                 RemoteService.shared.startForegroundPolling(state: state)
-                RemoteService.shared.scheduleBackgroundRefresh()
+                RemoteService.shared.scheduleBackgroundTasks()
             }
             .onChange(of: scenePhase) { phase in
+                if phase == .inactive {
+                    // كل فرصة: تأكيد مهمة خلفية معلّقة بأقرب وقت
+                    // قبل اكتمال الانتقال للخلفية.
+                    RemoteService.shared.scheduleBackgroundTasks()
+                }
                 if phase == .background {
                     // الداخلية لا تعود للظهور عند الرجوع إلا بعد
                     // فحص هل مُسح إشعارها الخارجي أثناء الغياب.
                     state.remoteReady = false
                     RemoteService.shared.stopForegroundPolling()
-                    RemoteService.shared.scheduleBackgroundRefresh()
+                    RemoteService.shared.scheduleBackgroundTasks()
                 }
                 if phase == .active {
                     // العودة للتطبيق تعيد التعرف على الموقع تلقائيًا إن كان
@@ -62,7 +70,7 @@ struct AlMuadhinApp: App {
                     RemoteService.shared.reconcile(state: state)
                     RemoteService.shared.check(state: state)
                     RemoteService.shared.startForegroundPolling(state: state)
-                    RemoteService.shared.scheduleBackgroundRefresh()
+                    RemoteService.shared.scheduleBackgroundTasks()
                 }
             }
         }
