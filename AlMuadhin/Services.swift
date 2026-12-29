@@ -121,7 +121,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let idx = response.notification.request.content.userInfo["prayerIndex"] as? Int ?? -1
-        if idx >= 0, let state {
+        if idx >= 0, let state, state.adhanSound {
             AdhanPlayer.shared.play(state: state, prayerIndex: idx)
         }
         completionHandler()
@@ -133,7 +133,10 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                                     @escaping (UNNotificationPresentationOptions) -> Void) {
         let idx = notification.request.content.userInfo["prayerIndex"] as? Int ?? -1
         if idx >= 0, let state {
-            AdhanPlayer.shared.play(state: state, prayerIndex: idx)
+            // صوت الأذان مقفل: لا أذان داخل التطبيق ولا صوت إشعار.
+            if state.adhanSound {
+                AdhanPlayer.shared.play(state: state, prayerIndex: idx)
+            }
             completionHandler([])
         } else {
             completionHandler([.banner, .sound])

@@ -250,9 +250,11 @@ struct LocationSettingsView: View {
     var body: some View {
         SettingsScreen(title: state.t("الموقع والدولة 📍", "Location & country 📍")) {
             SettingsCard {
-                Toggle(state.t("استخدام موقعي الحالي (GPS) للمواقيت والقبلة",
-                               "Use my current location (GPS) for times and qibla"),
-                       isOn: $state.useGPS)
+                Toggle(isOn: $state.useGPS) {
+                    Text(state.t("استخدام موقعي الحالي (GPS) للمواقيت والقبلة",
+                                 "Use my current location (GPS) for times and qibla"))
+                        .font(.system(size: fs(17)))
+                }
                     .onChange(of: state.useGPS) { on in
                         if on { LocationService.shared.requestOnce() }
                     }
@@ -265,27 +267,38 @@ struct LocationSettingsView: View {
                 } label: {
                     HStack {
                         Text(state.t("اختيار المدينة", "Choose city"))
+                            .font(.system(size: fs(17)))
                         Spacer()
-                        Text(state.city).foregroundColor(Theme.muted)
+                        Text(state.city).font(.system(size: fs(17)))
+                            .foregroundColor(Theme.muted)
                         Text(state.english ? "›" : "‹")
+                            .font(.system(size: fs(22), weight: .bold))
                             .foregroundColor(Theme.gold)
                     }
                 }
                 .buttonStyle(.plain)
                 Divider().background(Theme.stroke)
-                Picker(state.t("طريقة الحساب", "Calculation method"),
-                       selection: $state.methodID) {
+                Picker(selection: $state.methodID) {
                     Text(state.t("تلقائي حسب الدولة", "Automatic by country")).tag("")
                     ForEach(PrayerCalc.methods) { Text($0.name).tag($0.id) }
+                } label: {
+                    Text(state.t("طريقة الحساب", "Calculation method"))
+                        .font(.system(size: fs(17)))
                 }
-                Picker(state.t("العصر", "Asr"), selection: $state.asrOverride) {
+                .font(.system(size: fs(17)))
+                Picker(selection: $state.asrOverride) {
                     Text(state.t("حسب الطريقة", "By method")).tag(0)
                     Text(state.t("ظل واحد (الجمهور)", "One shadow")).tag(1)
                     Text(state.t("ظلان (حنفي)", "Two shadows (Hanafi)")).tag(2)
+                } label: {
+                    Text(state.t("العصر", "Asr")).font(.system(size: fs(17)))
                 }
-                Stepper(state.t("تعديل الهجري: \(state.hijriAdjust) يوم",
-                                "Hijri adjustment: \(state.hijriAdjust) day"),
-                        value: $state.hijriAdjust, in: -2...2)
+                .font(.system(size: fs(17)))
+                Stepper(value: $state.hijriAdjust, in: -2...2) {
+                    Text(state.t("تعديل الهجري: \(state.hijriAdjust) يوم",
+                                 "Hijri adjustment: \(state.hijriAdjust) day"))
+                        .font(.system(size: fs(17)))
+                }
             }
         }
     }
@@ -296,15 +309,24 @@ struct AdhanSettingsView: View {
     var body: some View {
         SettingsScreen(title: state.t("صوت الأذان 🔊", "Adhan sound 🔊")) {
             SettingsCard {
-                Toggle(state.t("صوت الأذان", "Adhan sound"), isOn: $state.adhanSound)
+                Toggle(isOn: $state.adhanSound) {
+                    Text(state.t("صوت الأذان", "Adhan sound"))
+                        .font(.system(size: fs(17)))
+                }
                 Divider().background(Theme.stroke)
-                Picker(state.t("صوت المؤذن", "Muezzin voice"), selection: $state.voice) {
+                Picker(selection: $state.voice) {
                     Text("سلمان العتيبي").tag("salman")
                     Text("فاروق خضراوي").tag("farouk")
+                } label: {
+                    Text(state.t("صوت المؤذن", "Muezzin voice"))
+                        .font(.system(size: fs(17)))
                 }
-                Toggle(state.t("الأذان الكامل (الافتراضي التكبير فقط)",
-                               "Full adhan (default takbir only)"),
-                       isOn: $state.fullAdhan)
+                .font(.system(size: fs(17)))
+                Toggle(isOn: $state.fullAdhan) {
+                    Text(state.t("الأذان الكامل (الافتراضي التكبير فقط)",
+                                 "Full adhan (default takbir only)"))
+                        .font(.system(size: fs(17)))
+                }
                 Text(state.t("الإشعار بصوت تكبير قصير. إذا فتحت الإشعار أو التطبيق مفتوح يكمل الأذان داخل التطبيق ويُقفل بزر رفع أو خفض الصوت.",
                              "Notification plays a short takbir. Opening it, or having the app open, continues the adhan in-app; volume buttons stop it."))
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
@@ -322,10 +344,12 @@ struct IqamaSettingsView: View {
         SettingsScreen(title: state.t("مدة الإقامة", "Iqama wait")) {
             SettingsCard {
                 ForEach(Array(PrayerCalc.prayers.enumerated()), id: \.offset) { order, idx in
-                    Stepper("\(state.prayerName(idx)): \(state.iqama[order]) \(state.t("دقيقة", "min"))",
-                            value: Binding(get: { state.iqama[order] },
+                    Stepper(value: Binding(get: { state.iqama[order] },
                                            set: { state.iqama[order] = $0 }),
-                            in: 0...60)
+                            in: 0...60) {
+                        Text("\(state.prayerName(idx)): \(state.iqama[order]) \(state.t("دقيقة", "min"))")
+                            .font(.system(size: fs(17)))
+                    }
                     if order < PrayerCalc.prayers.count - 1 {
                         Divider().background(Theme.stroke)
                     }
@@ -340,12 +364,16 @@ struct FajrSettingsView: View {
     var body: some View {
         SettingsScreen(title: state.t("منبه الفجر ⏰", "Fajr alarm ⏰")) {
             SettingsCard {
-                Toggle(state.t("منبه قبل الفجر", "Alarm before Fajr"),
-                       isOn: $state.fajrAlarmEnabled)
+                Toggle(isOn: $state.fajrAlarmEnabled) {
+                    Text(state.t("منبه قبل الفجر", "Alarm before Fajr"))
+                        .font(.system(size: fs(17)))
+                }
                 Divider().background(Theme.stroke)
-                Stepper(state.t("قبل الفجر بـ\(state.fajrAlarmMinutes) دقائق",
-                                "\(state.fajrAlarmMinutes) min before Fajr"),
-                        value: $state.fajrAlarmMinutes, in: 1...120)
+                Stepper(value: $state.fajrAlarmMinutes, in: 1...120) {
+                    Text(state.t("قبل الفجر بـ\(state.fajrAlarmMinutes) دقائق",
+                                 "\(state.fajrAlarmMinutes) min before Fajr"))
+                        .font(.system(size: fs(17)))
+                }
             }
         }
     }
@@ -359,8 +387,10 @@ struct InterfaceSettingsView: View {
                 ColorRow(title: state.t("لون التمييز", "Accent color"),
                          hex: $state.accentHex)
                 Divider().background(Theme.stroke)
-                Toggle(state.t("لون رأس مخصص", "Custom header color"),
-                       isOn: $state.customHeader)
+                Toggle(isOn: $state.customHeader) {
+                    Text(state.t("لون رأس مخصص", "Custom header color"))
+                        .font(.system(size: fs(17)))
+                }
                 if state.customHeader {
                     ColorRow(title: state.t("لون الرأس", "Header color"),
                              hex: $state.headerHex)
@@ -379,13 +409,17 @@ struct ColorRow: View {
     @Binding var hex: String
     private let presets = ["#C9AD7A", "#D9A441", "#F5F0E6", "#7FB3E8", "#6FCF97", "#B79CED", "#F0A6C0", "#6FD3D0"]
     var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
-            ForEach(presets, id: \.self) { p in
-                Circle().fill(Color(hex: p)).frame(width: 26, height: 26)
-                    .overlay(Circle().stroke(Color.primary, lineWidth: hex == p ? 2 : 0))
-                    .onTapGesture { hex = p }
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.system(size: fs(17)))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8),
+                      spacing: 6) {
+                ForEach(presets, id: \.self) { p in
+                    Circle().fill(Color(hex: p))
+                        .frame(maxWidth: fs(34), maxHeight: fs(34))
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay(Circle().stroke(Color.primary, lineWidth: hex == p ? 2 : 0))
+                        .onTapGesture { hex = p }
+                }
             }
         }
     }
@@ -407,10 +441,14 @@ struct CityPickerView: View {
                 }
             } else {
                 ForEach(PlacesData.countries) { c in
-                    Button(state.english ? c.nameEn : c.nameAr) { country = c }
+                    Button { country = c } label: {
+                        Text(state.english ? c.nameEn : c.nameAr)
+                            .font(.system(size: fs(17)))
+                    }
                 }
             }
         }
+        .font(.system(size: fs(17)))
         .scrollContentBackground(.hidden)
         .background(Theme.bg)
         .foregroundColor(Theme.text)
@@ -423,8 +461,9 @@ struct CityPickerView: View {
     private func placeRow(_ p: Place) -> some View {
         HStack {
             Text(state.english ? p.nameEn : p.nameAr)
+                .font(.system(size: fs(17)))
             Spacer()
-            Text(p.tz).font(.caption).foregroundColor(Theme.muted)
+            Text(p.tz).font(.system(size: fs(12))).foregroundColor(Theme.muted)
         }
     }
     private func choose(_ p: Place) {
@@ -448,6 +487,7 @@ struct FeedbackView: View {
                              "Write your note or problem; it reaches us privately."))
                     .font(.system(size: fs(14))).foregroundColor(Theme.muted)
                 TextEditor(text: $note)
+                    .font(.system(size: fs(17)))
                     .frame(minHeight: 160)
                     .scrollContentBackground(.hidden)
                     .padding(6)
@@ -492,6 +532,7 @@ struct AboutView: View {
             SettingsCard {
                 CreditView()
                 Text(state.t("النسخة \(version)", "Version \(version)"))
+                    .font(.system(size: fs(17)))
             }
             SettingsCard {
                 Text(state.t("المصادر", "Sources"))

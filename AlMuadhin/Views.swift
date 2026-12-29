@@ -1555,30 +1555,55 @@ struct CalendarView: View {
           SectionHeader(title: state.t("التقويم", "Calendar"))
           ScrollView {
            VStack(spacing: 12) {
-            Picker("", selection: $hijriMode) {
-                Text(state.t("هجري", "Hijri")).tag(true)
-                Text(state.t("ميلادي", "Gregorian")).tag(false)
+            HStack(spacing: 4) {
+                ForEach([true, false], id: \.self) { mode in
+                    Button { hijriMode = mode } label: {
+                        Text(mode ? state.t("هجري", "Hijri")
+                                  : state.t("ميلادي", "Gregorian"))
+                            .font(.system(size: fs(15),
+                                          weight: hijriMode == mode ? .bold : .regular))
+                            .foregroundColor(hijriMode == mode ? Theme.inkOnGold : Theme.text)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(hijriMode == mode ? Theme.gold : Color.clear)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .pickerStyle(.segmented)
+            .padding(4)
+            .background(Theme.soft)
+            .cornerRadius(10)
             HStack {
-                Button { monthOffset -= 1 } label: { Image(systemName: "chevron.right") }
+                Button { monthOffset -= 1 } label: {
+                    Image(systemName: "chevron.right").font(.system(size: fs(17), weight: .bold))
+                }
                 Spacer()
                 Text(title(todayH: todayH, base: base, cal: cal)).font(.system(size: fs(19), weight: .bold)).foregroundColor(Theme.gold)
                 Spacer()
-                Button { monthOffset += 1 } label: { Image(systemName: "chevron.left") }
+                Button { monthOffset += 1 } label: {
+                    Image(systemName: "chevron.left").font(.system(size: fs(17), weight: .bold))
+                }
             }
             HStack {
                 ForEach(state.english ? weekdaysEn : weekdaysAr, id: \.self) {
-                    Text($0).font(.caption).frame(maxWidth: .infinity).lineLimit(1)
+                    Text($0).font(.system(size: fs(12))).frame(maxWidth: .infinity)
+                        .lineLimit(1).minimumScaleFactor(0.65)
                 }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 6) {
                 ForEach(cells(todayH: todayH, base: base, cal: cal), id: \.id) { cell in
                     VStack(spacing: 1) {
-                        Text(cell.main).fontWeight(cell.isToday ? .bold : .regular)
-                        Text(cell.sub).font(.caption2).foregroundColor(cell.isToday ? Theme.inkOnGold.opacity(0.8) : Theme.muted)
+                        Text(cell.main)
+                            .font(.system(size: fs(17), weight: cell.isToday ? .bold : .regular))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text(cell.sub).font(.system(size: fs(11)))
+                            .foregroundColor(cell.isToday ? Theme.inkOnGold.opacity(0.8) : Theme.muted)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                         if let occ = cell.occasion {
-                            Text(occ).font(.caption2).foregroundColor(cell.isToday ? Theme.inkOnGold : Theme.gold).lineLimit(1)
+                            Text(occ).font(.system(size: fs(11)))
+                                .foregroundColor(cell.isToday ? Theme.inkOnGold : Theme.gold)
+                                .lineLimit(1).minimumScaleFactor(0.6)
                         }
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 5)
@@ -1587,10 +1612,12 @@ struct CalendarView: View {
                     .cornerRadius(8)
                 }
             }
-            Button(state.t("اليوم", "Today")) { monthOffset = 0 }
+            Button { monthOffset = 0 } label: {
+                Text(state.t("اليوم", "Today")).font(.system(size: fs(17)))
+            }
             Text(state.t("التقويم الهجري حسابي، وقد يختلف يومًا عن رؤية الهلال الرسمية.",
                          "Hijri calendar is calculated and may differ by a day from official sighting."))
-                .font(.caption).foregroundColor(Theme.muted)
+                .font(.system(size: fs(12))).foregroundColor(Theme.muted)
            }
            .padding(.bottom, 110)
           }

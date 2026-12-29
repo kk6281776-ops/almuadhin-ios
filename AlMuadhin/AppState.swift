@@ -29,7 +29,11 @@ final class AppState: ObservableObject {
     /// الأذان: التكبير فقط افتراضيًا، والكامل اختياري (طلب عمر لنسخة آيفون).
     @Published var fullAdhan: Bool { didSet { d.set(fullAdhan, forKey: "fullAdhan") } }
     @Published var voice: String { didSet { d.set(voice, forKey: "voice") } } // salman | farouk
-    @Published var adhanSound: Bool { didSet { d.set(adhanSound, forKey: "adhanSound") } }
+    @Published var adhanSound: Bool { didSet {
+        d.set(adhanSound, forKey: "adhanSound")
+        if !adhanSound { AdhanPlayer.shared.stop() }
+        NotificationScheduler.shared.reschedule(state: self)
+    } }
     @Published var fajrAlarmEnabled: Bool { didSet { d.set(fajrAlarmEnabled, forKey: "fajrAlarm") } }
     @Published var fajrAlarmMinutes: Int { didSet { d.set(fajrAlarmMinutes, forKey: "fajrAlarmMin") } }
 
