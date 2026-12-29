@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 
 struct Entry: TimelineEntry {
     let date: Date
@@ -17,7 +18,7 @@ struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         let now = Date()
         var entries: [Entry] = []
-        // كل دقيقة لست ساعات حتى يتحرك العدّاد، ثم تحديث
+        // كل 5 دقائق لست ساعات حتى يتحرك العدّاد، ثم تحديث
         for i in 0..<72 {
             entries.append(make(now.addingTimeInterval(Double(i) * 300)))
         }
@@ -31,6 +32,42 @@ struct Provider: TimelineProvider {
                      times: DayTimes.compute(snapshot: s, on: date),
                      hijri: Hijri.from(date: date, timeZone: tz, adjust: s.hijriAdjust))
     }
+}
+
+/// لوحة أندرويد البنية الداكنة والذهبي الهادئ نفسها في الويدجتات.
+enum WTheme {
+    static let bg = Color(red: 20/255, green: 14/255, blue: 8/255)
+    static let card = Color(red: 43/255, green: 28/255, blue: 16/255)
+    static let text = Color(red: 245/255, green: 234/255, blue: 214/255)
+    static let gold = Color(red: 201/255, green: 173/255, blue: 122/255)
+    static let muted = Color(red: 197/255, green: 183/255, blue: 158/255)
+    static let stroke = Color(red: 92/255, green: 78/255, blue: 54/255)
+    static let soft = Color(red: 69/255, green: 53/255, blue: 34/255)
+    static let inkOnGold = Color(red: 32/255, green: 24/255, blue: 14/255)
+    static func accent(_ s: WidgetSnapshot) -> Color {
+        // الأزرق القديم قبل مطابقة أندرويد يرجع للذهبي الافتراضي
+        if s.accentHex.uppercased() == "#1B4F9C" { return gold }
+        var hex = s.accentHex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        if hex.count == 3 { hex = hex.map { "\($0)\($0)" }.joined() }
+        guard hex.count == 6, let v = UInt64(hex, radix: 16) else { return gold }
+        return Color(red: Double((v >> 16) & 0xFF) / 255,
+                     green: Double((v >> 8) & 0xFF) / 255,
+                     blue: Double(v & 0xFF) / 255)
+    }
+}
+
+/// خلفية الويدجت البنية كما أندرويد (containerBackground في iOS 17+).
+struct WidgetBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOSApplicationExtension 17.0, *) {
+            content.containerBackground(WTheme.bg, for: .widget)
+        } else {
+            content.background(WTheme.bg)
+        }
+    }
+}
+extension View {
+    func widgetBackground() -> some View { modifier(WidgetBackground()) }
 }
 
 func wTime(_ d: Date, _ s: WidgetSnapshot) -> String {
@@ -54,71 +91,134 @@ func wWeekday(_ e: Entry) -> String {
     f.dateFormat = "EEEE"
     return f.string(from: e.date)
 }
+let prayerEmoji = ["🌅", "🌤️", "☀️", "🌇", "🌆", "🌙"]
 
 // الويدجت الصغير: يوم/هجري/صلاة جاية ووقت وأيقونة/عدّاد/مدينة
 struct SmallWidgetView: View {
     let entry: Entry
     var body: some View {
+        let accent = WTheme.accent(entry.snapshot)
         VStack(alignment: .leading, spacing: 3) {
-            Text(wWeekday(entry)).font(.caption.bold())
-            Text(wHijri(entry)).font(.caption2).foregroundColor(.secondary)
+            Text(wWeekday(entry)).font(.caption.bold()).foregroundColor(accent)
+            Text(wHijri(entry)).font(.caption2).foregroundColor(WTheme.muted)
             HStack(spacing: 4) {
-                Image(systemName: entry.next.index == 4 || entry.next.index == 5
-                      ? "moon.fill" : "sun.max.fill")
-                    .foregroundColor(.orange)
+                Text(prayerEmoji[entry.next.index])
                 Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
-                    .font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    .font(.headline).foregroundColor(WTheme.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             Text(entry.next.date, style: .timer)
-                .font(.title3.monospacedDigit())
-            Text(entry.snapshot.city).font(.caption2).foregroundColor(.secondary)
-                .lineLimit(1)
+                .font(.title3.bold().monospacedDigit()).foregroundColor(accent)
+            Text("📍 \(entry.snapshot.city)").font(.caption2)
+                .foregroundColor(WTheme.muted).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-// ويدجت مواقيت اليوم
+// ويدجت مواقيت اليوم: بطاقات صفوف كما أندرويد، والقادمة مميزة بالذهبي
 struct TimesWidgetView: View {
     let entry: Entry
+    @Environment(\.widgetFamily) private var family
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let accent = WTheme.accent(entry.snapshot)
+        let large = family == .systemLarge
+        VStack(spacing: large ? 7 : 4) {
             HStack {
-                Text(entry.snapshot.city).font(.headline)
+                Text("📍 \(entry.snapshot.city)")
+                    .font(large ? .title3.bold() : .headline)
+                    .foregroundColor(WTheme.text).lineLimit(1)
                 Spacer()
-                Text(wHijri(entry)).font(.caption).foregroundColor(.secondary)
+                Text(wHijri(entry)).font(.caption).foregroundColor(accent)
             }
             ForEach(PrayerCalc.prayers, id: \.self) { i in
+                let isNext = i == entry.next.index
                 HStack {
-                    Text(entry.snapshot.english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i])
-                        .fontWeight(i == entry.next.index ? .bold : .regular)
+                    Text("\(prayerEmoji[i]) \(entry.snapshot.english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i])")
+                        .fontWeight(isNext ? .bold : .regular)
                     Spacer()
+                    if isNext {
+                        Text(entry.next.isIqama
+                             ? (entry.snapshot.english ? "Iqama" : "إقامة")
+                             : (entry.snapshot.english ? "Next" : "القادمة"))
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(accent).foregroundColor(WTheme.inkOnGold)
+                            .cornerRadius(8)
+                    }
                     Text(wTime(entry.times.dates[i], entry.snapshot)).monospacedDigit()
+                        .fontWeight(isNext ? .bold : .regular)
                 }
-                .font(.subheadline)
+                .font(large ? .title3 : .subheadline)
+                .foregroundColor(isNext ? accent : WTheme.text)
+                .padding(.horizontal, 10).padding(.vertical, large ? 7 : 3)
+                .background(isNext ? WTheme.soft : WTheme.card)
+                .overlay(RoundedRectangle(cornerRadius: 12)
+                    .stroke(isNext ? accent : WTheme.stroke, lineWidth: 1))
+                .cornerRadius(12)
             }
             HStack {
-                Text(entry.next.isIqama ? "إقامة \(wName(entry))" : wName(entry))
+                Text(entry.next.isIqama
+                     ? (entry.snapshot.english ? "Iqama \(wName(entry))" : "إقامة \(wName(entry))")
+                     : (entry.snapshot.english ? "Adhan \(wName(entry))" : "أذان \(wName(entry))"))
                 Spacer()
                 Text(entry.next.date, style: .timer).monospacedDigit()
             }
-            .font(.caption.bold())
+            .font(large ? .headline : .caption.bold())
+            .foregroundColor(WTheme.inkOnGold)
+            .padding(.horizontal, 10).padding(.vertical, large ? 8 : 4)
+            .background(accent).cornerRadius(12)
         }
     }
 }
 
-// ويدجت التسبيح
+/// ضغطة ويدجت التسبيح تعدّ بدون فتح التطبيق (ويدجتات تفاعلية iOS 17+).
+struct TasbihIntent: AppIntent {
+    static var title: LocalizedStringResource = "سبّح"
+    static var description = IntentDescription("يزيد عدّاد التسبيح واحدًا")
+    func perform() async throws -> some IntentResult {
+        TasbihStore.increment()
+        WidgetCenter.shared.reloadTimelines(ofKind: "Tasbih")
+        return .result()
+    }
+}
+
+// ويدجت التسبيح: الضغط يعدّ مباشرة
 struct TasbihWidgetView: View {
     let entry: Entry
+    @Environment(\.widgetFamily) private var family
     private let phrases = ["سبحان الله", "الحمد لله", "الله أكبر", "لا إله إلا الله"]
     var body: some View {
-        VStack(spacing: 4) {
-            Text(phrases[min(entry.snapshot.tasbihStage, 3)]).font(.headline)
-            Text("\(entry.snapshot.tasbihCount)")
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-            Text(entry.snapshot.tasbihStage == 3 ? "من 1" : "من 33")
-                .font(.caption).foregroundColor(.secondary)
+        if #available(iOSApplicationExtension 17.0, *) {
+            Button(intent: TasbihIntent()) { content }
+                .buttonStyle(.plain)
+        } else {
+            content
         }
+    }
+    private var content: some View {
+        let accent = WTheme.accent(entry.snapshot)
+        let stage = min(entry.snapshot.tasbihStage, 3)
+        let target = stage == 3 ? 1 : 33
+        return VStack(spacing: 3) {
+            if family != .accessoryCircular {
+                Text("📿").font(.title3)
+            }
+            Text(phrases[stage])
+                .font(family == .accessoryCircular ? .caption2.bold() : .headline)
+                .foregroundColor(accent).lineLimit(1).minimumScaleFactor(0.7)
+            Text("\(entry.snapshot.tasbihCount)")
+                .font(.system(size: family == .accessoryCircular ? 22 : 40,
+                              weight: .bold, design: .rounded))
+                .foregroundColor(WTheme.text)
+            if family != .accessoryCircular {
+                Text(entry.snapshot.english ? "of \(target) • tap to count"
+                                            : "من \(target) • اضغط للتسبيح")
+                    .font(.caption2).foregroundColor(WTheme.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
     }
 }
 
@@ -160,7 +260,7 @@ struct LockInlineView: View {
 struct SmallWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SmallPrayer", provider: Provider()) { entry in
-            SmallWidgetView(entry: entry)
+            SmallWidgetView(entry: entry).widgetBackground()
         }
         .configurationDisplayName("الصلاة القادمة – صغير")
         .description("اليوم والتاريخ الهجري والصلاة القادمة والعدّاد والمدينة")
@@ -170,7 +270,7 @@ struct SmallWidget: Widget {
 struct TimesWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "TodayTimes", provider: Provider()) { entry in
-            TimesWidgetView(entry: entry)
+            TimesWidgetView(entry: entry).widgetBackground()
         }
         .configurationDisplayName("مواقيت اليوم")
         .description("مواقيت الصلوات الخمس والعدّاد")
@@ -180,11 +280,22 @@ struct TimesWidget: Widget {
 struct TasbihWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Tasbih", provider: Provider()) { entry in
-            TasbihWidgetView(entry: entry)
+            TasbihEntryView(entry: entry)
         }
         .configurationDisplayName("المسبحة")
-        .description("عدّاد التسبيح الحالي")
+        .description("اضغط الويدجت للتسبيح بدون فتح التطبيق")
         .supportedFamilies([.systemSmall, .accessoryCircular])
+    }
+}
+struct TasbihEntryView: View {
+    let entry: Entry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        if family == .accessoryCircular {
+            TasbihWidgetView(entry: entry)
+        } else {
+            TasbihWidgetView(entry: entry).widgetBackground()
+        }
     }
 }
 struct LockWidget: Widget {

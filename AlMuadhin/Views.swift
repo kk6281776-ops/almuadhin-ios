@@ -1471,9 +1471,9 @@ struct NamesView: View {
 }
 
 struct TasbihView: View {
-    @AppStorage("tasbihCount") private var count = 0
-    @AppStorage("tasbihStage") private var stage = 0
-    @AppStorage("tasbihRound") private var round = 1
+    @AppStorage("tasbihCount", store: SharedStore.defaults) private var count = 0
+    @AppStorage("tasbihStage", store: SharedStore.defaults) private var stage = 0
+    @AppStorage("tasbihRound", store: SharedStore.defaults) private var round = 1
     private let phrases = ["سبحان الله", "الحمد لله", "الله أكبر",
                            "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير"]
     var body: some View {

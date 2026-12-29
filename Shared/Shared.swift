@@ -29,10 +29,34 @@ public enum SharedStore {
         }
     }
     public static func load() -> WidgetSnapshot {
-        guard let data = defaults.data(forKey: "snapshot"),
-              let s = try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
-        else { return WidgetSnapshot() }
+        var s: WidgetSnapshot
+        if let data = defaults.data(forKey: "snapshot"),
+           let decoded = try? JSONDecoder().decode(WidgetSnapshot.self, from: data) {
+            s = decoded
+        } else { s = WidgetSnapshot() }
+        // التسبيح مصدره التخزين المشترك حتى يعدّ الويدجت والتطبيق على نفس العدّاد
+        s.tasbihCount = defaults.integer(forKey: "tasbihCount")
+        s.tasbihStage = defaults.integer(forKey: "tasbihStage")
         return s
+    }
+}
+
+/// عدّاد التسبيح المشترك بين التطبيق والويدجت (App Group):
+/// سبحان الله 33، الحمد لله 33، الله أكبر 33، ثم التهليل مرة، ثم جولة جديدة.
+public enum TasbihStore {
+    public static func increment() {
+        let d = SharedStore.defaults
+        var count = d.integer(forKey: "tasbihCount") + 1
+        var stage = d.integer(forKey: "tasbihStage")
+        var round = max(1, d.integer(forKey: "tasbihRound"))
+        let target = stage == 3 ? 1 : 33
+        if count >= target {
+            count = 0; stage += 1
+            if stage > 3 { stage = 0; round += 1 }
+        }
+        d.set(count, forKey: "tasbihCount")
+        d.set(stage, forKey: "tasbihStage")
+        d.set(round, forKey: "tasbihRound")
     }
 }
 

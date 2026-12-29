@@ -80,6 +80,13 @@ final class AppState: ObservableObject {
         adhanSound = d.object(forKey: "adhanSound") as? Bool ?? true
         fajrAlarmEnabled = d.object(forKey: "fajrAlarm") as? Bool ?? true
         fajrAlarmMinutes = d.object(forKey: "fajrAlarmMin") as? Int ?? 5
+        // نقل عدّاد التسبيح القديم للتخزين المشترك مرة واحدة حتى يعدّ الويدجت مع التطبيق
+        let shared = SharedStore.defaults
+        if shared.object(forKey: "tasbihCount") == nil, d.object(forKey: "tasbihCount") != nil {
+            shared.set(d.integer(forKey: "tasbihCount"), forKey: "tasbihCount")
+            shared.set(d.integer(forKey: "tasbihStage"), forKey: "tasbihStage")
+            shared.set(max(1, d.integer(forKey: "tasbihRound")), forKey: "tasbihRound")
+        }
     }
 
     func snapshot() -> WidgetSnapshot {
@@ -88,8 +95,8 @@ final class AppState: ObservableObject {
         s.countryCode = countryCode; s.methodID = methodID
         s.asrOverride = asrOverride; s.hijriAdjust = hijriAdjust
         s.iqama = iqama; s.english = english; s.accentHex = accentHex
-        s.tasbihCount = d.integer(forKey: "tasbihCount")
-        s.tasbihStage = d.integer(forKey: "tasbihStage")
+        s.tasbihCount = SharedStore.defaults.integer(forKey: "tasbihCount")
+        s.tasbihStage = SharedStore.defaults.integer(forKey: "tasbihStage")
         return s
     }
     func syncSnapshot() {
