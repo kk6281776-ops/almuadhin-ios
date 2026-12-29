@@ -285,7 +285,6 @@ public enum Hijri {
     public static func occasion(month0: Int, day: Int) -> String? {
         if month0 == 0 && day == 10 { return "يوم عاشوراء" }
         if month0 == 8 && day == 1 { return "أول رمضان" }
-        if month0 == 8 && day >= 21 && day % 2 == 1 { return "تحرّي ليلة القدر" }
         if month0 == 9 && day == 1 { return "عيد الفطر" }
         if month0 == 11 && day == 9 { return "يوم عرفة" }
         if month0 == 11 && day == 10 { return "عيد الأضحى" }

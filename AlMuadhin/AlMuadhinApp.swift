@@ -15,8 +15,7 @@ struct AlMuadhinApp: App {
             .alert(state.t("وش الجديد", "What's new"), isPresented: $state.showWhatsNew) {
                 Button(state.t("تمام", "OK")) { state.dismissWhatsNew() }
             } message: {
-                Text(state.t("• نسخة آيفون من تطبيق المؤذن: مواقيت وإقامة وأذان تكبير، والكامل اختياري\n• ويدجتات شاشة رئيسية وقفل\n• مصحف وأذكار وأدعية ورقية وفتاوى من المواقع الرسمية\n• قسم «الملاحظات» في الإعدادات لأي مشكلة أو اقتراح",
-                             "• iPhone version: prayer/iqama times, takbir adhan with optional full adhan\n• Home and Lock Screen widgets\n• Mushaf, adhkar, duas, ruqyah, fatwas from official sites\n• Feedback section in Settings"))
+                Text(state.t("• إصلاحات", "• Fixes"))
             }
             .alert(state.remoteMessage?.title ?? "",
                    isPresented: Binding(get: { state.remoteMessage != nil },
