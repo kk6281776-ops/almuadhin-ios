@@ -73,6 +73,7 @@ struct HomeView: View {
                             Text("📍 \(state.city)")
                                 .font(.system(size: fs(16), weight: .bold))
                                 .foregroundColor(ink)
+                                .lineLimit(1).minimumScaleFactor(0.7)
                                 .padding(.horizontal, 12).padding(.vertical, 7)
                                 .background(day ? Color.white.opacity(0.59) : Color.black.opacity(0.27))
                                 .overlay(RoundedRectangle(cornerRadius: 14)

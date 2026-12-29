@@ -258,8 +258,8 @@ struct LocationSettingsView: View {
                     .onChange(of: state.useGPS) { on in
                         if on { LocationService.shared.requestOnce() }
                     }
-                Text(state.t("عند تفعيل GPS تُحدَّد أقرب مدينة ودولتها من بيانات التطبيق، وتُستنتج منها طريقة الحساب والمنطقة الزمنية. واختيار مدينة يدويًا يوقف GPS.",
-                             "With GPS on, the nearest city and its country come from the app data, giving the calculation method and time zone. Choosing a city manually turns GPS off."))
+                Text(state.t("GPS مفعّل افتراضيًا: عند منح إذن الموقع يتعرف التطبيق على مدينتك ومنطقتك الزمنية تلقائيًا دون اختيار. واختيار مدينة يدويًا يوقف GPS ويبقى اختيارك.",
+                             "GPS is on by default: when location permission is granted, the app detects your city and time zone automatically. Choosing a city manually turns GPS off and keeps your choice."))
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 Divider().background(Theme.stroke)
                 NavigationLink {

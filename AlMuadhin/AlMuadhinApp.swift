@@ -15,7 +15,7 @@ struct AlMuadhinApp: App {
             .alert(state.t("وش الجديد", "What's new"), isPresented: $state.showWhatsNew) {
                 Button(state.t("تمام", "OK")) { state.dismissWhatsNew() }
             } message: {
-                Text(state.t("• ويدجت «استغفر الله» بعدّاد مفتوح وزر إعادة لصفر\n• إصلاحات", "• Istighfar widget with open counter and reset\n• Fixes"))
+                Text(state.t("• التطبيق يتعرف على موقعك ومدينتك تلقائيًا عند منح إذن الموقع\n• إصلاحات", "• The app now detects your location and city automatically when location permission is granted\n• Fixes"))
             }
             .alert(state.remoteMessage?.title ?? "",
                    isPresented: Binding(get: { state.remoteMessage != nil },
@@ -36,6 +36,9 @@ struct AlMuadhinApp: App {
             }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {
+                    // العودة للتطبيق تعيد التعرف على الموقع تلقائيًا إن كان
+                    // GPS مفعّلًا؛ الاختيار اليدوي لا يُمسّ (requestOnce يفحص).
+                    LocationService.shared.requestOnce()
                     state.refreshAll()
                     RemoteService.shared.check(state: state)
                 }

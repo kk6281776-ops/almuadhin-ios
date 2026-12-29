@@ -12,30 +12,61 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     @Published var heading: Double? = nil
     @Published var authorized = false
     private var state: AppState?
+    private var lastLocationRequest: Date? = nil
 
     func start(state: AppState) {
         self.state = state
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
-        manager.requestWhenInUseAuthorization()
-        if state.useGPS { manager.requestLocation() }
+        // GPS هو الافتراضي: عند منح الإذن يتعرف التطبيق على الموقع وحده
+        // (إحداثيات + مدينة قصيرة + منطقة زمنية) دون أي اختيار يدوي.
+        // من اختار مدينة يدويًا (useGPS مقفل) لا يُطلب منه إذن ولا يُمسّ اختياره.
+        if state.useGPS { requestOnce() }
         manager.startUpdatingHeading()
     }
-    func requestOnce() { manager.requestLocation() }
+    /// طلب موقع واحد إن كان GPS مفعّلًا؛ يُستدعى عند الفتح وعند العودة
+    /// للتطبيق وعند تفعيل المفتاح، فيتحدث المكان تلقائيًا بعد السفر مثلًا.
+    func requestOnce() {
+        guard state?.useGPS == true else { return }
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            manager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways:
+            // الفتح والعودة قد يطلبان معًا؛ طلب واحد يكفي خلال ثوانٍ.
+            if let last = lastLocationRequest,
+               Date().timeIntervalSince(last) < 5 { return }
+            lastLocationRequest = Date()
+            manager.requestLocation()
+        default:
+            break // مرفوض/مقيّد: يبقى آخر مكان معروف حتى يمنح الإذن من الإعدادات
+        }
+    }
     func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
         authorized = m.authorizationStatus == .authorizedWhenInUse
             || m.authorizationStatus == .authorizedAlways
-        if authorized, state?.useGPS == true { m.requestLocation() }
+        if authorized, state?.useGPS == true { requestOnce() }
     }
     func locationManager(_ m: CLLocationManager, didUpdateLocations locs: [CLLocation]) {
-        guard let loc = locs.last, let state, state.useGPS else { return }
+        guard let loc = locs.last, loc.horizontalAccuracy >= 0,
+              let state, state.useGPS else { return }
         state.lat = loc.coordinate.latitude
         state.lng = loc.coordinate.longitude
+        // المنطقة الزمنية تلقائية فورًا من الجهاز، ثم تُدقَّق من مكان GPS نفسه.
         state.timeZoneID = TimeZone.current.identifier
-        CLGeocoder().reverseGeocodeLocation(loc) { places, _ in
+        // المواقيت والإشعارات والويدجتات تتجدد بالإحداثيات الجديدة حتى لو
+        // تعذّر جلب اسم المدينة بعدها.
+        state.refreshAll()
+        let locale = Locale(identifier: state.english ? "en_US" : "ar_SA")
+        CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: locale) { places, _ in
             guard let p = places?.first else { return }
             DispatchQueue.main.async {
-                if let city = p.locality { state.city = city }
+                // إن اختار مدينة يدويًا أثناء جلب الاسم، اختياره يبقى ولا يُكتب فوقه.
+                guard state.useGPS else { return }
+                // اسم مدينة قصير فقط للرأس، لا عنوان كامل.
+                if let city = p.locality ?? p.subLocality
+                    ?? p.subAdministrativeArea ?? p.administrativeArea {
+                    state.city = city
+                }
                 if let cc = p.isoCountryCode { state.countryCode = cc }
                 if let tz = p.timeZone { state.timeZoneID = tz.identifier }
                 state.refreshAll()
