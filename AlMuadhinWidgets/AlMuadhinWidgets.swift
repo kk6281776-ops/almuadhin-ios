@@ -254,6 +254,71 @@ struct TasbihWidgetView: View {
     }
 }
 
+/// ضغطة ويدجت الاستغفار تعدّ بدون فتح التطبيق وبدون حد.
+struct IstighfarIntent: AppIntent {
+    static var title: LocalizedStringResource = "استغفر"
+    static var description = IntentDescription("يزيد عدّاد استغفر الله واحدًا")
+    func perform() async throws -> some IntentResult {
+        IstighfarStore.increment()
+        WidgetCenter.shared.reloadTimelines(ofKind: "Istighfar")
+        return .result()
+    }
+}
+/// زر الإعادة (السهم) يرجّع عدّاد الاستغفار لصفر.
+struct IstighfarResetIntent: AppIntent {
+    static var title: LocalizedStringResource = "إعادة الاستغفار"
+    static var description = IntentDescription("يرجّع عدّاد استغفر الله لصفر")
+    func perform() async throws -> some IntentResult {
+        IstighfarStore.reset()
+        WidgetCenter.shared.reloadTimelines(ofKind: "Istighfar")
+        return .result()
+    }
+}
+
+// ويدجت «استغفر الله»: مثل المسبحة، عدّ مفتوح وزر إعادة لصفر
+struct IstighfarWidgetView: View {
+    let entry: Entry
+    var body: some View {
+        if #available(iOSApplicationExtension 17.0, *) {
+            ZStack(alignment: .topTrailing) {
+                Button(intent: IstighfarIntent()) { content }
+                    .buttonStyle(.plain)
+                Button(intent: IstighfarResetIntent()) {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.caption.bold())
+                        .foregroundColor(WTheme.inkOnGold)
+                        .frame(width: 26, height: 26)
+                        .background(WTheme.accent(entry.snapshot))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(entry.snapshot.english ? "Reset" : "إعادة لصفر")
+            }
+        } else {
+            content
+        }
+    }
+    private var content: some View {
+        let accent = WTheme.accent(entry.snapshot)
+        return VStack(spacing: 2) {
+            Text("📿").font(.headline)
+            Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
+                .font(.headline).foregroundColor(accent)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text("\(entry.snapshot.istighfarCount)")
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .foregroundColor(WTheme.text)
+                .lineLimit(1).minimumScaleFactor(0.5)
+            Text(entry.snapshot.english ? "tap to count • no limit"
+                                        : "اضغط للعدّ • بدون حد")
+                .font(.caption2).foregroundColor(WTheme.muted)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+    }
+}
+
 // ويدجتات شاشة القفل: صلاة جاية/وقت/عدّاد/هجري
 struct LockRectView: View {
     let entry: Entry
@@ -330,6 +395,16 @@ struct TasbihEntryView: View {
         }
     }
 }
+struct IstighfarWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Istighfar", provider: Provider()) { entry in
+            IstighfarWidgetView(entry: entry).widgetBackground()
+        }
+        .configurationDisplayName("استغفر الله")
+        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
+        .supportedFamilies([.systemSmall])
+    }
+}
 struct LockWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "LockPrayer", provider: Provider()) { entry in
@@ -358,6 +433,7 @@ struct AlMuadhinWidgetBundle: WidgetBundle {
         SmallWidget()
         TimesWidget()
         TasbihWidget()
+        IstighfarWidget()
         LockWidget()
     }
 }
