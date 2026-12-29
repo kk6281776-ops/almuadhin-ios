@@ -292,8 +292,10 @@ final class AdhanPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
 /// عند أول فتح/عودة للمقدمة تالية بفحص getDeliveredNotifications:
 /// إن سبق نشر إشعار لهذا id وغاب من القائمة ولم يُلمس عُدّ مغلقًا.
 /// اللمس ليس إغلاقًا (didReceive يعلّمه ملموسًا فلا يُحسب مسحًا،
-/// وتظهر الداخلية حتى تُغلق). الجلب عند الفتح وعبر BGAppRefreshTask
-/// في الخلفية بنحو 6 ساعات؛ وقت التشغيل الفعلي يقرره النظام.
+/// وتظهر الداخلية حتى تُغلق). الجلب عند كل فتح وعودة للمقدمة
+/// (منع تكرار قصير نحو 10 ثوانٍ فقط) ودوريًا كل نحو 60 ثانية
+/// أثناء المقدمة، وعبر BGAppRefreshTask في الخلفية بأقرب وقت
+/// بعد 15 دقيقة؛ وقت التشغيل الفعلي في الخلفية يقرره النظام.
 final class RemoteService {
     static let shared = RemoteService()
     /// معرّف ثابت لمهمة الخلفية؛ يجب أن يطابق
@@ -304,6 +306,7 @@ final class RemoteService {
     private let lock = NSLock()
     private var checking = false
     private var lastCheck: Date? = nil
+    private var foregroundTimer: Timer? = nil
     private var publishingIDs: Set<String> = []
 
     private struct Message {
@@ -487,14 +490,15 @@ final class RemoteService {
         }
     }
 
-    /// جدولة التشغيل التالي بعد نحو 6 ساعات كأقرب وقت؛ النظام قد
+    /// جدولة التشغيل التالي بعد 15 دقيقة كأقرب وقت ممكن؛ هذا
+    /// حد أدنى فقط، والنظام وحده يقرر وقت التشغيل الفعلي وقد
     /// يؤخره أكثر حسب الاستخدام والبطارية. تُستدعى عند الفتح وعند
     /// الذهاب للخلفية وبعد كل تشغيل خلفي. قد يرفض النظام الجدولة
     /// إن أوقف المستخدم «تحديث التطبيقات في الخلفية»؛ لا شيء نفعله.
     func scheduleBackgroundRefresh() {
         let request = BGAppRefreshTaskRequest(
             identifier: Self.backgroundTaskIdentifier)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 60 * 60)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         try? BGTaskScheduler.shared.submit(request)
     }
 
@@ -528,10 +532,13 @@ final class RemoteService {
 
     /// شريط التحديث يودي آبل ستور؛ الرسالة الجديدة تُنشر خارجيًا
     /// وتُعرض داخليًا معًا (أولوية العرض في AlMuadhinApp).
+    /// فحص عند كل فتح وعودة للمقدمة ومن المؤقّت الدوري؛ الفاصل
+    /// القصير (نحو 10 ثوانٍ) منع تكرار للنداءات المتزامنة فقط
+    /// (فتح + عودة معًا)، وليس خنقًا يؤخر رسالة جديدة.
     func check(state: AppState) {
         lock.lock()
         if checking { lock.unlock(); return }
-        if let lastCheck, Date().timeIntervalSince(lastCheck) < 300 {
+        if let lastCheck, Date().timeIntervalSince(lastCheck) < 10 {
             lock.unlock(); return
         }
         checking = true
@@ -550,9 +557,45 @@ final class RemoteService {
         }
     }
 
+    /// فحص دوري كل نحو 60 ثانية ما دام التطبيق في المقدمة، حتى
+    /// تصل رسالة تُرسل والتطبيق مفتوح دون إعادة فتحه. يُبدأ عند
+    /// الفتح والعودة للمقدمة ويُوقف عند الذهاب للخلفية (دورة
+    /// حياة المشهد في AlMuadhinApp) فلا يعمل ولا يستهلك بالخلفية.
+    func startForegroundPolling(state: AppState) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.foregroundTimer == nil else { return }
+            let timer = Timer(timeInterval: 60, repeats: true) {
+                [weak self] _ in
+                self?.check(state: state)
+            }
+            timer.tolerance = 5
+            RunLoop.main.add(timer, forMode: .common)
+            self.foregroundTimer = timer
+        }
+    }
+
+    func stopForegroundPolling() {
+        DispatchQueue.main.async { [weak self] in
+            self?.foregroundTimer?.invalidate()
+            self?.foregroundTimer = nil
+        }
+    }
+
     private func fetchJSON() async -> [String: Any]? {
-        var req = URLRequest(url: jsonURL, timeoutInterval: 20)
+        // كاسر كاش بوقت الجلب في الرابط نفسه، فوق تجاهل الكاش
+        // المحلي: وسيط Drive/CDN قد يعيد نسخة قديمة من JSON
+        // لولا اختلاف الرابط في كل جلب.
+        var comps = URLComponents(url: jsonURL,
+                                  resolvingAgainstBaseURL: false)
+        var items = comps?.queryItems ?? []
+        items.append(URLQueryItem(
+            name: "t",
+            value: String(Int(Date().timeIntervalSince1970))))
+        comps?.queryItems = items
+        var req = URLRequest(url: comps?.url ?? jsonURL,
+                             timeoutInterval: 20)
         req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             if let http = response as? HTTPURLResponse,
@@ -702,6 +745,10 @@ final class RemoteService {
             ? (english ? "Al Muadhin" : "المؤذن") : msg.title
         content.body = msg.text
         content.sound = .default
+        // .active: يظهر منبثقًا بصوت افتراضي دون أي entitlement
+        // (timeSensitive يحتاج entitlement فلا يُشترط هنا)،
+        // ويحترم الصامت وFocus كما إشعارات النظام العادية.
+        content.interruptionLevel = .active
         content.userInfo = ["kind": "remote", "remoteID": msg.id]
         // معرّف ثابت بادئته remote- حتى لا تحذفه إعادة جدولة
         // الصلوات، وtrigger nil يعني تسليمًا فوريًا خارجيًا.

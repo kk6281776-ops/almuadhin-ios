@@ -39,9 +39,11 @@ struct AlMuadhinApp: App {
                 state.checkWhatsNew()
                 state.refreshAll()
                 // فحص مسح الإشعار الخارجي قبل عرض الداخلية،
-                // بلا خنق الخمس دقائق الخاص بجلب JSON.
+                // وجلب عند كل فتح (منع تكرار قصير فقط)، وفحص
+                // دوري كل نحو 60 ثانية أثناء المقدمة.
                 RemoteService.shared.reconcile(state: state)
                 RemoteService.shared.check(state: state)
+                RemoteService.shared.startForegroundPolling(state: state)
                 RemoteService.shared.scheduleBackgroundRefresh()
             }
             .onChange(of: scenePhase) { phase in
@@ -49,6 +51,7 @@ struct AlMuadhinApp: App {
                     // الداخلية لا تعود للظهور عند الرجوع إلا بعد
                     // فحص هل مُسح إشعارها الخارجي أثناء الغياب.
                     state.remoteReady = false
+                    RemoteService.shared.stopForegroundPolling()
                     RemoteService.shared.scheduleBackgroundRefresh()
                 }
                 if phase == .active {
@@ -58,6 +61,7 @@ struct AlMuadhinApp: App {
                     state.refreshAll()
                     RemoteService.shared.reconcile(state: state)
                     RemoteService.shared.check(state: state)
+                    RemoteService.shared.startForegroundPolling(state: state)
                     RemoteService.shared.scheduleBackgroundRefresh()
                 }
             }
