@@ -898,7 +898,7 @@ struct SuraView: View {
 
                         ForEach(Array((QuranData.verses[sura.n] ?? []).enumerated()),
                                 id: \.offset) { i, verse in
-                            ayaCard(i: i, verse: verse).id(i + 1)
+                            ayaCard(i: i, verse: verse).id("aya-\(sura.n)-\(i + 1)")
                         }
                         }
                         .padding(.bottom, 18)
@@ -948,27 +948,40 @@ struct SuraView: View {
             .background(mBg)
             .navigationBarHidden(true)
             .onAppear {
-                suppressSaveUntil = Date().addingTimeInterval(0.7)
+                suppressSaveUntil = Date().addingTimeInterval(1.4)
                 // فتح السورة نفسه يحفظ آخر موضع، فيظهر زر
                 // «متابعة القراءة» في قائمة السور عند الرجوع إليها
                 lastSura = sura.n
                 lastAya = max(1, initialAya)
+                // «متابعة القراءة» والعلامة تفتحان على الآية نفسها
+                // أول شيء، لا على أول السورة
                 if initialAya > 1 {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        proxy.scrollTo(initialAya, anchor: .top)
-                    }
+                    jumpToAya(sura: sura.n, aya: initialAya, proxy: proxy)
                 }
             }
         }
     }
 
     private func goTo(sura n: Int, aya: Int, proxy: ScrollViewProxy) {
-        suppressSaveUntil = Date().addingTimeInterval(0.7)
+        suppressSaveUntil = Date().addingTimeInterval(1.4)
         suraNum = n
         lastSura = n
         lastAya = max(1, aya)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            proxy.scrollTo(max(1, aya), anchor: .top)
+        jumpToAya(sura: n, aya: max(1, aya), proxy: proxy)
+    }
+
+    /// تمرير فوري بلا حركة إلى بطاقة الآية نفسها حتى تكون أول
+    /// ما يظهر. يُعاد على دفعات قصيرة لأن تخطيط بطاقات سورة
+    /// طويلة وحركة الانتقال قد يبتلعان أول محاولة تمرير.
+    private func jumpToAya(sura n: Int, aya: Int, proxy: ScrollViewProxy) {
+        for delay in [0.0, 0.1, 0.35, 0.8] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                var tx = Transaction()
+                tx.disablesAnimations = true
+                withTransaction(tx) {
+                    proxy.scrollTo("aya-\(n)-\(aya)", anchor: .top)
+                }
+            }
         }
     }
 
