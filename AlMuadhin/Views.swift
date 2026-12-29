@@ -611,8 +611,9 @@ struct MushafView: View {
                     Text(state.t("النص العثماني برواية حفص • ١١٤ سورة • يعمل دون إنترنت",
                                  "Uthmani text (Hafs) • 114 surahs • offline"))
                         .font(.system(size: fs(14))).foregroundColor(mMuted)
-                    // متابعة القراءة والعلامة المرجعية ووضع القراءة كما أندرويد
-                    HStack(spacing: 6) {
+                    // متابعة القراءة بعرض كامل في سطرها حتى لا تنضغط أو
+                    // تختفي، والعلامة ووضع القراءة تحتها كما أندرويد
+                    VStack(spacing: 6) {
                         if QuranData.suras.count == 114,
                            lastSura >= 1 && lastSura <= 114 && lastAya >= 1 {
                             NavigationLink {
@@ -626,28 +627,32 @@ struct MushafView: View {
                                 chip("▶ متابعة القراءة: سورة \(suraName(QuranData.suras[lastSura - 1]))، الآية \(arabicNum(lastAya))",
                                      gold: true)
                             }
+                            .buttonStyle(.plain)
                             .frame(maxWidth: .infinity)
-                            .layoutPriority(2)
                         }
-                        if QuranData.suras.count == 114,
-                           bookmarkSura >= 1 && bookmarkSura <= 114 && bookmarkAya >= 1 {
-                            NavigationLink {
-                                SuraView(sura: QuranData.suras[bookmarkSura - 1],
-                                         initialAya: bookmarkAya,
-                                         fontSize: $fontSize, night: $night,
-                                         bookmarkSura: $bookmarkSura,
-                                         bookmarkAya: $bookmarkAya,
-                                         lastSura: $lastSura, lastAya: $lastAya)
-                            } label: {
-                                chip("🔖 العلامة: \(suraName(QuranData.suras[bookmarkSura - 1])) \(arabicNum(bookmarkAya))",
-                                     gold: false)
+                        HStack(spacing: 6) {
+                            if QuranData.suras.count == 114,
+                               bookmarkSura >= 1 && bookmarkSura <= 114 && bookmarkAya >= 1 {
+                                NavigationLink {
+                                    SuraView(sura: QuranData.suras[bookmarkSura - 1],
+                                             initialAya: bookmarkAya,
+                                             fontSize: $fontSize, night: $night,
+                                             bookmarkSura: $bookmarkSura,
+                                             bookmarkAya: $bookmarkAya,
+                                             lastSura: $lastSura, lastAya: $lastAya)
+                                } label: {
+                                    chip("🔖 العلامة: \(suraName(QuranData.suras[bookmarkSura - 1])) \(arabicNum(bookmarkAya))",
+                                         gold: false)
+                                }
+                                .buttonStyle(.plain)
+                                .frame(maxWidth: .infinity)
                             }
+                            Button { night.toggle() } label: {
+                                chip(night ? "☀️ نهاري" : "🌙 ليلي", gold: false)
+                            }
+                            .buttonStyle(.plain)
                             .frame(maxWidth: .infinity)
                         }
-                        Button { night.toggle() } label: {
-                            chip(night ? "☀️ نهاري" : "🌙 ليلي", gold: false)
-                        }
-                        .frame(maxWidth: .infinity)
                     }
                     .padding(.horizontal, 11).padding(.top, 8)
                     TextField(state.t("ابحث باسم السورة أو رقمها…",
@@ -815,24 +820,29 @@ struct SuraView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ZStack(alignment: .bottom) {
-                ScrollView {
-                    VStack(spacing: 0) {
+                // الترويسة والأدوات والتنقل ثابتة خارج التمرير كما
+                // أندرويد، فزر الرجوع ظاهر دائمًا ولا يختفي بالتمرير
+                VStack(spacing: 0) {
                         // ترويسة: رجوع للسور، اسم السورة، وضع القراءة
+                        // بعرض ثابت للزرين حتى لا ينضغطا بجانب العنوان
                         HStack(spacing: 6) {
                             Button { dismiss() } label: { chip("☰ السور", gold: false) }
-                                .frame(maxWidth: .infinity)
+                                .buttonStyle(.plain)
+                                .frame(width: 96)
                             VStack(spacing: 1) {
                                 Text("سورة \(suraName(sura.n))")
                                     .font(.system(size: fs(24), weight: .bold)).foregroundColor(mText)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
                                 Text(meta(sura))
                                     .font(.system(size: fs(13))).foregroundColor(mMuted)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
                             }
                             .frame(maxWidth: .infinity)
-                            .layoutPriority(2)
                             Button { night.toggle() } label: {
                                 chip(night ? "☀️" : "🌙", gold: false)
                             }
-                            .frame(maxWidth: .infinity)
+                            .buttonStyle(.plain)
+                            .frame(width: 56)
                         }
                         .padding(.horizontal, 11).padding(.top, 10)
                         // أدوات: حجم الخط والعلامة المرجعية
@@ -855,14 +865,16 @@ struct SuraView: View {
                                     chip("🔖 العلامة: \(suraName(bookmarkSura)) \(arabicNum(bookmarkAya))",
                                          gold: false)
                                 }
+                                .buttonStyle(.plain)
                                 .frame(maxWidth: .infinity)
-                                .layoutPriority(2)
                             }
                         }
                         .padding(.horizontal, 11).padding(.top, 6)
                         Text("اضغط أي آية لحفظها كآخر موضع قراءة، وزر 🔖 لوضع العلامة عليها")
                             .font(.system(size: fs(12))).foregroundColor(mMuted)
-                            .padding(.top, 6)
+                            .padding(.top, 6).padding(.bottom, 2)
+                        ScrollView {
+                        VStack(spacing: 0) {
                         // بطاقة اسم السورة والبسملة عنوانًا غير مرقّم
                         VStack(spacing: 2) {
                             Text("سورة \(suraName(sura.n))")
@@ -888,7 +900,14 @@ struct SuraView: View {
                                 id: \.offset) { i, verse in
                             ayaCard(i: i, verse: verse).id(i + 1)
                         }
-                        // تنقل بين السور بأسمائها كما أندرويد
+                        }
+                        .padding(.bottom, 18)
+                        }
+                        .coordinateSpace(name: "mushafScroll")
+                        .onPreferenceChange(AyaFrameKey.self) { frames in
+                            saveScrollPosition(frames)
+                        }
+                        // تنقل بين السور بأسمائها ثابتًا كما أندرويد
                         HStack(spacing: 6) {
                             if sura.n > 1 {
                                 Button {
@@ -913,13 +932,8 @@ struct SuraView: View {
                                     .frame(maxWidth: .infinity).opacity(0.5)
                             }
                         }
-                        .padding(.horizontal, 11).padding(.top, 8)
-                    }
-                    .padding(.bottom, 110)
-                }
-                .coordinateSpace(name: "mushafScroll")
-                .onPreferenceChange(AyaFrameKey.self) { frames in
-                    saveScrollPosition(frames)
+                        .padding(.horizontal, 11).padding(.top, 6)
+                            .padding(.bottom, 104)
                 }
                 if let toast {
                     Text(toast)
@@ -927,7 +941,7 @@ struct SuraView: View {
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .background(Color.black.opacity(0.82))
                         .cornerRadius(20)
-                        .padding(.bottom, 118)
+                        .padding(.bottom, 160)
                         .transition(.opacity)
                 }
             }
@@ -935,6 +949,10 @@ struct SuraView: View {
             .navigationBarHidden(true)
             .onAppear {
                 suppressSaveUntil = Date().addingTimeInterval(0.7)
+                // فتح السورة نفسه يحفظ آخر موضع، فيظهر زر
+                // «متابعة القراءة» في قائمة السور عند الرجوع إليها
+                lastSura = sura.n
+                lastAya = max(1, initialAya)
                 if initialAya > 1 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                         proxy.scrollTo(initialAya, anchor: .top)
@@ -947,6 +965,8 @@ struct SuraView: View {
     private func goTo(sura n: Int, aya: Int, proxy: ScrollViewProxy) {
         suppressSaveUntil = Date().addingTimeInterval(0.7)
         suraNum = n
+        lastSura = n
+        lastAya = max(1, aya)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             proxy.scrollTo(max(1, aya), anchor: .top)
         }
