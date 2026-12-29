@@ -91,15 +91,26 @@ func wWeekday(_ e: Entry) -> String {
     f.dateFormat = "EEEE"
     return f.string(from: e.date)
 }
+func wGregorian(_ e: Entry) -> String {
+    let f = DateFormatter()
+    f.timeZone = TimeZone(identifier: e.snapshot.timeZoneID) ?? .current
+    f.locale = Locale(identifier: e.snapshot.english ? "en_US" : "ar_SA")
+    f.dateFormat = "d MMMM"
+    return f.string(from: e.date)
+}
 let prayerEmoji = ["🌅", "🌤️", "☀️", "🌇", "🌆", "🌙"]
 
-// الويدجت الصغير: يوم/هجري/صلاة جاية ووقت وأيقونة/عدّاد/مدينة
+// الويدجت الصغير: يوم وميلادي بجانبه/هجري/صلاة جاية ووقت وأيقونة/عدّاد/مدينة
 struct SmallWidgetView: View {
     let entry: Entry
     var body: some View {
         let accent = WTheme.accent(entry.snapshot)
         VStack(alignment: .leading, spacing: 3) {
-            Text(wWeekday(entry)).font(.caption.bold()).foregroundColor(accent)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(wWeekday(entry)).font(.caption.bold()).foregroundColor(accent)
+                Text(wGregorian(entry)).font(.caption2).foregroundColor(WTheme.muted)
+            }
+            .lineLimit(1).minimumScaleFactor(0.7)
             Text(wHijri(entry)).font(.caption2).foregroundColor(WTheme.muted)
             HStack(spacing: 4) {
                 Text(prayerEmoji[entry.next.index])
@@ -263,7 +274,7 @@ struct SmallWidget: Widget {
             SmallWidgetView(entry: entry).widgetBackground()
         }
         .configurationDisplayName("الصلاة القادمة – صغير")
-        .description("اليوم والتاريخ الهجري والصلاة القادمة والعدّاد والمدينة")
+        .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة")
         .supportedFamilies([.systemSmall])
     }
 }
