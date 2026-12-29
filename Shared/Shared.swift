@@ -15,7 +15,32 @@ public struct WidgetSnapshot: Codable {
     public var accentHex: String = "#1B4F9C"
     public var tasbihCount: Int = 0
     public var tasbihStage: Int = 0
+    public var istighfarCount: Int = 0
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case city, lat, lng, timeZoneID, countryCode, methodID, asrOverride
+        case hijriAdjust, iqama, english, accentHex, tasbihCount, tasbihStage
+        case istighfarCount
+    }
+    // فك ترميز متسامح: لقطة قديمة ناقصة حقلًا جديدًا لا تسقط كلها
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        city = try c.decodeIfPresent(String.self, forKey: .city) ?? "جدة"
+        lat = try c.decodeIfPresent(Double.self, forKey: .lat) ?? 21.4858
+        lng = try c.decodeIfPresent(Double.self, forKey: .lng) ?? 39.1925
+        timeZoneID = try c.decodeIfPresent(String.self, forKey: .timeZoneID) ?? "Asia/Riyadh"
+        countryCode = try c.decodeIfPresent(String.self, forKey: .countryCode) ?? "SA"
+        methodID = try c.decodeIfPresent(String.self, forKey: .methodID) ?? ""
+        asrOverride = try c.decodeIfPresent(Int.self, forKey: .asrOverride) ?? 0
+        hijriAdjust = try c.decodeIfPresent(Int.self, forKey: .hijriAdjust) ?? 0
+        iqama = try c.decodeIfPresent([Int].self, forKey: .iqama) ?? [25, 15, 15, 10, 15]
+        english = try c.decodeIfPresent(Bool.self, forKey: .english) ?? false
+        accentHex = try c.decodeIfPresent(String.self, forKey: .accentHex) ?? "#1B4F9C"
+        tasbihCount = try c.decodeIfPresent(Int.self, forKey: .tasbihCount) ?? 0
+        tasbihStage = try c.decodeIfPresent(Int.self, forKey: .tasbihStage) ?? 0
+        istighfarCount = try c.decodeIfPresent(Int.self, forKey: .istighfarCount) ?? 0
+    }
 }
 
 public enum SharedStore {
@@ -37,6 +62,7 @@ public enum SharedStore {
         // التسبيح مصدره التخزين المشترك حتى يعدّ الويدجت والتطبيق على نفس العدّاد
         s.tasbihCount = defaults.integer(forKey: "tasbihCount")
         s.tasbihStage = defaults.integer(forKey: "tasbihStage")
+        s.istighfarCount = defaults.integer(forKey: "istighfarCount")
         return s
     }
 }
@@ -57,6 +83,18 @@ public enum TasbihStore {
         d.set(count, forKey: "tasbihCount")
         d.set(stage, forKey: "tasbihStage")
         d.set(round, forKey: "tasbihRound")
+    }
+}
+
+/// عدّاد «استغفر الله» المشترك: بدون حد (100 أو 200 أو أكثر)،
+/// وزر الإعادة يرجّعه لصفر. الضغط في الويدجت يعدّ بدون فتح التطبيق.
+public enum IstighfarStore {
+    public static func increment() {
+        let d = SharedStore.defaults
+        d.set(d.integer(forKey: "istighfarCount") + 1, forKey: "istighfarCount")
+    }
+    public static func reset() {
+        SharedStore.defaults.set(0, forKey: "istighfarCount")
     }
 }
 
