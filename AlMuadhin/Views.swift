@@ -566,6 +566,10 @@ struct MushafView: View {
     private func suraName(_ s: Sura) -> String {
         state.english && s.n >= 1 && s.n <= 114 ? suraNamesEN[s.n - 1] : s.name
     }
+    private func clampedAya(sura n: Int, aya: Int) -> Int {
+        guard QuranData.suras.indices.contains(n - 1) else { return max(1, aya) }
+        return max(1, min(QuranData.suras[n - 1].ayas, aya))
+    }
 
     /// تطبيع للبحث في أسماء السور فقط كما أندرويد (لا يمس نص الآيات).
     private func normalizeSearch(_ s: String) -> String {
@@ -618,13 +622,14 @@ struct MushafView: View {
                            lastSura >= 1 && lastSura <= 114 && lastAya >= 1 {
                             NavigationLink {
                                 SuraView(sura: QuranData.suras[lastSura - 1],
-                                         initialAya: lastAya,
+                                         initialAya: clampedAya(sura: lastSura, aya: lastAya),
                                          fontSize: $fontSize, night: $night,
                                          bookmarkSura: $bookmarkSura,
                                          bookmarkAya: $bookmarkAya,
                                          lastSura: $lastSura, lastAya: $lastAya)
                             } label: {
-                                chip("▶ متابعة القراءة: سورة \(suraName(QuranData.suras[lastSura - 1]))، الآية \(arabicNum(lastAya))",
+                                chip(state.t("▶ متابعة القراءة: سورة \(suraName(QuranData.suras[lastSura - 1]))، الآية \(arabicNum(clampedAya(sura: lastSura, aya: lastAya)))",
+                                             "▶ Continue reading: Surah \(suraName(QuranData.suras[lastSura - 1])), ayah \(arabicNum(clampedAya(sura: lastSura, aya: lastAya)))"),
                                      gold: true)
                             }
                             .buttonStyle(.plain)
@@ -635,20 +640,22 @@ struct MushafView: View {
                                bookmarkSura >= 1 && bookmarkSura <= 114 && bookmarkAya >= 1 {
                                 NavigationLink {
                                     SuraView(sura: QuranData.suras[bookmarkSura - 1],
-                                             initialAya: bookmarkAya,
+                                             initialAya: clampedAya(sura: bookmarkSura, aya: bookmarkAya),
                                              fontSize: $fontSize, night: $night,
                                              bookmarkSura: $bookmarkSura,
                                              bookmarkAya: $bookmarkAya,
                                              lastSura: $lastSura, lastAya: $lastAya)
                                 } label: {
-                                    chip("🔖 العلامة: \(suraName(QuranData.suras[bookmarkSura - 1])) \(arabicNum(bookmarkAya))",
+                                    chip(state.t("🔖 العلامة: \(suraName(QuranData.suras[bookmarkSura - 1])) \(arabicNum(clampedAya(sura: bookmarkSura, aya: bookmarkAya)))",
+                                                 "🔖 Bookmark: \(suraName(QuranData.suras[bookmarkSura - 1])) \(arabicNum(clampedAya(sura: bookmarkSura, aya: bookmarkAya)))"),
                                          gold: false)
                                 }
                                 .buttonStyle(.plain)
                                 .frame(maxWidth: .infinity)
                             }
                             Button { night.toggle() } label: {
-                                chip(night ? "☀️ نهاري" : "🌙 ليلي", gold: false)
+                                chip(night ? state.t("☀️ نهاري", "☀️ Day")
+                                           : state.t("🌙 ليلي", "🌙 Night"), gold: false)
                             }
                             .buttonStyle(.plain)
                             .frame(maxWidth: .infinity)
@@ -658,6 +665,7 @@ struct MushafView: View {
                     TextField(state.t("ابحث باسم السورة أو رقمها…",
                                       "Search surah name or number…"),
                               text: $query)
+                        .font(.system(size: fs(16)))
                         .foregroundColor(mText)
                         .submitLabel(.search)
                         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -666,11 +674,12 @@ struct MushafView: View {
                         .cornerRadius(14)
                         .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
                     if QuranData.suras.isEmpty {
-                        Text("جارٍ تحميل المصحف…")
+                        Text(state.t("جارٍ تحميل المصحف…", "Loading the Quran…"))
                             .font(.system(size: fs(16))).foregroundColor(mMuted)
                             .padding(24)
                     } else if filteredSuras.isEmpty {
-                        Text("لا توجد سورة بهذا الاسم أو الرقم")
+                        Text(state.t("لا توجد سورة بهذا الاسم أو الرقم",
+                                     "No surah with this name or number"))
                             .font(.system(size: fs(16))).foregroundColor(mMuted)
                             .padding(24)
                     } else {
@@ -720,9 +729,10 @@ struct MushafView: View {
                                            startPoint: .top, endPoint: .bottom))
                 .cornerRadius(12)
             VStack(alignment: .leading, spacing: 1) {
-                Text("سورة \(suraName(sura))")
+                Text(state.t("سورة \(suraName(sura))", "Surah \(suraName(sura))"))
                     .font(.system(size: fs(20), weight: .bold)).foregroundColor(mText)
-                Text("\(arabicNum(sura.ayas)) آية • \(sura.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)")
+                Text(state.t("\(arabicNum(sura.ayas)) آية • \(sura.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)",
+                             "\(arabicNum(sura.ayas)) ayahs • \(sura.type == "Meccan" ? "Meccan" : "Medinan") (per Tanzil data)"))
                     .font(.system(size: fs(14))).foregroundColor(mMuted)
             }
             Spacer()
@@ -771,6 +781,11 @@ struct SuraView: View {
     @State private var toastWork: DispatchWorkItem?
     @State private var suppressSaveUntil = Date().addingTimeInterval(0.7)
     @State private var lastScrollSaveAt = Date.distantPast
+    @State private var currentAya: Int
+    @State private var didInitialJump = false
+    @State private var pendingSaveWork: DispatchWorkItem?
+    @State private var pendingSave: (sura: Int, aya: Int)?
+    @State private var jumpWorks: [DispatchWorkItem] = []
 
     init(sura: Sura, initialAya: Int = 1, fontSize: Binding<Double>,
          night: Binding<Bool>, bookmarkSura: Binding<Int>, bookmarkAya: Binding<Int>,
@@ -784,6 +799,7 @@ struct SuraView: View {
         self._lastSura = lastSura
         self._lastAya = lastAya
         self._suraNum = State(initialValue: sura.n)
+        self._currentAya = State(initialValue: max(1, min(sura.ayas, initialAya)))
         QuranData.loadIfNeeded()
     }
 
@@ -807,7 +823,27 @@ struct SuraView: View {
         return state.english ? suraNamesEN[n - 1] : s.name
     }
     private func meta(_ s: Sura) -> String {
-        "\(arabicNum(s.ayas)) آية • \(s.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)"
+        state.t("\(arabicNum(s.ayas)) آية • \(s.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)",
+                "\(arabicNum(s.ayas)) ayahs • \(s.type == "Meccan" ? "Meccan" : "Medinan") (per Tanzil data)")
+    }
+    private func clampedAya(sura n: Int, aya: Int) -> Int {
+        guard QuranData.suras.indices.contains(n - 1) else { return max(1, aya) }
+        return max(1, min(QuranData.suras[n - 1].ayas, aya))
+    }
+    private func saveLast(sura n: Int, aya: Int) {
+        let a = clampedAya(sura: n, aya: aya)
+        lastSura = n
+        lastAya = a
+        if n == suraNum { currentAya = a }
+    }
+    private func flushPendingSave() {
+        pendingSaveWork?.cancel()
+        pendingSaveWork = nil
+        if let pending = pendingSave {
+            pendingSave = nil
+            saveLast(sura: pending.sura, aya: pending.aya)
+            lastScrollSaveAt = Date()
+        }
     }
     private func showToast(_ msg: String) {
         toastWork?.cancel()
@@ -826,11 +862,14 @@ struct SuraView: View {
                         // ترويسة: رجوع للسور، اسم السورة، وضع القراءة
                         // بعرض ثابت للزرين حتى لا ينضغطا بجانب العنوان
                         HStack(spacing: 6) {
-                            Button { dismiss() } label: { chip("☰ السور", gold: false) }
+                            Button { dismiss() } label: {
+                                chip(state.t("☰ السور", "☰ Surahs"), gold: false)
+                            }
                                 .buttonStyle(.plain)
                                 .frame(width: 96)
                             VStack(spacing: 1) {
-                                Text("سورة \(suraName(sura.n))")
+                                Text(state.t("سورة \(suraName(sura.n))",
+                                             "Surah \(suraName(sura.n))"))
                                     .font(.system(size: fs(24), weight: .bold)).foregroundColor(mText)
                                     .lineLimit(1).minimumScaleFactor(0.7)
                                 Text(meta(sura))
@@ -847,22 +886,25 @@ struct SuraView: View {
                         .padding(.horizontal, 11).padding(.top, 10)
                         // أدوات: حجم الخط والعلامة المرجعية
                         HStack(spacing: 6) {
-                            Button { fontSize = max(18, fontSize - 2) } label: {
-                                chip("الخط −", gold: false)
+                            Button { changeFont(-2, proxy: proxy) } label: {
+                                chip(state.t("الخط −", "Font −"), gold: false)
                             }
                             .frame(maxWidth: .infinity)
                             Text("\(Int(fontSize))")
                                 .font(.system(size: fs(15), weight: .bold)).foregroundColor(mMuted)
                                 .frame(maxWidth: .infinity)
-                            Button { fontSize = min(42, fontSize + 2) } label: {
-                                chip("الخط +", gold: false)
+                            Button { changeFont(2, proxy: proxy) } label: {
+                                chip(state.t("الخط +", "Font +"), gold: false)
                             }
                             .frame(maxWidth: .infinity)
                             if bookmarkSura >= 1 && bookmarkSura <= 114 && bookmarkAya >= 1 {
                                 Button {
-                                    goTo(sura: bookmarkSura, aya: bookmarkAya, proxy: proxy)
+                                    goTo(sura: bookmarkSura,
+                                         aya: clampedAya(sura: bookmarkSura, aya: bookmarkAya),
+                                         proxy: proxy)
                                 } label: {
-                                    chip("🔖 العلامة: \(suraName(bookmarkSura)) \(arabicNum(bookmarkAya))",
+                                    chip(state.t("🔖 العلامة: \(suraName(bookmarkSura)) \(arabicNum(clampedAya(sura: bookmarkSura, aya: bookmarkAya)))",
+                                                 "🔖 Bookmark: \(suraName(bookmarkSura)) \(arabicNum(clampedAya(sura: bookmarkSura, aya: bookmarkAya)))"),
                                          gold: false)
                                 }
                                 .buttonStyle(.plain)
@@ -870,14 +912,16 @@ struct SuraView: View {
                             }
                         }
                         .padding(.horizontal, 11).padding(.top, 6)
-                        Text("اضغط أي آية لحفظها كآخر موضع قراءة، وزر 🔖 لوضع العلامة عليها")
+                        Text(state.t("اضغط أي آية لحفظها كآخر موضع قراءة، وزر 🔖 لوضع العلامة عليها",
+                                     "Tap any ayah to save it as your last reading position, and the 🔖 button to bookmark it"))
                             .font(.system(size: fs(12))).foregroundColor(mMuted)
                             .padding(.top, 6).padding(.bottom, 2)
                         ScrollView {
                         VStack(spacing: 0) {
                         // بطاقة اسم السورة والبسملة عنوانًا غير مرقّم
                         VStack(spacing: 2) {
-                            Text("سورة \(suraName(sura.n))")
+                            Text(state.t("سورة \(suraName(sura.n))",
+                                         "Surah \(suraName(sura.n))"))
                                 .font(.system(size: fs(26), weight: .bold)).foregroundColor(mAccent)
                             Text(meta(sura))
                                 .font(.system(size: fs(14))).foregroundColor(mMuted)
@@ -895,6 +939,7 @@ struct SuraView: View {
                         .cornerRadius(16)
                         .padding(.horizontal, 14).padding(.vertical, 6)
                         .environment(\.layoutDirection, .rightToLeft)
+                        .id("mushaf-top-\(sura.n)")
 
                         ForEach(Array((QuranData.verses[sura.n] ?? []).enumerated()),
                                 id: \.offset) { i, verse in
@@ -913,22 +958,24 @@ struct SuraView: View {
                                 Button {
                                     goTo(sura: sura.n - 1, aya: 1, proxy: proxy)
                                 } label: {
-                                    chip("السورة السابقة: \(suraName(sura.n - 1))", gold: false)
+                                    chip(state.t("السورة السابقة: \(suraName(sura.n - 1))",
+                                                 "Previous surah: \(suraName(sura.n - 1))"), gold: false)
                                 }
                                 .frame(maxWidth: .infinity)
                             } else {
-                                chip("لا سورة سابقة", gold: false)
+                                chip(state.t("لا سورة سابقة", "No previous surah"), gold: false)
                                     .frame(maxWidth: .infinity).opacity(0.5)
                             }
                             if sura.n < 114 {
                                 Button {
                                     goTo(sura: sura.n + 1, aya: 1, proxy: proxy)
                                 } label: {
-                                    chip("السورة التالية: \(suraName(sura.n + 1))", gold: false)
+                                    chip(state.t("السورة التالية: \(suraName(sura.n + 1))",
+                                                 "Next surah: \(suraName(sura.n + 1))"), gold: false)
                                 }
                                 .frame(maxWidth: .infinity)
                             } else {
-                                chip("لا سورة تالية", gold: false)
+                                chip(state.t("لا سورة تالية", "No next surah"), gold: false)
                                     .frame(maxWidth: .infinity).opacity(0.5)
                             }
                         }
@@ -948,55 +995,87 @@ struct SuraView: View {
             .background(mBg)
             .navigationBarHidden(true)
             .onAppear {
-                suppressSaveUntil = Date().addingTimeInterval(1.4)
-                // فتح السورة نفسه يحفظ آخر موضع، فيظهر زر
-                // «متابعة القراءة» في قائمة السور عند الرجوع إليها
-                lastSura = sura.n
-                lastAya = max(1, initialAya)
-                // «متابعة القراءة» والعلامة تفتحان على الآية نفسها
-                // أول شيء، لا على أول السورة
-                if initialAya > 1 {
-                    jumpToAya(sura: sura.n, aya: initialAya, proxy: proxy)
+                // مرة واحدة فقط: الرجوع للتبويب لا يصفّر موضعك
+                // ولا يقفز بك لآية الفتح. وفتح سورة لا يمسح
+                // «متابعة القراءة» كما أندرويد؛ الحفظ بالتمرير
+                // أو ضغط آية فقط.
+                guard !didInitialJump else { return }
+                didInitialJump = true
+                currentAya = clampedAya(sura: sura.n, aya: initialAya)
+                suppressSaveUntil = Date().addingTimeInterval(1.0)
+                if currentAya > 1 {
+                    jumpToAya(sura: sura.n, aya: currentAya, proxy: proxy)
                 }
             }
+            .onDisappear { flushPendingSave() }
         }
     }
 
     private func goTo(sura n: Int, aya: Int, proxy: ScrollViewProxy) {
-        suppressSaveUntil = Date().addingTimeInterval(1.4)
+        // احفظ آخر تمرير في السورة الحالية قبل الانتقال،
+        // والانتقال نفسه لا يمسح موضع المتابعة كما أندرويد
+        flushPendingSave()
+        suppressSaveUntil = Date().addingTimeInterval(1.0)
         suraNum = n
-        lastSura = n
-        lastAya = max(1, aya)
-        jumpToAya(sura: n, aya: max(1, aya), proxy: proxy)
+        currentAya = clampedAya(sura: n, aya: aya)
+        jumpToAya(sura: n, aya: currentAya, proxy: proxy)
+    }
+
+    private func changeFont(_ delta: Double, proxy: ScrollViewProxy) {
+        flushPendingSave()
+        fontSize = max(18, min(42, fontSize + delta))
+        // تغيير الخط يعيد التخطيط؛ ارجع لنفس الآية ولا تحفظ
+        // آية مختلفة بسبب إزاحة التمرير كما أندرويد
+        suppressSaveUntil = Date().addingTimeInterval(1.0)
+        jumpToAya(sura: sura.n, aya: currentAya, proxy: proxy)
     }
 
     /// تمرير فوري بلا حركة إلى بطاقة الآية نفسها حتى تكون أول
     /// ما يظهر. يُعاد على دفعات قصيرة لأن تخطيط بطاقات سورة
     /// طويلة وحركة الانتقال قد يبتلعان أول محاولة تمرير.
     private func jumpToAya(sura n: Int, aya: Int, proxy: ScrollViewProxy) {
-        for delay in [0.0, 0.1, 0.35, 0.8] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+        jumpWorks.forEach { $0.cancel() }
+        jumpWorks = []
+        let target = aya <= 1 ? "mushaf-top-\(n)" : "aya-\(n)-\(aya)"
+        for delay in [0.0, 0.35, 0.8] {
+            let work = DispatchWorkItem {
                 var tx = Transaction()
                 tx.disablesAnimations = true
                 withTransaction(tx) {
-                    proxy.scrollTo("aya-\(n)-\(aya)", anchor: .top)
+                    proxy.scrollTo(target, anchor: .top)
                 }
             }
+            jumpWorks.append(work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         }
     }
 
     /// حفظ آخر موضع عند التمرير (أول آية ظاهرة) كما أندرويد.
     private func saveScrollPosition(_ frames: [Int: CGFloat]) {
         let now = Date()
-        guard now > suppressSaveUntil,
-              now.timeIntervalSince(lastScrollSaveAt) > 0.8 else { return }
+        guard now > suppressSaveUntil else { return }
         let top = frames.filter { $0.value <= 40 }
             .max { $0.value < $1.value }
         guard let top, top.key >= 1 else { return }
-        lastScrollSaveAt = now
-        if lastSura != sura.n || lastAya != top.key {
-            lastSura = sura.n
-            lastAya = top.key
+        let aya = clampedAya(sura: sura.n, aya: top.key)
+        currentAya = aya
+        if lastSura == sura.n && lastAya == aya {
+            pendingSaveWork?.cancel(); pendingSaveWork = nil; pendingSave = nil
+            return
+        }
+        let elapsed = now.timeIntervalSince(lastScrollSaveAt)
+        if elapsed > 0.8 {
+            pendingSaveWork?.cancel(); pendingSaveWork = nil; pendingSave = nil
+            lastScrollSaveAt = now
+            saveLast(sura: sura.n, aya: aya)
+        } else {
+            // حفظ أخير مؤجل: آخر تمرير سريع ثم توقف لا يضيع
+            pendingSave = (sura: sura.n, aya: aya)
+            pendingSaveWork?.cancel()
+            let work = DispatchWorkItem { flushPendingSave() }
+            pendingSaveWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + (0.85 - elapsed),
+                                          execute: work)
         }
     }
 
@@ -1006,21 +1085,24 @@ struct SuraView: View {
         let isLast = lastSura == sura.n && lastAya == aya
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("الآية \(arabicNum(aya))\(isLast ? "  ▶ آخر موضع" : "")")
+                Text(state.t("الآية \(arabicNum(aya))\(isLast ? "  ▶ آخر موضع" : "")",
+                             "Ayah \(arabicNum(aya))\(isLast ? "  ▶ Last position" : "")"))
                     .font(.system(size: fs(13), weight: .bold)).foregroundColor(mMuted)
                 Spacer()
                 Button {
                     if isBookmark {
                         bookmarkSura = 0
                         bookmarkAya = 0
-                        showToast("أُزيلت العلامة المرجعية")
+                        showToast(state.t("أُزيلت العلامة المرجعية", "Bookmark removed"))
                     } else {
                         bookmarkSura = sura.n
                         bookmarkAya = aya
-                        showToast("انحفظت العلامة: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))")
+                        showToast(state.t("انحفظت العلامة: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))",
+                                          "Bookmark saved: Surah \(suraName(sura.n)), ayah \(arabicNum(aya))"))
                     }
                 } label: {
-                    Text(isBookmark ? "🔖 محفوظة" : "🔖 علامة")
+                    Text(isBookmark ? state.t("🔖 محفوظة", "🔖 Bookmarked")
+                                    : state.t("🔖 علامة", "🔖 Bookmark"))
                         .font(.system(size: fs(12), weight: isBookmark ? .bold : .regular))
                         .foregroundColor(isBookmark ? Theme.inkOnGold : mText)
                         .padding(.horizontal, 10).padding(.vertical, 6)
@@ -1056,9 +1138,10 @@ struct SuraView: View {
                 value: [aya: geo.frame(in: .named("mushafScroll")).minY])
         })
         .onTapGesture {
-            lastSura = sura.n
-            lastAya = aya
-            showToast("انحفظ آخر موضع: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))")
+            pendingSaveWork?.cancel(); pendingSaveWork = nil; pendingSave = nil
+            saveLast(sura: sura.n, aya: aya)
+            showToast(state.t("انحفظ آخر موضع: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))",
+                              "Last position saved: Surah \(suraName(sura.n)), ayah \(arabicNum(aya))"))
         }
     }
 
