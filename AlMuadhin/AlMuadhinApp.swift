@@ -17,8 +17,8 @@ struct AlMuadhinApp: App {
                    isPresented: $state.showWhatsNew) {
                 Button(state.t("إغلاق", "Close")) { state.dismissWhatsNew() }
             } message: {
-                Text(state.t("• إشعار عند دخول وقت إقامة كل صلاة مثل أندرويد\n• إصلاحات\n\nتظهر مرة واحدة فقط",
-                             "• A notification when iqama time begins for each prayer, like Android\n• Fixes\n\nShown once only"))
+                Text(state.t("• إصلاحات\n\nتظهر مرة واحدة فقط",
+                             "• Fixes\n\nShown once only"))
             }
             .alert(state.remoteMessage?.title ?? "",
                    isPresented: Binding(get: { state.remoteMessage != nil },

@@ -288,23 +288,26 @@ final class RemoteService {
                     state.updateBanner = nil
                     state.updateBannerHidden = false
                 }
-                if let rm = obj["remoteMessage"] as? [String: Any],
-                   let rawID = rm["id"] as? String,
-                   !rawID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // iosRemoteMessage لآيفون فقط (أندرويد/هواوي لا يقرآنه)،
+                // وله الأولوية على remoteMessage المشترك بين كل النسخ.
+                let seen = UserDefaults.standard.stringArray(forKey: "seenRemoteIDs") ?? []
+                for key in ["iosRemoteMessage", "remoteMessage"] {
+                    guard let rm = obj[key] as? [String: Any],
+                          let rawID = rm["id"] as? String,
+                          !rawID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    else { continue }
                     let id = String(rawID.trimmingCharacters(in: .whitespacesAndNewlines).prefix(128))
-                    let seen = UserDefaults.standard.stringArray(forKey: "seenRemoteIDs") ?? []
-                    if !seen.contains(id) {
-                        let title = String(((state.english ? rm["titleEn"] as? String : nil)
-                            ?? rm["title"] as? String ?? "")
-                            .trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
-                        let text = String(((state.english ? rm["textEn"] as? String : nil)
-                            ?? rm["text"] as? String ?? "")
-                            .trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
-                        if !text.isEmpty {
-                            self.pending = .init(id: id, title: title, text: text)
-                            self.presentPendingIfAny(state: state)
-                        }
-                    }
+                    if seen.contains(id) { continue }
+                    let title = String(((state.english ? rm["titleEn"] as? String : nil)
+                        ?? rm["title"] as? String ?? "")
+                        .trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+                    let text = String(((state.english ? rm["textEn"] as? String : nil)
+                        ?? rm["text"] as? String ?? "")
+                        .trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
+                    if text.isEmpty { continue }
+                    self.pending = .init(id: id, title: title, text: text)
+                    self.presentPendingIfAny(state: state)
+                    break
                 }
             }
         }.resume()
