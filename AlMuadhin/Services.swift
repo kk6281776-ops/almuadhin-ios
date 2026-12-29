@@ -201,6 +201,18 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
         let idx = info["prayerIndex"] as? Int ?? -1
+        // لمس إشعار رسالة عمر ليس إغلاقًا: يفتح التطبيق وتظهر
+        // النافذة الداخلية نفسها، وإغلاقها وحده ينهي الرسالة.
+        if info["kind"] as? String == "remote",
+           response.actionIdentifier
+               == UNNotificationDefaultActionIdentifier,
+           let remoteID = info["remoteID"] as? String {
+            RemoteService.shared.noteTapped(
+                id: remoteID,
+                title: response.notification.request.content.title,
+                body: response.notification.request.content.body,
+                state: state ?? AppState.shared)
+        }
         // فتح إشعار الإقامة أو منبه الفجر أو رسالة عمر (remote) لا
         // يشغّل الأذان؛ الأذان فقط، والباقي يفتح التطبيق فقط.
         let age = Date().timeIntervalSince(response.notification.date)
@@ -271,14 +283,17 @@ final class AdhanPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) { stop() }
 }
 
-// MARK: - تحديث + رسالة عن بعد كإشعار خارجي من نفس muezzin-version.json
-/// رسائل عمر المستقبلية لكل النسخ تُنشر إشعار نظام محليًا خارجيًا
-/// (أغلب الناس لا يفتحون التطبيق)، لا نافذة داخلية أبدًا. مرة واحدة
-/// لكل id: لا يُعلَّم id في seenRemoteIDs إلا بعد قبول النظام
-/// للإشعار وبإذن إشعارات ممنوح؛ إن رُفض الإذن أو فشلت الجدولة
-/// يبقى غير معلَّم فيُعاد نشره عند الجلب التالي (فتح أو خلفية).
-/// الجلب عند الفتح وعبر BGAppRefreshTask في الخلفية بنحو 6 ساعات؛
-/// وقت التشغيل الفعلي يقرره النظام ولا ضمان فوري (انظر README).
+// MARK: - تحديث + رسالة عن بعد داخل التطبيق وخارجه متزامنتين
+/// رسالة عمر عن بعد (نفس muezzin-version.json) تظهر إشعار نظام
+/// خارجيًا ونافذة داخلية بصندوق أندرويد معًا، ولكل id حالة واحدة:
+/// إغلاق الداخلية يزيل الإشعار الخارجي فورًا ويعلّم id مغلقًا،
+/// ومسح الإشعار الخارجي يمنع الداخلية. حدّ iOS الصريح: لا حدث
+/// موثوق عند مسح المستخدم للإشعار والتطبيق مغلق، فيُكتشف المسح
+/// عند أول فتح/عودة للمقدمة تالية بفحص getDeliveredNotifications:
+/// إن سبق نشر إشعار لهذا id وغاب من القائمة ولم يُلمس عُدّ مغلقًا.
+/// اللمس ليس إغلاقًا (didReceive يعلّمه ملموسًا فلا يُحسب مسحًا،
+/// وتظهر الداخلية حتى تُغلق). الجلب عند الفتح وعبر BGAppRefreshTask
+/// في الخلفية بنحو 6 ساعات؛ وقت التشغيل الفعلي يقرره النظام.
 final class RemoteService {
     static let shared = RemoteService()
     /// معرّف ثابت لمهمة الخلفية؛ يجب أن يطابق
@@ -295,6 +310,166 @@ final class RemoteService {
         let id: String
         let title: String
         let text: String
+    }
+
+    // مفاتيح الحالة لكل id. seenRemoteIDs مفتاح النسخ السابقة
+    // (1.14 علّمت عند النشر، وقبلها عند إغلاق الداخلية) ويبقى
+    // يُكتب عند النشر والإغلاق لتوافق الرجوع لنسخة أقدم، ويُقرأ
+    // مرة للترحيل في apply.
+    private let closedKey = "remoteClosedIDs"
+    private let publishedKey = "remotePublishedIDs"
+    private let tappedKey = "remoteTappedIDs"
+    private let pendingKey = "remotePendingMessages"
+    private let legacySeenKey = "seenRemoteIDs"
+
+    private func ids(_ key: String) -> [String] {
+        UserDefaults.standard.stringArray(forKey: key) ?? []
+    }
+    private func addID(_ id: String, to key: String) {
+        var list = ids(key)
+        if !list.contains(id) {
+            list.append(id)
+            if list.count > 200 { list.removeFirst(list.count - 200) }
+            UserDefaults.standard.set(list, forKey: key)
+        }
+    }
+    private func removeID(_ id: String, from key: String) {
+        var list = ids(key)
+        if list.contains(id) {
+            list.removeAll { $0 == id }
+            UserDefaults.standard.set(list, forKey: key)
+        }
+    }
+    /// الرسائل المعلّقة بترتيب وصولها: [{id,title,text}] حتى تظهر
+    /// الداخلية بمحتواها ولو تعذّر الجلب أو تغيّر JSON بعد النشر.
+    private func pendingMessages() -> [Message] {
+        let raw = UserDefaults.standard.array(forKey: pendingKey)
+            as? [[String: String]] ?? []
+        return raw.compactMap { d in
+            guard let id = d["id"], let text = d["text"],
+                  !text.isEmpty else { return nil }
+            return Message(id: id, title: d["title"] ?? "", text: text)
+        }
+    }
+    private func savePending(_ msg: Message) {
+        var list = pendingMessages()
+        if let i = list.firstIndex(where: { $0.id == msg.id }) {
+            list[i] = msg
+        } else {
+            list.append(msg)
+            if list.count > 20 { list.removeFirst(list.count - 20) }
+        }
+        UserDefaults.standard.set(
+            list.map { ["id": $0.id, "title": $0.title, "text": $0.text] },
+            forKey: pendingKey)
+    }
+    private func removePending(id: String) {
+        let list = pendingMessages().filter { $0.id != id }
+        UserDefaults.standard.set(
+            list.map { ["id": $0.id, "title": $0.title, "text": $0.text] },
+            forKey: pendingKey)
+    }
+    private func notificationID(_ id: String) -> String { "remote-\(id)" }
+
+    /// إنهاء رسالة نهائيًا: تعليم مغلقة وحذف المعلّقة وإزالة
+    /// الإشعار الخارجي المسلّم والمعلّق فورًا.
+    private func markClosed(id: String) {
+        addID(id, to: closedKey)
+        addID(id, to: legacySeenKey)
+        removePending(id: id)
+        removeID(id, from: publishedKey)
+        removeID(id, from: tappedKey)
+        let center = UNUserNotificationCenter.current()
+        center.removeDeliveredNotifications(
+            withIdentifiers: [notificationID(id)])
+        center.removePendingNotificationRequests(
+            withIdentifiers: [notificationID(id)])
+    }
+
+    /// كشف المسح الخارجي: معلّقة سبق نشر إشعارها وغاب من
+    /// المسلّمة ولم تُلمس = مسحها المستخدم فتُغلق ولا تظهر
+    /// داخليًا. غير المنشورة (إذن مرفوض) لا تُمسّ هنا.
+    private func closeSwipedPending() async {
+        let delivered = await UNUserNotificationCenter.current()
+            .deliveredNotifications()
+        let deliveredIDs = Set(delivered.map { $0.request.identifier })
+        let published = ids(publishedKey)
+        for msg in pendingMessages() {
+            // اللمس والإغلاق يُقرآن طازجين لكل رسالة: لمس يصل
+            // أثناء الفحص لا يُحسب مسحًا ولا يُغلق الرسالة.
+            if published.contains(msg.id),
+               !deliveredIDs.contains(notificationID(msg.id)),
+               !ids(tappedKey).contains(msg.id),
+               !ids(closedKey).contains(msg.id) {
+                markClosed(id: msg.id)
+            }
+        }
+    }
+
+    /// عرض أول معلّقة غير مغلقة داخليًا، مع إبقاء المعروضة حاليًا
+    /// إن بقيت صالحة (رسالة ملموسة لا تُستبدل بأقدم منها).
+    @MainActor
+    private func presentPending(state: AppState) {
+        let closed = ids(closedKey)
+        let pending = pendingMessages()
+            .filter { !closed.contains($0.id) }
+        if let current = state.remoteMessage,
+           let still = pending.first(where: { $0.id == current.id }) {
+            state.remoteMessage = RemoteDialogMessage(
+                id: still.id, title: still.title, text: still.text)
+            return
+        }
+        if let first = pending.first {
+            state.remoteMessage = RemoteDialogMessage(
+                id: first.id, title: first.title, text: first.text)
+        } else {
+            state.remoteMessage = nil
+        }
+    }
+
+    /// عند الفتح والعودة للمقدمة (بلا خنق الجلب): افحص المسح
+    /// أولًا ثم اسمح بعرض الداخلية (remoteReady).
+    func reconcile(state: AppState) {
+        Task { [weak self] in
+            guard let self else { return }
+            await self.closeSwipedPending()
+            await MainActor.run {
+                self.presentPending(state: state)
+                state.remoteReady = true
+            }
+        }
+    }
+
+    /// إغلاق النافذة الداخلية (زر «إغلاق» أو الضغط خارجها):
+    /// يُلغى الإشعار الخارجي فورًا وتُعلَّم الرسالة مغلقة، ثم
+    /// تظهر أي معلّقة تالية بعد فحص مسحها.
+    func dismissInternal(id: String, state: AppState) {
+        markClosed(id: id)
+        if state.remoteMessage?.id == id { state.remoteMessage = nil }
+        reconcile(state: state)
+    }
+
+    /// لمس الإشعار الخارجي: ليس إغلاقًا. يُعلَّم ملموسًا حتى لا
+    /// يُحسب غيابه من المسلّمة مسحًا، وتظهر الداخلية بمحتوى
+    /// المعلّقة أو بمحتوى الإشعار نفسه (رسائل 1.14 بلا معلّقة).
+    func noteTapped(id: String, title: String, body: String,
+                    state: AppState) {
+        if ids(closedKey).contains(id) {
+            markClosed(id: id)
+            return
+        }
+        addID(id, to: tappedKey)
+        if !pendingMessages().contains(where: { $0.id == id }),
+           !body.isEmpty {
+            savePending(Message(id: id, title: title, text: body))
+        }
+        if let msg = pendingMessages().first(where: { $0.id == id }) {
+            DispatchQueue.main.async {
+                state.remoteMessage = RemoteDialogMessage(
+                    id: msg.id, title: msg.title, text: msg.text)
+                state.remoteReady = true
+            }
+        }
     }
 
     // MARK: مهمة الخلفية BGAppRefreshTask
@@ -335,23 +510,24 @@ final class RemoteService {
         completion.setWork(work)
     }
 
-    /// جلب الخلفية: نفس JSON، ينشر الجديد فقط، ويحدّث شريط التحديث
-    /// في الحالة المشتركة فيظهر عند فتح التطبيق التالي. لا يمسّ
-    /// إشعارات الأذان/الإقامة (لا إعادة جدولة صلوات من هنا).
+    /// جلب الخلفية: نفس JSON، ينشر إشعار الجديد خارجيًا ويحفظه
+    /// معلّقًا للداخلية عند الفتح التالي، ويحدّث شريط التحديث.
+    /// لا يعرض داخلية وهو في الخلفية. لا يمسّ إشعارات الأذان/الإقامة.
     private func refreshInBackground() async -> Bool {
         guard let obj = await fetchJSON(), !Task.isCancelled else {
             return false
         }
         // اللغة من التخزين المحفوظ نفسه الذي يكتبه AppState.english.
         let english = UserDefaults.standard.bool(forKey: "english")
-        await apply(obj, state: AppState.shared, english: english)
+        await apply(obj, state: AppState.shared, english: english,
+                    foreground: false)
         return !Task.isCancelled
     }
 
     // MARK: الجلب عند الفتح
 
-    /// شريط التحديث يودي آبل ستور؛ الرسالة الجديدة تُنشر إشعارًا
-    /// خارجيًا فورًا بدل أي نافذة داخلية، حتى لو «وش الجديد» ظاهر.
+    /// شريط التحديث يودي آبل ستور؛ الرسالة الجديدة تُنشر خارجيًا
+    /// وتُعرض داخليًا معًا (أولوية العرض في AlMuadhinApp).
     func check(state: AppState) {
         lock.lock()
         if checking { lock.unlock(); return }
@@ -365,7 +541,8 @@ final class RemoteService {
         Task { [weak self] in
             guard let self else { return }
             if let obj = await self.fetchJSON() {
-                await self.apply(obj, state: state, english: english)
+                await self.apply(obj, state: state, english: english,
+                                 foreground: true)
             }
             self.lock.lock()
             self.checking = false
@@ -390,7 +567,7 @@ final class RemoteService {
     }
 
     private func apply(_ obj: [String: Any], state: AppState,
-                       english: Bool) async {
+                       english: Bool, foreground: Bool) async {
         await MainActor.run {
             let build = Int(Bundle.main
                 .infoDictionary?["CFBundleVersion"] as? String ?? "1") ?? 1
@@ -404,10 +581,12 @@ final class RemoteService {
                 state.updateBannerHidden = false
             }
         }
-        // iosRemoteMessage لآيفون فقط (أندرويد/هواوي لا يقرآنه)،
-        // وله الأولوية على remoteMessage المشترك بين كل النسخ.
-        let seen = UserDefaults.standard
-            .stringArray(forKey: "seenRemoteIDs") ?? []
+        // مسح خارجي سابق يُغلق معلّقته قبل أي عرض أو إعادة نشر.
+        await closeSwipedPending()
+        // iosRemoteMessage لآيفون فقط وله الأولوية: أول رسالة
+        // صالحة منه أو من remoteMessage المشترك هي رسالة آيفون،
+        // وإن كانت مغلقة لا تُستبدل بالمشتركة بعدها.
+        var candidate: Message? = nil
         for key in ["iosRemoteMessage", "remoteMessage"] {
             guard let rm = obj[key] as? [String: Any],
                   let rawID = rm["id"] as? String,
@@ -417,7 +596,6 @@ final class RemoteService {
             let id = String(rawID
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .prefix(128))
-            if seen.contains(id) { continue }
             let title = ((english ? rm["titleEn"] as? String : nil)
                 ?? rm["title"] as? String ?? "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -425,21 +603,77 @@ final class RemoteService {
                 ?? rm["text"] as? String ?? "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty { continue }
-            // أول رسالة جديدة صالحة هي المقصودة؛ إن تعذّر نشرها
-            // (إذن مرفوض مثلًا) لا ننشر المشتركة بدلها ولا نعلّمها.
-            await publish(Message(id: id, title: title, text: text),
-                          english: english)
+            candidate = Message(id: id, title: title, text: text)
             break
+        }
+        guard let msg = candidate else {
+            if foreground {
+                await MainActor.run {
+                    presentPending(state: state)
+                    state.remoteReady = true
+                }
+            }
+            return
+        }
+        if ids(closedKey).contains(msg.id) {
+            markClosed(id: msg.id)
+            if foreground {
+                await MainActor.run {
+                    presentPending(state: state)
+                    state.remoteReady = true
+                }
+            }
+            return
+        }
+        // ترحيل 1.14 وما قبلها: id في seenRemoteIDs بلا حالة جديدة
+        // يعني إما أُغلقت داخليًا قديمًا أو نُشرت خارجيًا في 1.14.
+        // إن إشعارها ما زال مسلّمًا فلم تُمسح: تُتبنّى معلّقة
+        // وتظهر داخليًا أيضًا؛ وإن غاب عُدّت منتهية فلا تظهر.
+        let known = ids(publishedKey).contains(msg.id)
+            || pendingMessages().contains { $0.id == msg.id }
+        if !known, ids(legacySeenKey).contains(msg.id) {
+            let delivered = await UNUserNotificationCenter.current()
+                .deliveredNotifications()
+            if delivered.contains(where: {
+                $0.request.identifier == notificationID(msg.id)
+            }) {
+                savePending(msg)
+                addID(msg.id, to: publishedKey)
+            } else {
+                markClosed(id: msg.id)
+                if foreground {
+                    await MainActor.run {
+                        presentPending(state: state)
+                        state.remoteReady = true
+                    }
+                }
+                return
+            }
+        } else {
+            savePending(msg)
+        }
+        // خارجي مرة واحدة لكل id؛ إن تعذّر (إذن مرفوض) تبقى
+        // معلّقة غير منشورة فتُعاد محاولتها عند جلب لاحق،
+        // والداخلية تظهر عند الفتح على أي حال.
+        if !ids(publishedKey).contains(msg.id) {
+            await publish(msg, english: english)
+        }
+        if foreground {
+            await MainActor.run {
+                presentPending(state: state)
+                state.remoteReady = true
+            }
         }
     }
 
     /// نشر الرسالة إشعار نظام خارجيًا مرة واحدة لكل id، بعنوانها
     /// أو «المؤذن»، ونصها كاملًا، وبصوت الإشعار الافتراضي.
+    /// التعليم منشورًا بعد قبول النظام فقط، لا عند مجرد المحاولة.
     private func publish(_ msg: Message, english: Bool) async {
         lock.lock()
-        let seen = UserDefaults.standard
-            .stringArray(forKey: "seenRemoteIDs") ?? []
-        guard !seen.contains(msg.id), !publishingIDs.contains(msg.id)
+        guard !ids(closedKey).contains(msg.id),
+              !ids(publishedKey).contains(msg.id),
+              !publishingIDs.contains(msg.id)
         else {
             lock.unlock()
             return
@@ -472,22 +706,22 @@ final class RemoteService {
         // معرّف ثابت بادئته remote- حتى لا تحذفه إعادة جدولة
         // الصلوات، وtrigger nil يعني تسليمًا فوريًا خارجيًا.
         let request = UNNotificationRequest(
-            identifier: "remote-\(msg.id)", content: content, trigger: nil)
+            identifier: notificationID(msg.id), content: content,
+            trigger: nil)
         do {
             try await center.add(request)
         } catch {
             // لم يقبلها النظام: لا تعليم، وتُعاد عند الجلب التالي.
             return
         }
-        // التعليم بعد قبول/جدولة الإشعار بنجاح فقط.
-        lock.lock()
-        var updated = UserDefaults.standard
-            .stringArray(forKey: "seenRemoteIDs") ?? []
-        if !updated.contains(msg.id) {
-            updated.append(msg.id)
-            UserDefaults.standard.set(updated, forKey: "seenRemoteIDs")
+        // أُغلقت داخليًا أثناء النشر: لا يعود إشعارها الخارجي.
+        if ids(closedKey).contains(msg.id) {
+            center.removeDeliveredNotifications(
+                withIdentifiers: [notificationID(msg.id)])
+            return
         }
-        lock.unlock()
+        addID(msg.id, to: publishedKey)
+        addID(msg.id, to: legacySeenKey)
     }
 }
 

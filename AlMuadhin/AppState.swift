@@ -67,6 +67,11 @@ final class AppState: ObservableObject {
     @Published var updateBanner: (version: String, url: URL)? = nil
     @Published var updateBannerHidden = false // «لاحقًا»: لهذه الجلسة فقط مثل أندرويد
     @Published var showWhatsNew = false
+    /// رسالة عمر عن بعد المعروضة داخليًا (نفس id الإشعار الخارجي).
+    /// remoteReady يبقى مقفلًا حتى يفحص RemoteService عند العودة
+    /// للمقدمة هل مُسح الإشعار الخارجي، فلا تومض الداخلية قبل الفحص.
+    @Published var remoteMessage: RemoteDialogMessage? = nil
+    @Published var remoteReady = false
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
     var method: PrayerMethod {
@@ -162,4 +167,12 @@ extension Color {
                   green: Double((v >> 8) & 0xFF) / 255,
                   blue: Double(v & 0xFF) / 255)
     }
+}
+
+/// محتوى رسالة عن بعد للنافذة الداخلية؛ id نفسه مفتاح التزامن مع
+/// الإشعار الخارجي (remote-<id>) في RemoteService.
+struct RemoteDialogMessage: Equatable {
+    let id: String
+    let title: String
+    let text: String
 }
