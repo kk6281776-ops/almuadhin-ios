@@ -67,9 +67,9 @@ final class AppState: ObservableObject {
     @Published var updateBanner: (version: String, url: URL)? = nil
     @Published var updateBannerHidden = false // «لاحقًا»: لهذه الجلسة فقط مثل أندرويد
     @Published var showWhatsNew = false
-    /// رسالة عمر عن بعد المعروضة داخليًا (نفس id الإشعار الخارجي).
-    /// remoteReady يبقى مقفلًا حتى يفحص RemoteService عند العودة
-    /// للمقدمة هل مُسح الإشعار الخارجي، فلا تومض الداخلية قبل الفحص.
+    /// رسالة عمر عن بعد المعروضة داخل التطبيق فقط، مرة لكل id.
+    /// remoteReady يبقى مقفلًا حتى ينظّف RemoteService إشعارات
+    /// الرسائل القديمة عند الفتح، فلا تومض الداخلية قبل التنظيف.
     @Published var remoteMessage: RemoteDialogMessage? = nil
     @Published var remoteReady = false
 
@@ -169,8 +169,8 @@ extension Color {
     }
 }
 
-/// محتوى رسالة عن بعد للنافذة الداخلية؛ id نفسه مفتاح التزامن مع
-/// الإشعار الخارجي (remote-<id>) في RemoteService.
+/// محتوى رسالة عن بعد للنافذة الداخلية؛ id مفتاح «مرة واحدة»
+/// في RemoteService.
 struct RemoteDialogMessage: Equatable {
     let id: String
     let title: String

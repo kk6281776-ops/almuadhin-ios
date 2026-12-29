@@ -7,14 +7,8 @@ struct AlMuadhinApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        // تسجيل BGAppRefreshTask مبكرًا قبل انتهاء إقلاع التطبيق كما
-        // تشترط آبل؛ التسجيل المتأخر (onAppear مثلًا) قد لا يُقبل.
-        RemoteService.shared.registerBackgroundRefresh()
-        // وجدولة فورية عند الإقلاع نفسه (حتى إقلاع الخلفية)،
-        // بأقرب وقت ممكن؛ النظام يقرر وقت التشغيل الفعلي.
-        RemoteService.shared.scheduleBackgroundTasks()
         // «وش الجديد» يُحسم قبل أول رسم حتى لا تسبقه رسالة عن بعد
-        // ملموسة عند الإقلاع البارد؛ أولويته في dialogOverlay.
+        // عند الإقلاع البارد؛ أولويته في dialogOverlay.
         AppState.shared.checkWhatsNew()
     }
 
@@ -26,10 +20,10 @@ struct AlMuadhinApp: App {
             .environment(\.layoutDirection, state.english ? .leftToRight : .rightToLeft)
             .dynamicTypeSize(state.accessibility ? .accessibility2 : .large)
             // «وش الجديد» ورسالة عمر عن بعد بصندوق أندرويد نفسه
-            // (dialogBox + dialogCloseButton). الرسالة تظهر داخليًا
-            // وخارجيًا معًا متزامنتين (RemoteService): إغلاق إحداهما
-            // يغلق الأخرى. الأولوية: «وش الجديد» أولًا، ولا رسالة
-            // فوق شريط التحديث حتى يُخفى بـ«لاحقًا».
+            // (dialogBox + dialogCloseButton). الرسالة داخل التطبيق
+            // فقط، لا إشعار خارجي أبدًا (RemoteService). الأولوية:
+            // «وش الجديد» أولًا، ولا رسالة فوق شريط التحديث حتى
+            // يُخفى بـ«لاحقًا».
             .overlay { dialogOverlay }
             .animation(.easeOut(duration: 0.2), value: state.showWhatsNew)
             .animation(.easeOut(duration: 0.2),
@@ -41,36 +35,27 @@ struct AlMuadhinApp: App {
                 LocationService.shared.start(state: state)
                 state.checkWhatsNew()
                 state.refreshAll()
-                // فحص مسح الإشعار الخارجي قبل عرض الداخلية،
+                // تنظيف إشعارات رسائل قديمة قبل عرض الداخلية،
                 // وجلب عند كل فتح (منع تكرار قصير فقط)، وفحص
-                // دوري كل نحو 60 ثانية أثناء المقدمة.
-                RemoteService.shared.reconcile(state: state)
+                // دوري كل نحو 60 ثانية أثناء فتح التطبيق.
+                RemoteService.shared.prepareForForeground(state: state)
                 RemoteService.shared.check(state: state)
                 RemoteService.shared.startForegroundPolling(state: state)
-                RemoteService.shared.scheduleBackgroundTasks()
             }
             .onChange(of: scenePhase) { phase in
-                if phase == .inactive {
-                    // كل فرصة: تأكيد مهمة خلفية معلّقة بأقرب وقت
-                    // قبل اكتمال الانتقال للخلفية.
-                    RemoteService.shared.scheduleBackgroundTasks()
-                }
                 if phase == .background {
-                    // الداخلية لا تعود للظهور عند الرجوع إلا بعد
-                    // فحص هل مُسح إشعارها الخارجي أثناء الغياب.
-                    state.remoteReady = false
+                    // لا فحص رسائل في الخلفية أبدًا؛ الفحص الدوري
+                    // يعمل والتطبيق مفتوح فقط.
                     RemoteService.shared.stopForegroundPolling()
-                    RemoteService.shared.scheduleBackgroundTasks()
                 }
                 if phase == .active {
                     // العودة للتطبيق تعيد التعرف على الموقع تلقائيًا إن كان
                     // GPS مفعّلًا؛ الاختيار اليدوي لا يُمسّ (requestOnce يفحص).
                     LocationService.shared.requestOnce()
                     state.refreshAll()
-                    RemoteService.shared.reconcile(state: state)
+                    RemoteService.shared.prepareForForeground(state: state)
                     RemoteService.shared.check(state: state)
                     RemoteService.shared.startForegroundPolling(state: state)
-                    RemoteService.shared.scheduleBackgroundTasks()
                 }
             }
         }
@@ -95,7 +80,7 @@ struct AlMuadhinApp: App {
         } else if state.remoteReady, let msg = state.remoteMessage,
                   state.updateBanner == nil || state.updateBannerHidden {
             // نفس صندوق أندرويد بالزبط؛ إغلاقها (زر أو ضغط خارجها)
-            // يزيل الإشعار الخارجي فورًا ويعلّم الرسالة مغلقة.
+            // يعلّم الرسالة مغلقة نهائيًا لهذا id.
             AndroidDialog(
                 title: msg.title.isEmpty
                     ? state.t("المؤذن", "Al Muadhin") : msg.title,
