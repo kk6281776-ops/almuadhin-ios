@@ -6,6 +6,12 @@ struct AlMuadhinApp: App {
     @StateObject private var state = AppState.shared
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // تسجيل BGAppRefreshTask مبكرًا قبل انتهاء إقلاع التطبيق كما
+        // تشترط آبل؛ التسجيل المتأخر (onAppear مثلًا) قد لا يُقبل.
+        RemoteService.shared.registerBackgroundRefresh()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -13,13 +19,11 @@ struct AlMuadhinApp: App {
             .preferredColorScheme(.dark)
             .environment(\.layoutDirection, state.english ? .leftToRight : .rightToLeft)
             .dynamicTypeSize(state.accessibility ? .accessibility2 : .large)
-            // النوافذ المنبثقة بصندوق التطبيق نفسه كما أندرويد بالزبط
-            // (dialogBox + dialogCloseButton)، لا تنبيه نظام آيفون.
-            // الأولوية: «وش الجديد» أولًا ثم الرسالة بعد إغلاقها.
+            // «وش الجديد» وحده بصندوق التطبيق نفسه كما أندرويد بالزبط
+            // (dialogBox + dialogCloseButton). رسائل عمر عن بعد لا تظهر
+            // نافذة داخلية أبدًا؛ تُنشر إشعار نظام خارجيًا (RemoteService).
             .overlay { dialogOverlay }
             .animation(.easeOut(duration: 0.2), value: state.showWhatsNew)
-            .animation(.easeOut(duration: 0.2),
-                       value: state.remoteMessage?.id ?? "")
             .onAppear {
                 NotificationScheduler.shared.setup(state: state)
                 NotificationScheduler.shared.requestAuthorization()
@@ -27,14 +31,19 @@ struct AlMuadhinApp: App {
                 state.checkWhatsNew()
                 state.refreshAll()
                 RemoteService.shared.check(state: state)
+                RemoteService.shared.scheduleBackgroundRefresh()
             }
             .onChange(of: scenePhase) { phase in
+                if phase == .background {
+                    RemoteService.shared.scheduleBackgroundRefresh()
+                }
                 if phase == .active {
                     // العودة للتطبيق تعيد التعرف على الموقع تلقائيًا إن كان
                     // GPS مفعّلًا؛ الاختيار اليدوي لا يُمسّ (requestOnce يفحص).
                     LocationService.shared.requestOnce()
                     state.refreshAll()
                     RemoteService.shared.check(state: state)
+                    RemoteService.shared.scheduleBackgroundRefresh()
                 }
             }
         }
@@ -55,16 +64,6 @@ struct AlMuadhinApp: App {
                 closeLabel: state.t("إغلاق", "Close"),
                 accessibility: state.accessibility) {
                 state.dismissWhatsNew()
-            }
-        } else if let msg = state.remoteMessage {
-            AndroidDialog(
-                title: msg.title,
-                body: msg.text,
-                bodySize: 16.5,
-                footer: "",
-                closeLabel: state.t("إغلاق", "Close"),
-                accessibility: state.accessibility) {
-                RemoteService.shared.dismissRemote(state: state)
             }
         }
     }

@@ -66,10 +66,7 @@ final class AppState: ObservableObject {
 
     @Published var updateBanner: (version: String, url: URL)? = nil
     @Published var updateBannerHidden = false // «لاحقًا»: لهذه الجلسة فقط مثل أندرويد
-    @Published var remoteMessage: RemoteMsg? = nil
     @Published var showWhatsNew = false
-
-    struct RemoteMsg: Identifiable { let id: String; let title: String; let text: String }
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
     var method: PrayerMethod {
@@ -152,7 +149,6 @@ final class AppState: ObservableObject {
         let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1") ?? 1
         d.set(build, forKey: "whatsNewSeenBuild")
         showWhatsNew = false
-        RemoteService.shared.presentPendingIfAny(state: self)
     }
 }
 

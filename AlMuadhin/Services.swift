@@ -4,6 +4,7 @@ import UserNotifications
 import AVFoundation
 import MediaPlayer
 import UIKit
+import BackgroundTasks
 
 // MARK: - الموقع GPS
 final class LocationService: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -107,7 +108,19 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     func reschedule(state: AppState) {
         self.state = state
         let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
+        // احذف إشعارات الصلوات القديمة بمعرّفاتها المعروفة فقط (نفس
+        // مخطط التسمية أدناه: 10 أيام × 5 صلوات + منبه فجر كل يوم).
+        // removeAllPending كان سيحذف أيضًا إشعار رسالة عمر عن بعد
+        // (remote-*) إن كان مجدولًا لحظتها؛ المنشور أصلًا لا يُمسّ هنا.
+        var prayerIDs: [String] = []
+        for dayOffset in 0..<10 {
+            for order in 0..<5 {
+                prayerIDs.append("adhan-\(dayOffset)-\(order)")
+                prayerIDs.append("iqama-\(dayOffset)-\(order)")
+            }
+            prayerIDs.append("fajr-\(dayOffset)")
+        }
+        center.removePendingNotificationRequests(withIdentifiers: prayerIDs)
         var requests: [(date: Date, request: UNNotificationRequest)] = []
         let now = Date()
         // حد iOS: 64 إشعارًا مجدولًا. مثل أندرويد: أذان وإقامة لكل صلاة
@@ -188,7 +201,8 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
         let idx = info["prayerIndex"] as? Int ?? -1
-        // فتح إشعار الإقامة أو منبه الفجر لا يشغّل الأذان؛ الأذان فقط.
+        // فتح إشعار الإقامة أو منبه الفجر أو رسالة عمر (remote) لا
+        // يشغّل الأذان؛ الأذان فقط، والباقي يفتح التطبيق فقط.
         let age = Date().timeIntervalSince(response.notification.date)
         if info["kind"] as? String == "adhan", idx >= 0, age < 600,
            let state, state.adhanSound {
@@ -257,73 +271,261 @@ final class AdhanPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) { stop() }
 }
 
-// MARK: - تحديث + رسالة منبثقة عن بعد من نفس muezzin-version.json
+// MARK: - تحديث + رسالة عن بعد كإشعار خارجي من نفس muezzin-version.json
+/// رسائل عمر المستقبلية لكل النسخ تُنشر إشعار نظام محليًا خارجيًا
+/// (أغلب الناس لا يفتحون التطبيق)، لا نافذة داخلية أبدًا. مرة واحدة
+/// لكل id: لا يُعلَّم id في seenRemoteIDs إلا بعد قبول النظام
+/// للإشعار وبإذن إشعارات ممنوح؛ إن رُفض الإذن أو فشلت الجدولة
+/// يبقى غير معلَّم فيُعاد نشره عند الجلب التالي (فتح أو خلفية).
+/// الجلب عند الفتح وعبر BGAppRefreshTask في الخلفية بنحو 6 ساعات؛
+/// وقت التشغيل الفعلي يقرره النظام ولا ضمان فوري (انظر README).
 final class RemoteService {
     static let shared = RemoteService()
+    /// معرّف ثابت لمهمة الخلفية؛ يجب أن يطابق
+    /// BGTaskSchedulerPermittedIdentifiers في project.yml.
+    static let backgroundTaskIdentifier = "com.omar.almuadhin.remote-refresh"
     private let jsonURL = URL(string:
         "https://drive.google.com/uc?id=1HgDvXZuhSQmuZaI4-jLjCNd4bjPI77fm&export=download")!
-    private var pending: AppState.RemoteMsg?
+    private let lock = NSLock()
     private var checking = false
     private var lastCheck: Date? = nil
+    private var publishingIDs: Set<String> = []
 
-    /// شريط التحديث يودي آبل ستور؛ الرسالة تظهر مرة واحدة لكل id.
+    private struct Message {
+        let id: String
+        let title: String
+        let text: String
+    }
+
+    // MARK: مهمة الخلفية BGAppRefreshTask
+
+    /// يُستدعى من AlMuadhinApp.init قبل انتهاء الإقلاع كما تشترط آبل.
+    func registerBackgroundRefresh() {
+        BGTaskScheduler.shared.register(
+            forTaskWithIdentifier: Self.backgroundTaskIdentifier,
+            using: nil) { [weak self] task in
+            guard let self, let refresh = task as? BGAppRefreshTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            self.handleBackgroundRefresh(refresh)
+        }
+    }
+
+    /// جدولة التشغيل التالي بعد نحو 6 ساعات كأقرب وقت؛ النظام قد
+    /// يؤخره أكثر حسب الاستخدام والبطارية. تُستدعى عند الفتح وعند
+    /// الذهاب للخلفية وبعد كل تشغيل خلفي. قد يرفض النظام الجدولة
+    /// إن أوقف المستخدم «تحديث التطبيقات في الخلفية»؛ لا شيء نفعله.
+    func scheduleBackgroundRefresh() {
+        let request = BGAppRefreshTaskRequest(
+            identifier: Self.backgroundTaskIdentifier)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 60 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    private func handleBackgroundRefresh(_ task: BGAppRefreshTask) {
+        // جدوِل التالي أولًا حتى تستمر السلسلة لو انتهت مهلة هذه.
+        scheduleBackgroundRefresh()
+        let completion = BackgroundTaskCompletion(task: task)
+        task.expirationHandler = { completion.expire() }
+        let work = Task {
+            let ok = await self.refreshInBackground()
+            completion.finish(success: ok && !Task.isCancelled)
+        }
+        completion.setWork(work)
+    }
+
+    /// جلب الخلفية: نفس JSON، ينشر الجديد فقط، ويحدّث شريط التحديث
+    /// في الحالة المشتركة فيظهر عند فتح التطبيق التالي. لا يمسّ
+    /// إشعارات الأذان/الإقامة (لا إعادة جدولة صلوات من هنا).
+    private func refreshInBackground() async -> Bool {
+        guard let obj = await fetchJSON(), !Task.isCancelled else {
+            return false
+        }
+        // اللغة من التخزين المحفوظ نفسه الذي يكتبه AppState.english.
+        let english = UserDefaults.standard.bool(forKey: "english")
+        await apply(obj, state: AppState.shared, english: english)
+        return !Task.isCancelled
+    }
+
+    // MARK: الجلب عند الفتح
+
+    /// شريط التحديث يودي آبل ستور؛ الرسالة الجديدة تُنشر إشعارًا
+    /// خارجيًا فورًا بدل أي نافذة داخلية، حتى لو «وش الجديد» ظاهر.
     func check(state: AppState) {
-        if checking { return }
-        if let lastCheck, Date().timeIntervalSince(lastCheck) < 300 { return }
+        lock.lock()
+        if checking { lock.unlock(); return }
+        if let lastCheck, Date().timeIntervalSince(lastCheck) < 300 {
+            lock.unlock(); return
+        }
         checking = true
         lastCheck = Date()
-        var req = URLRequest(url: jsonURL)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
-            self?.checking = false
-            guard let self, let data,
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            else { return }
-            DispatchQueue.main.async {
-                let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1") ?? 1
-                if let iosCode = obj["iosVersionCode"] as? Int, iosCode > build,
-                   let store = obj["iosStoreURL"] as? String, let url = URL(string: store) {
-                    state.updateBanner = (obj["iosVersion"] as? String ?? "", url)
-                } else {
-                    state.updateBanner = nil
-                    state.updateBannerHidden = false
-                }
-                // iosRemoteMessage لآيفون فقط (أندرويد/هواوي لا يقرآنه)،
-                // وله الأولوية على remoteMessage المشترك بين كل النسخ.
-                let seen = UserDefaults.standard.stringArray(forKey: "seenRemoteIDs") ?? []
-                for key in ["iosRemoteMessage", "remoteMessage"] {
-                    guard let rm = obj[key] as? [String: Any],
-                          let rawID = rm["id"] as? String,
-                          !rawID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    else { continue }
-                    let id = String(rawID.trimmingCharacters(in: .whitespacesAndNewlines).prefix(128))
-                    if seen.contains(id) { continue }
-                    let title = String(((state.english ? rm["titleEn"] as? String : nil)
-                        ?? rm["title"] as? String ?? "")
-                        .trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
-                    let text = String(((state.english ? rm["textEn"] as? String : nil)
-                        ?? rm["text"] as? String ?? "")
-                        .trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
-                    if text.isEmpty { continue }
-                    self.pending = .init(id: id, title: title, text: text)
-                    self.presentPendingIfAny(state: state)
-                    break
-                }
+        lock.unlock()
+        let english = state.english
+        Task { [weak self] in
+            guard let self else { return }
+            if let obj = await self.fetchJSON() {
+                await self.apply(obj, state: state, english: english)
             }
-        }.resume()
-    }
-    func presentPendingIfAny(state: AppState) {
-        guard !state.showWhatsNew, let p = pending else { return }
-        pending = nil
-        state.remoteMessage = p
-    }
-    func dismissRemote(state: AppState) {
-        if let msg = state.remoteMessage {
-            var seen = UserDefaults.standard.stringArray(forKey: "seenRemoteIDs") ?? []
-            seen.append(msg.id)
-            UserDefaults.standard.set(seen, forKey: "seenRemoteIDs")
+            self.lock.lock()
+            self.checking = false
+            self.lock.unlock()
         }
-        state.remoteMessage = nil
+    }
+
+    private func fetchJSON() async -> [String: Any]? {
+        var req = URLRequest(url: jsonURL, timeoutInterval: 20)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        do {
+            let (data, response) = try await URLSession.shared.data(for: req)
+            if let http = response as? HTTPURLResponse,
+               !(200..<300).contains(http.statusCode) {
+                return nil
+            }
+            return try JSONSerialization.jsonObject(with: data)
+                as? [String: Any]
+        } catch {
+            return nil
+        }
+    }
+
+    private func apply(_ obj: [String: Any], state: AppState,
+                       english: Bool) async {
+        await MainActor.run {
+            let build = Int(Bundle.main
+                .infoDictionary?["CFBundleVersion"] as? String ?? "1") ?? 1
+            if let iosCode = obj["iosVersionCode"] as? Int,
+               iosCode > build,
+               let store = obj["iosStoreURL"] as? String,
+               let url = URL(string: store) {
+                state.updateBanner = (obj["iosVersion"] as? String ?? "", url)
+            } else {
+                state.updateBanner = nil
+                state.updateBannerHidden = false
+            }
+        }
+        // iosRemoteMessage لآيفون فقط (أندرويد/هواوي لا يقرآنه)،
+        // وله الأولوية على remoteMessage المشترك بين كل النسخ.
+        let seen = UserDefaults.standard
+            .stringArray(forKey: "seenRemoteIDs") ?? []
+        for key in ["iosRemoteMessage", "remoteMessage"] {
+            guard let rm = obj[key] as? [String: Any],
+                  let rawID = rm["id"] as? String,
+                  !rawID.trimmingCharacters(in: .whitespacesAndNewlines)
+                      .isEmpty
+            else { continue }
+            let id = String(rawID
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .prefix(128))
+            if seen.contains(id) { continue }
+            let title = ((english ? rm["titleEn"] as? String : nil)
+                ?? rm["title"] as? String ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = ((english ? rm["textEn"] as? String : nil)
+                ?? rm["text"] as? String ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty { continue }
+            // أول رسالة جديدة صالحة هي المقصودة؛ إن تعذّر نشرها
+            // (إذن مرفوض مثلًا) لا ننشر المشتركة بدلها ولا نعلّمها.
+            await publish(Message(id: id, title: title, text: text),
+                          english: english)
+            break
+        }
+    }
+
+    /// نشر الرسالة إشعار نظام خارجيًا مرة واحدة لكل id، بعنوانها
+    /// أو «المؤذن»، ونصها كاملًا، وبصوت الإشعار الافتراضي.
+    private func publish(_ msg: Message, english: Bool) async {
+        lock.lock()
+        let seen = UserDefaults.standard
+            .stringArray(forKey: "seenRemoteIDs") ?? []
+        guard !seen.contains(msg.id), !publishingIDs.contains(msg.id)
+        else {
+            lock.unlock()
+            return
+        }
+        publishingIDs.insert(msg.id)
+        lock.unlock()
+        defer {
+            lock.lock()
+            publishingIDs.remove(msg.id)
+            lock.unlock()
+        }
+
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            break
+        default:
+            // لا إذن: لا نشر ولا تعليم؛ تُعاد المحاولة عند جلب لاحق.
+            return
+        }
+        if Task.isCancelled { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = msg.title.isEmpty
+            ? (english ? "Al Muadhin" : "المؤذن") : msg.title
+        content.body = msg.text
+        content.sound = .default
+        content.userInfo = ["kind": "remote", "remoteID": msg.id]
+        // معرّف ثابت بادئته remote- حتى لا تحذفه إعادة جدولة
+        // الصلوات، وtrigger nil يعني تسليمًا فوريًا خارجيًا.
+        let request = UNNotificationRequest(
+            identifier: "remote-\(msg.id)", content: content, trigger: nil)
+        do {
+            try await center.add(request)
+        } catch {
+            // لم يقبلها النظام: لا تعليم، وتُعاد عند الجلب التالي.
+            return
+        }
+        // التعليم بعد قبول/جدولة الإشعار بنجاح فقط.
+        lock.lock()
+        var updated = UserDefaults.standard
+            .stringArray(forKey: "seenRemoteIDs") ?? []
+        if !updated.contains(msg.id) {
+            updated.append(msg.id)
+            UserDefaults.standard.set(updated, forKey: "seenRemoteIDs")
+        }
+        lock.unlock()
+    }
+}
+
+/// إنهاء مهمة الخلفية مرة واحدة فقط: نجاح العمل أو انتهاء المهلة
+/// (expiration) أيهما أولًا، مع إلغاء العمل عند انتهاء المهلة.
+private final class BackgroundTaskCompletion {
+    private let task: BGAppRefreshTask
+    private let lock = NSLock()
+    private var finished = false
+    private var work: Task<Void, Never>?
+
+    init(task: BGAppRefreshTask) { self.task = task }
+
+    func setWork(_ work: Task<Void, Never>) {
+        lock.lock()
+        self.work = work
+        let alreadyFinished = finished
+        lock.unlock()
+        if alreadyFinished { work.cancel() }
+    }
+
+    func expire() {
+        lock.lock()
+        let work = self.work
+        lock.unlock()
+        work?.cancel()
+        finish(success: false)
+    }
+
+    func finish(success: Bool) {
+        lock.lock()
+        guard !finished else {
+            lock.unlock()
+            return
+        }
+        finished = true
+        lock.unlock()
+        task.setTaskCompleted(success: success)
     }
 }
 

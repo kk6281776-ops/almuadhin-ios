@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.13"
-    CURRENT_PROJECT_VERSION: "14"
+    MARKETING_VERSION: "1.14"
+    CURRENT_PROJECT_VERSION: "15"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
   AlMuadhin:
@@ -27,7 +27,8 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSLocationWhenInUseUsageDescription: لحساب مواقيت الصلاة واتجاه القبلة في موقعك
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.omar.almuadhin.remote-refresh]
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: AlMuadhin/AlMuadhin.entitlements
