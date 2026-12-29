@@ -315,13 +315,15 @@ struct HomeView: View {
         return f.string(from: now)
     }
     private func gregDate() -> String {
-        let f = DateFormatter(); f.timeZone = state.timeZone
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = state.timeZone
         f.locale = Locale(identifier: state.english ? "en_US" : "ar_SA")
         f.dateFormat = "d MMMM"
         return f.string(from: now)
     }
     private func gregYear() -> String {
-        let f = DateFormatter(); f.timeZone = state.timeZone
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = state.timeZone
         f.locale = Locale(identifier: state.english ? "en_US" : "ar_SA")
         f.dateFormat = "yyyy"
         return f.string(from: now)
@@ -1721,7 +1723,8 @@ struct CalendarView: View {
             let y = total / 12, m = total % 12
             return "\(state.english ? Hijri.monthsEN[m] : Hijri.months[m]) \(y) \(state.english ? "AH" : "هـ")"
         }
-        let f = DateFormatter(); f.timeZone = state.timeZone
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = state.timeZone
         f.locale = Locale(identifier: state.english ? "en_US" : "ar_SA")
         f.dateFormat = "MMMM yyyy"
         return f.string(from: base)
