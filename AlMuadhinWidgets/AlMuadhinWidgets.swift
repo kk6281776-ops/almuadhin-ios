@@ -93,6 +93,7 @@ func wWeekday(_ e: Entry) -> String {
 }
 func wGregorian(_ e: Entry) -> String {
     let f = DateFormatter()
+    f.calendar = Calendar(identifier: .gregorian) // ar_SA وحده هجري
     f.timeZone = TimeZone(identifier: e.snapshot.timeZoneID) ?? .current
     f.locale = Locale(identifier: e.snapshot.english ? "en_US" : "ar_SA")
     f.dateFormat = "d MMMM"
@@ -105,7 +106,7 @@ struct SmallWidgetView: View {
     let entry: Entry
     var body: some View {
         let accent = WTheme.accent(entry.snapshot)
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(wWeekday(entry)).font(.caption.bold()).foregroundColor(accent)
                 Text(wGregorian(entry)).font(.caption2).foregroundColor(WTheme.muted)
@@ -115,11 +116,11 @@ struct SmallWidgetView: View {
             HStack(spacing: 4) {
                 Text(prayerEmoji[entry.next.index])
                 Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
-                    .font(.headline).foregroundColor(WTheme.text)
+                    .font(.subheadline.bold()).foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             Text(entry.next.date, style: .timer)
-                .font(.title3.bold().monospacedDigit()).foregroundColor(accent)
+                .font(.headline.bold().monospacedDigit()).foregroundColor(accent)
             Text("📍 \(entry.snapshot.city)").font(.caption2)
                 .foregroundColor(WTheme.muted).lineLimit(1)
         }
@@ -127,59 +128,79 @@ struct SmallWidgetView: View {
     }
 }
 
-// ويدجت مواقيت اليوم: بطاقات صفوف كما أندرويد، والقادمة مميزة بالذهبي
+// ويدجت مواقيت اليوم: بطاقات كما أندرويد، والقادمة بالذهبي،
+// مضغوطة حتى لا تُقص في أي حجم (الوسط عمودان، الكبير عمود واحد)
 struct TimesWidgetView: View {
     let entry: Entry
     @Environment(\.widgetFamily) private var family
     var body: some View {
         let accent = WTheme.accent(entry.snapshot)
         let large = family == .systemLarge
-        VStack(spacing: large ? 7 : 4) {
+        VStack(spacing: large ? 5 : 4) {
             HStack {
                 Text("📍 \(entry.snapshot.city)")
-                    .font(large ? .title3.bold() : .headline)
+                    .font(large ? .headline : .caption.bold())
                     .foregroundColor(WTheme.text).lineLimit(1)
                 Spacer()
-                Text(wHijri(entry)).font(.caption).foregroundColor(accent)
+                Text(wHijri(entry)).font(.caption2).foregroundColor(accent)
             }
-            ForEach(PrayerCalc.prayers, id: \.self) { i in
-                let isNext = i == entry.next.index
-                HStack {
-                    Text("\(prayerEmoji[i]) \(entry.snapshot.english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i])")
-                        .fontWeight(isNext ? .bold : .regular)
-                    Spacer()
-                    if isNext {
-                        Text(entry.next.isIqama
-                             ? (entry.snapshot.english ? "Iqama" : "إقامة")
-                             : (entry.snapshot.english ? "Next" : "القادمة"))
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 7).padding(.vertical, 2)
-                            .background(accent).foregroundColor(WTheme.inkOnGold)
-                            .cornerRadius(8)
-                    }
-                    Text(wTime(entry.times.dates[i], entry.snapshot)).monospacedDigit()
-                        .fontWeight(isNext ? .bold : .regular)
+            if large {
+                ForEach(PrayerCalc.prayers, id: \.self) { i in
+                    card(i, accent, large: true)
                 }
-                .font(large ? .title3 : .subheadline)
-                .foregroundColor(isNext ? accent : WTheme.text)
-                .padding(.horizontal, 10).padding(.vertical, large ? 7 : 3)
-                .background(isNext ? WTheme.soft : WTheme.card)
-                .overlay(RoundedRectangle(cornerRadius: 12)
-                    .stroke(isNext ? accent : WTheme.stroke, lineWidth: 1))
-                .cornerRadius(12)
+            } else {
+                ForEach([0, 2, 4], id: \.self) { i in
+                    HStack(spacing: 6) {
+                        card(i, accent, large: false)
+                        card(i + 1, accent, large: false)
+                    }
+                }
             }
             HStack {
                 Text(entry.next.isIqama
                      ? (entry.snapshot.english ? "Iqama \(wName(entry))" : "إقامة \(wName(entry))")
                      : (entry.snapshot.english ? "Adhan \(wName(entry))" : "أذان \(wName(entry))"))
+                    .lineLimit(1)
                 Spacer()
                 Text(entry.next.date, style: .timer).monospacedDigit()
             }
             .font(large ? .headline : .caption.bold())
             .foregroundColor(WTheme.inkOnGold)
-            .padding(.horizontal, 10).padding(.vertical, large ? 8 : 4)
+            .padding(.horizontal, 10).padding(.vertical, large ? 6 : 3)
             .background(accent).cornerRadius(12)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    @ViewBuilder
+    private func card(_ i: Int, _ accent: Color, large: Bool) -> some View {
+        let isNext = i == entry.next.index
+        HStack(spacing: 3) {
+            Text("\(prayerEmoji[i]) \(entry.snapshot.english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i])")
+                .fontWeight(isNext ? .bold : .regular)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 2)
+            if isNext && large {
+                Text(entry.next.isIqama
+                     ? (entry.snapshot.english ? "Iqama" : "إقامة")
+                     : (entry.snapshot.english ? "Next" : "القادمة"))
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(accent).foregroundColor(WTheme.inkOnGold)
+                    .cornerRadius(8)
+            }
+            Text(wTime(entry.times.dates[i], entry.snapshot)).monospacedDigit()
+                .fontWeight(isNext ? .bold : .regular)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .font(large ? .headline : .caption)
+        .foregroundColor(isNext ? accent : WTheme.text)
+        .padding(.horizontal, large ? 10 : 7)
+        .padding(.vertical, large ? 5 : 4)
+        .frame(maxWidth: .infinity)
+        .background(isNext ? WTheme.soft : WTheme.card)
+        .overlay(RoundedRectangle(cornerRadius: 10)
+            .stroke(isNext ? accent : WTheme.stroke, lineWidth: 1))
+        .cornerRadius(10)
     }
 }
 
@@ -211,15 +232,15 @@ struct TasbihWidgetView: View {
         let accent = WTheme.accent(entry.snapshot)
         let stage = min(entry.snapshot.tasbihStage, 3)
         let target = stage == 3 ? 1 : 33
-        return VStack(spacing: 3) {
+        return VStack(spacing: 2) {
             if family != .accessoryCircular {
-                Text("📿").font(.title3)
+                Text("📿").font(.headline)
             }
             Text(phrases[stage])
                 .font(family == .accessoryCircular ? .caption2.bold() : .headline)
                 .foregroundColor(accent).lineLimit(1).minimumScaleFactor(0.7)
             Text("\(entry.snapshot.tasbihCount)")
-                .font(.system(size: family == .accessoryCircular ? 22 : 40,
+                .font(.system(size: family == .accessoryCircular ? 20 : 34,
                               weight: .bold, design: .rounded))
                 .foregroundColor(WTheme.text)
             if family != .accessoryCircular {
@@ -241,7 +262,7 @@ struct LockRectView: View {
             HStack(spacing: 4) {
                 Image(systemName: entry.next.index >= 4 ? "moon.fill" : "sun.max.fill")
                 Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
-                    .font(.headline).lineLimit(1)
+                    .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8)
             }
             HStack(spacing: 6) {
                 Text(entry.next.date, style: .timer).monospacedDigit()
