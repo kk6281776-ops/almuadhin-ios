@@ -15,7 +15,7 @@ struct AlMuadhinApp: App {
             .alert(state.t("وش الجديد", "What's new"), isPresented: $state.showWhatsNew) {
                 Button(state.t("تمام", "OK")) { state.dismissWhatsNew() }
             } message: {
-                Text(state.t("• إصلاحات", "• Fixes"))
+                Text(state.t("• ويدجت «استغفر الله» بعدّاد مفتوح وزر إعادة لصفر\n• إصلاحات", "• Istighfar widget with open counter and reset\n• Fixes"))
             }
             .alert(state.remoteMessage?.title ?? "",
                    isPresented: Binding(get: { state.remoteMessage != nil },
