@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct AlMuadhinApp: App {
@@ -12,23 +13,13 @@ struct AlMuadhinApp: App {
             .preferredColorScheme(.dark)
             .environment(\.layoutDirection, state.english ? .leftToRight : .rightToLeft)
             .dynamicTypeSize(state.accessibility ? .accessibility2 : .large)
-            .alert(state.t("وش الجديد في \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")",
-                           "What's new in \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")"),
-                   isPresented: $state.showWhatsNew) {
-                Button(state.t("إغلاق", "Close")) { state.dismissWhatsNew() }
-            } message: {
-                Text(state.t("• إصلاحات\n\nتظهر مرة واحدة فقط",
-                             "• Fixes\n\nShown once only"))
-            }
-            .alert(state.remoteMessage?.title ?? "",
-                   isPresented: Binding(get: { state.remoteMessage != nil },
-                                        set: { if !$0 { RemoteService.shared.dismissRemote(state: state) } })) {
-                Button(state.t("إغلاق", "Close")) {
-                    RemoteService.shared.dismissRemote(state: state)
-                }
-            } message: {
-                Text(state.remoteMessage?.text ?? "")
-            }
+            // النوافذ المنبثقة بصندوق التطبيق نفسه كما أندرويد بالزبط
+            // (dialogBox + dialogCloseButton)، لا تنبيه نظام آيفون.
+            // الأولوية: «وش الجديد» أولًا ثم الرسالة بعد إغلاقها.
+            .overlay { dialogOverlay }
+            .animation(.easeOut(duration: 0.2), value: state.showWhatsNew)
+            .animation(.easeOut(duration: 0.2),
+                       value: state.remoteMessage?.id ?? "")
             .onAppear {
                 NotificationScheduler.shared.setup(state: state)
                 NotificationScheduler.shared.requestAuthorization()
@@ -47,6 +38,154 @@ struct AlMuadhinApp: App {
                 }
             }
         }
+    }
+    @ViewBuilder
+    private var dialogOverlay: some View {
+        if state.showWhatsNew {
+            let version = Bundle.main
+                .infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+            AndroidDialog(
+                title: state.t("وش الجديد في نسخة \(version)؟ ✨",
+                               "What's new in version \(version)? ✨"),
+                body: state.t("•  إصلاحات", "•  Fixes"),
+                bodySize: 16,
+                footer: state.t(
+                    "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",
+                    "This window shows only once after updating."),
+                closeLabel: state.t("إغلاق", "Close"),
+                accessibility: state.accessibility) {
+                state.dismissWhatsNew()
+            }
+        } else if let msg = state.remoteMessage {
+            AndroidDialog(
+                title: msg.title,
+                body: msg.text,
+                bodySize: 16.5,
+                footer: "",
+                closeLabel: state.t("إغلاق", "Close"),
+                accessibility: state.accessibility) {
+                RemoteService.shared.dismissRemote(state: state)
+            }
+        }
+    }
+}
+
+/// صندوق نافذة أندرويد حرفيًا (dialogBox/dialogCloseButton/
+/// constrainDialog في MainActivity): خلفية BG بحد STROKE وزوايا 20،
+/// حشوة 20/16/20/14، عرض 92٪ بحد أقصى 460، عنوان ذهبي عريض 20
+/// عند البداية، نص 16.5 بتباعد أسطر 1.25 في تمرير مقيّد الارتفاع
+/// (55٪ من الشاشة)، وزر إغلاق ذهبي متدرج زواياه 14 ثابت أسفلها
+/// خارج التمرير. الضغط خارجها يغلقها كما أندرويد. خطها يتبع حجم
+/// خط التطبيق بسقف ×1.3 كما dialogFontCorrection.
+struct AndroidDialog: View {
+    let title: String
+    let body: String
+    var bodySize: CGFloat = 16.5
+    var footer: String = ""
+    let closeLabel: String
+    var accessibility: Bool = false
+    let onClose: () -> Void
+    @State private var contentHeight: CGFloat = 0
+
+    private var scale: CGFloat { min(appFontScale, 1.3) }
+
+    private func mixed(_ c: Color, _ other: UIColor,
+                       _ f: CGFloat) -> Color {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+        UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
+        other.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+        return Color(red: Double(r + (r2 - r) * f),
+                     green: Double(g + (g2 - g) * f),
+                     blue: Double(b + (b2 - b) * f))
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black.opacity(0.32)
+                    .onTapGesture { onClose() }
+                box(maxScroll: geo.size.height * 0.55)
+                    .frame(width: min(geo.size.width * 0.92, 460))
+                    .contentShape(Rectangle())
+                    .onTapGesture { }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .ignoresSafeArea()
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+    }
+
+    private func box(maxScroll: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !title.isEmpty {
+                Text(title)
+                    .font(.system(size: 20 * scale, weight: .bold))
+                    .foregroundColor(Theme.gold)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(body)
+                        .font(.system(size: bodySize * scale))
+                        .foregroundColor(Theme.text)
+                        .lineSpacing(bodySize * scale * 0.25)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, title.isEmpty ? 0 : 10)
+                    if !footer.isEmpty {
+                        Text(footer)
+                            .font(.system(size: 13 * scale))
+                            .foregroundColor(Theme.muted)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 14)
+                    }
+                }
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: DialogHeightKey.self,
+                                           value: g.size.height)
+                })
+            }
+            .frame(height: min(max(contentHeight, 24), maxScroll))
+            .onPreferenceChange(DialogHeightKey.self) {
+                contentHeight = $0
+            }
+            Button(action: onClose) {
+                Text(closeLabel)
+                    .font(.system(size: 16 * scale, weight: .bold))
+                    .foregroundColor(Theme.inkOnGold)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: accessibility ? 56 : 50)
+                    .background(LinearGradient(
+                        colors: [mixed(Theme.gold, .white, 0.05),
+                                 mixed(Theme.gold, .black, 0.12)],
+                        startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: 14)
+                        .stroke(mixed(Theme.gold, .white, 0.35),
+                                lineWidth: 1))
+                    .cornerRadius(14)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 12)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 14)
+        .background(Theme.bg)
+        .overlay(RoundedRectangle(cornerRadius: 20)
+            .stroke(Theme.stroke, lineWidth: 1))
+        .cornerRadius(20)
+        .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
+    }
+}
+
+private struct DialogHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat,
+                       nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 
