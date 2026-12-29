@@ -25,7 +25,11 @@ enum PlacesData {
                 let p = line.split(separator: "|", omittingEmptySubsequences: false)
                 guard p.count >= 3 else { return nil }
                 return Country(code: String(p[0]), nameAr: String(p[1]), nameEn: String(p[2]))
-            }.sorted { $0.nameAr < $1.nameAr }
+            }.sorted {
+                if $0.code == "SA" { return true }
+                if $1.code == "SA" { return false }
+                return $0.nameAr < $1.nameAr
+            }
         }
         if let url = Bundle.main.url(forResource: "admin1", withExtension: "txt"),
            let text = try? String(contentsOf: url, encoding: .utf8) {
@@ -56,12 +60,30 @@ enum PlacesData {
         return places.filter { $0.country == country }
             .sorted { $0.population > $1.population }
     }
+    static func normalize(_ text: String) -> String {
+        var t = text.lowercased()
+        for (a, b) in [("إ", "ا"), ("أ", "ا"), ("آ", "ا"), ("ة", "ه"),
+                       ("ى", "ي"), ("ؤ", "و"), ("ئ", "ي"), ("ـ", "")] {
+            t = t.replacingOccurrences(of: a, with: b)
+        }
+        return t
+    }
     static func search(_ query: String) -> [Place] {
         loadIfNeeded()
-        let q = query.lowercased()
+        let q = normalize(query.trimmingCharacters(in: .whitespaces))
+        guard !q.isEmpty else { return [] }
         return places.filter {
-            $0.nameEn.lowercased().contains(q) || $0.nameAr.contains(query)
+            normalize($0.nameEn).contains(q) || normalize($0.nameAr).contains(q)
         }.sorted { $0.population > $1.population }.prefix(60).map { $0 }
+    }
+    /// أقرب مكان من البيانات المضمّنة دون إنترنت، مثل أندرويد.
+    static func nearest(lat: Double, lng: Double) -> Place? {
+        loadIfNeeded()
+        return places.min {
+            let d0 = ($0.lat - lat) * ($0.lat - lat) + ($0.lng - lng) * ($0.lng - lng)
+            let d1 = ($1.lat - lat) * ($1.lat - lat) + ($1.lng - lng) * ($1.lng - lng)
+            return d0 < d1
+        }
     }
 }
 

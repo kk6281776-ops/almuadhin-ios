@@ -12,10 +12,13 @@ struct AlMuadhinApp: App {
             .preferredColorScheme(.dark)
             .environment(\.layoutDirection, state.english ? .leftToRight : .rightToLeft)
             .dynamicTypeSize(state.accessibility ? .accessibility2 : .large)
-            .alert(state.t("وش الجديد", "What's new"), isPresented: $state.showWhatsNew) {
-                Button(state.t("تمام", "OK")) { state.dismissWhatsNew() }
+            .alert(state.t("وش الجديد في \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")",
+                           "What's new in \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")"),
+                   isPresented: $state.showWhatsNew) {
+                Button(state.t("إغلاق", "Close")) { state.dismissWhatsNew() }
             } message: {
-                Text(state.t("• التطبيق يتعرف على موقعك ومدينتك تلقائيًا عند منح إذن الموقع\n• إصلاحات", "• The app now detects your location and city automatically when location permission is granted\n• Fixes"))
+                Text(state.t("• إشعار عند دخول وقت إقامة كل صلاة مثل أندرويد\n• إصلاحات\n\nتظهر مرة واحدة فقط",
+                             "• A notification when iqama time begins for each prayer, like Android\n• Fixes\n\nShown once only"))
             }
             .alert(state.remoteMessage?.title ?? "",
                    isPresented: Binding(get: { state.remoteMessage != nil },

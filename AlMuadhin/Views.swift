@@ -42,6 +42,7 @@ struct AndroidButton: View {
 struct HomeView: View {
     @EnvironmentObject var state: AppState
     @State private var now = Date()
+    @State private var editingIqamaOrder: Int? = nil
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let prayerIcons = ["🌅", "☀️", "🌞", "🌤️", "🌇", "🌙"]
 
@@ -49,6 +50,18 @@ struct HomeView: View {
         let snap = state.snapshot()
         let times = DayTimes.compute(snapshot: snap, on: now)
         let next = NextPrayer.current(snapshot: snap, now: now)
+        // مثل أندرويد: العدّاد الرئيسي لأذان الصلاة التالية دائمًا،
+        // وأثناء الإقامة يظهر سطر ثانٍ «إقامة … بعد …».
+        let tomorrowTimes = DayTimes.compute(snapshot: snap, on: now.addingTimeInterval(86400))
+        let nextAdhan: (index: Int, date: Date) = {
+            if !next.isIqama { return (next.index, next.date) }
+            let order = PrayerCalc.prayers.firstIndex(of: next.index) ?? 0
+            if order + 1 < PrayerCalc.prayers.count {
+                let idx = PrayerCalc.prayers[order + 1]
+                return (idx, times.dates[idx])
+            }
+            return (0, tomorrowTimes.dates[0])
+        }()
         let hijri = Hijri.from(date: now, timeZone: state.timeZone, adjust: state.hijriAdjust)
         let isDay = now >= times.dates[1] && now < times.dates[4]
         let day = !state.customHeader && isDay
@@ -61,6 +74,7 @@ struct HomeView: View {
             : (day ? Color(red: 186/255, green: 225/255, blue: 250/255)
                    : Color(red: 56/255, green: 140/255, blue: 220/255))
 
+        NavigationStack {
         ScrollView {
             VStack(spacing: 0) {
                 // الرأس المتدرج يذوب في خلفية الصفحة
@@ -95,29 +109,29 @@ struct HomeView: View {
                                 .font(.system(size: fs(14))).foregroundColor(inkSoft)
                         }
                         Spacer()
+                        if state.showGregorian {
                         VStack(alignment: .trailing, spacing: 1) {
                             Text(gregDate()).font(.system(size: fs(17), weight: .bold)).foregroundColor(ink)
                             Text(gregYear()).font(.system(size: fs(14))).foregroundColor(inkSoft)
+                        }
                         }
                     }
                     // شريط عدّاد الصلاة القادمة الداكن داخل الرأس
                     VStack(spacing: 2) {
                         HStack {
-                            Text(next.isIqama
-                                 ? state.t("إقامة \(state.prayerName(next.index))",
-                                           "\(state.prayerName(next.index)) iqama")
-                                 : state.t("أذان \(state.prayerName(next.index)) \(fmtTime(times.dates[next.index], tz: state.timeZone, english: state.english))",
-                                           "\(state.prayerName(next.index)) \(fmtTime(times.dates[next.index], tz: state.timeZone, english: state.english))"))
+                            Text(state.t("أذان \(state.prayerName(nextAdhan.index)) \(fmtTime(nextAdhan.date, tz: state.timeZone, english: state.english))",
+                                         "\(state.prayerName(nextAdhan.index)) adhan \(fmtTime(nextAdhan.date, tz: state.timeZone, english: state.english))"))
                                 .font(.system(size: fs(18), weight: .bold))
                                 .foregroundColor(Theme.gold)
                             Spacer()
-                            Text(countdownText(to: next.date, now: now))
+                            Text(countdownText(to: nextAdhan.date, now: now))
                                 .font(.system(size: fs(26), weight: .bold))
                                 .foregroundColor(Theme.gold)
                                 .monospacedDigit()
                         }
                         if next.isIqama {
-                            Text(state.t("العدّاد للإقامة", "Counting to iqama"))
+                            Text(state.t("إقامة \(state.prayerName(next.index)) بعد \(countdownText(to: next.date, now: now))",
+                                         "\(state.prayerName(next.index)) iqama in \(countdownText(to: next.date, now: now))"))
                                 .font(.system(size: fs(14), weight: .bold))
                                 .foregroundColor(Theme.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,27 +166,34 @@ struct HomeView: View {
                             .init(color: Theme.bg, location: 1)],
                     startPoint: .top, endPoint: .bottom))
 
-                if let banner = state.updateBanner {
-                    Button { UIApplication.shared.open(banner.url) } label: {
+                if let banner = state.updateBanner, !state.updateBannerHidden {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("⬇️").font(.system(size: fs(18)))
-                            Text(state.t("يوجد تحديث جديد: نسخة \(banner.version) — اضغط للتحديث من آبل ستور",
-                                         "Update available: \(banner.version) — tap to update"))
+                            Text(state.t("يوجد تحديث جديد: نسخة \(banner.version)",
+                                         "Update available: \(banner.version)"))
                                 .font(.system(size: fs(15), weight: .bold))
                                 .foregroundColor(Theme.text)
-                                .multilineTextAlignment(.leading)
                             Spacer()
                         }
-                        .padding(12)
-                        .background(Theme.soft)
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold, lineWidth: 1))
-                        .cornerRadius(14)
+                        HStack(spacing: 8) {
+                            AndroidButton(title: state.t("حدّث الآن", "Update now"), gold: true) {
+                                UIApplication.shared.open(banner.url)
+                            }
+                            AndroidButton(title: state.t("لاحقًا", "Later")) {
+                                state.updateBannerHidden = true
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .padding(12)
+                    .background(Theme.soft)
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold, lineWidth: 1))
+                    .cornerRadius(14)
                     .padding(.horizontal, 14).padding(.bottom, 4)
                 }
 
                 // بطاقة وقت الضحى
+                if state.showDuha {
                 HStack(spacing: 12) {
                     IconHolder(kind: "sun", size: 56)
                     VStack(alignment: .leading, spacing: 2) {
@@ -184,18 +205,30 @@ struct HomeView: View {
                     Spacer()
                 }
                 .androidCard()
+                }
 
-                // بطاقتا الأذكار والأيام البيض
+                // بطاقتا الأذكار والأيام البيض: قابلتان للضغط مثل أندرويد،
+                // وأذكار المساء من العصر.
+                if state.showHomeCards {
                 HStack(spacing: 8) {
-                    homeMiniCard(icon: isDay ? "sunrise" : "moon",
-                                 title: state.t(isDay ? "أذكار الصباح" : "أذكار المساء",
-                                                isDay ? "Morning adhkar" : "Evening adhkar"),
-                                 sub: state.t("ابدأ يومك بذكر الله", "Start your day with dhikr"))
-                    homeMiniCard(icon: "moonFull",
-                                 title: state.t("صيام الأيام البيض", "White days fasting"),
-                                 sub: whiteDaysText(hijri: hijri))
+                    let evening = now >= times.dates[3]
+                    NavigationLink {
+                        AdhkarListView(category: adhkarCategory(evening ? "masa" : "sabah"))
+                    } label: {
+                        homeMiniCard(icon: evening ? "moon" : "sunrise",
+                                     title: state.t(evening ? "أذكار المساء" : "أذكار الصباح",
+                                                    evening ? "Evening adhkar" : "Morning adhkar"),
+                                     sub: state.t(evening ? "اختم يومك بذكر الله" : "ابدأ يومك بذكر الله",
+                                                  evening ? "End your day with dhikr" : "Start your day with dhikr"))
+                    }.buttonStyle(.plain)
+                    NavigationLink { OccasionsView() } label: {
+                        homeMiniCard(icon: "moonFull",
+                                     title: whiteDaysTitle(hijri: hijri),
+                                     sub: whiteDaysText(hijri: hijri))
+                    }.buttonStyle(.plain)
                 }
                 .padding(.horizontal, 11)
+                }
 
                 Text(state.t("مواقيت الصلاة", "Prayer times"))
                     .font(.system(size: fs(19), weight: .bold)).foregroundColor(Theme.gold)
@@ -206,13 +239,13 @@ struct HomeView: View {
                 ForEach([0, 2, 4], id: \.self) { rowStart in
                     HStack(spacing: 8) {
                         ForEach([rowStart, rowStart + 1], id: \.self) { i in
-                            prayerCard(i: i, times: times, highlighted: i == next.index && !next.isIqama)
+                            prayerCard(i: i, times: times, highlighted: i == nextAdhan.index && nextAdhan.date < tomorrowTimes.dates[0])
                         }
                     }
                     .padding(.horizontal, 11).padding(.vertical, 4)
                 }
-                Text(state.t("اضغط بطاقة الصلاة لتعديل مدة الانتظار قبل إقامتها في الإعدادات",
-                             "Adjust iqama wait in Settings"))
+                Text(state.t("اضغط بطاقة الصلاة لتعديل مدة الانتظار قبل إقامتها",
+                             "Tap a prayer card to change the wait before its iqama"))
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                     .padding(.horizontal, 16).padding(.top, 8)
                 if AdhanPlayer.shared.playingPrayer != nil {
@@ -226,9 +259,43 @@ struct HomeView: View {
             .padding(.bottom, 110)
         }
         .background(Theme.bg)
+        .navigationBarHidden(true)
         .onReceive(timer) { now = $0 }
+        .sheet(item: Binding(
+            get: { editingIqamaOrder.map { IqamaEdit(order: $0) } },
+            set: { editingIqamaOrder = $0?.order })) { edit in
+            VStack(spacing: 16) {
+                Text(state.t("إقامة \(state.prayerName(PrayerCalc.prayers[edit.order]))",
+                             "\(state.prayerName(PrayerCalc.prayers[edit.order])) iqama"))
+                    .font(.system(size: fs(22), weight: .bold)).foregroundColor(Theme.gold)
+                Text(state.t("بعد كم دقيقة من الأذان تقام الصلاة؟",
+                             "How many minutes after the adhan is iqama?"))
+                    .font(.system(size: fs(15))).foregroundColor(Theme.muted)
+                Stepper(value: Binding(get: { state.iqama[edit.order] },
+                                       set: { state.iqama[edit.order] = $0 }),
+                        in: 0...90) {
+                    Text(state.t("بعد \(state.iqama[edit.order]) دقيقة",
+                                 "After \(state.iqama[edit.order]) min"))
+                        .font(.system(size: fs(18), weight: .bold))
+                }
+                AndroidButton(title: state.t("تمام", "OK"), gold: true) {
+                    editingIqamaOrder = nil
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.bg)
+            .foregroundColor(Theme.text)
+            .presentationDetents([.medium])
+        }
+        }
     }
 
+    private struct IqamaEdit: Identifiable { let order: Int; var id: Int { order } }
+    private func adhkarCategory(_ id: String) -> AdhkarCategory {
+        AdhkarData.file?.categories.first { $0.id == id }
+            ?? AdhkarCategory(id: id, title: id, items: [])
+    }
     private func homeMiniCard(icon: String, title: String, sub: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             IconHolder(kind: icon, size: 48)
@@ -245,6 +312,11 @@ struct HomeView: View {
     }
 
     private func prayerCard(i: Int, times: DayTimes, highlighted: Bool) -> some View {
+        Button {
+            if let order = PrayerCalc.prayers.firstIndex(of: i) {
+                editingIqamaOrder = order
+            }
+        } label: {
         VStack(spacing: 2) {
             Text("\(prayerIcons[i]) \(state.prayerName(i))")
                 .font(.system(size: fs(19), weight: .bold))
@@ -268,46 +340,61 @@ struct HomeView: View {
         .overlay(RoundedRectangle(cornerRadius: 18)
             .stroke(highlighted ? Theme.gold.opacity(0.65) : Theme.stroke, lineWidth: 1))
         .cornerRadius(18)
+        }
+        .buttonStyle(.plain)
     }
 
     private func iqamaText(i: Int, times: DayTimes) -> String {
         guard let order = PrayerCalc.prayers.firstIndex(of: i) else { return "—" }
         let t = times.dates[i].addingTimeInterval(Double(state.iqama[order]) * 60)
-        return state.t("الإقامة \(fmtTime(t, tz: state.timeZone, english: state.english))",
-                       "Iqama \(fmtTime(t, tz: state.timeZone, english: state.english))")
+        return state.t("الإقامة \(fmtTime(t, tz: state.timeZone, english: state.english)) (+\(state.iqama[order])د)",
+                       "Iqama \(fmtTime(t, tz: state.timeZone, english: state.english)) (+\(state.iqama[order])m)")
     }
     private func duhaStatus(times: DayTimes) -> String {
         let start = times.dates[1].addingTimeInterval(15 * 60)
         let end = times.dates[2].addingTimeInterval(-10 * 60)
         if now < start {
-            return state.t("يبدأ \(fmtTime(start, tz: state.timeZone, english: state.english))",
-                           "Starts \(fmtTime(start, tz: state.timeZone, english: state.english))")
+            return state.t("لم يبدأ بعد — يبدأ بعد ارتفاع الشمس تقريبًا \(fmtTime(start, tz: state.timeZone, english: state.english)) وينتهي قبل الزوال \(fmtTime(end, tz: state.timeZone, english: state.english))",
+                           "Not yet — starts about \(fmtTime(start, tz: state.timeZone, english: state.english)), ends before noon \(fmtTime(end, tz: state.timeZone, english: state.english))")
         }
         if now < end {
-            return state.t("وقت الضحى الآن ☀️ — باقي على انتهاء الضحى \(countdownText(to: end, now: now))",
-                           "Duha now — ends in \(countdownText(to: end, now: now))")
+            return state.t("وقت الضحى الآن ☀️ — باقي على انتهاء الضحى \(countdownText(to: end, now: now)) — صلِّ ركعتين، وينتهي قبل الزوال \(fmtTime(end, tz: state.timeZone, english: state.english))",
+                           "Duha now — ends in \(countdownText(to: end, now: now)); pray two rak'ahs")
         }
-        return state.t("انتهى وقت الضحى اليوم", "Duha ended today")
+        let tomorrow = DayTimes.compute(snapshot: state.snapshot(),
+                                        on: now.addingTimeInterval(86400))
+        let tomorrowStart = tomorrow.dates[1].addingTimeInterval(15 * 60)
+        return state.t("انتهى وقت الضحى اليوم — ضحى الغد يبدأ تقريبًا \(fmtTime(tomorrowStart, tz: state.timeZone, english: state.english))",
+                       "Duha ended today — tomorrow about \(fmtTime(tomorrowStart, tz: state.timeZone, english: state.english))")
+    }
+    private func whiteDaysTitle(hijri: (Int, Int, Int)) -> String {
+        if hijri.1 == 11 && hijri.2 == 13 {
+            return state.t("أيام التشريق", "Days of Tashreeq")
+        }
+        if hijri.2 >= 13 && hijri.2 <= 15 {
+            return state.t("الأيام البيض الآن", "White days now")
+        }
+        return state.t("صيام الأيام البيض", "White days fasting")
     }
     private func whiteDaysText(hijri: (Int, Int, Int)) -> String {
         let day = hijri.2, month = hijri.1
         if month == 11 && day == 13 {
-            return state.t("اليوم 13 ذو الحجة من أيام التشريق ويحرم صومه؛ الأيام البيض 14-15 ذو الحجة",
+            return state.t("اليوم 13 ذو الحجة من أيام التشريق ويحرم صومه؛ الأيام البيض 14-15",
                            "13 Dhu al-Hijjah: fasting forbidden; white days 14-15")
         }
         if day >= 13 && day <= 15 {
             return month == 8
-                ? state.t("اليوم من الأيام البيض في رمضان — صومه فرض", "White day in Ramadan — obligatory fast")
-                : state.t("اليوم من الأيام البيض (\(month == 11 ? "14-15" : "13-15") \(Hijri.months[month])) — صيامها سنة",
-                          "Today is a white day — fasting is sunnah")
-        }
-        if day < 13 {
-            let d = (month == 11 ? 14 : 13) - day
-            return state.t("تبدأ \(month == 11 ? 14 : 13) \(Hijri.months[month]) — بعد \(arabicNum(d)) يوم",
-                           "Starts in \(d) days")
+                ? state.t("اليوم \(arabicNum(day)) رمضان — صومه فرض", "Today is Ramadan \(day) — obligatory fast")
+                : state.t("اليوم \(arabicNum(day)) — صيامها سنة (\(month == 11 ? "14-15" : "13-15"))",
+                          "Today is day \(day) — fasting is sunnah")
         }
         let nm = (month + 1) % 12
-        return state.t("تبدأ \(nm == 11 ? 14 : 13) \(Hijri.months[nm])", "Next month")
+        let left = day < (month == 11 ? 14 : 13)
+            ? (month == 11 ? 14 : 13) - day
+            : Hijri.monthLength(year: hijri.0, month0: month) - day + (nm == 11 ? 14 : 13)
+        let range = (month == 11 || (day > 15 && nm == 11)) ? "14-15" : "13-15"
+        return state.t("بعد \(arabicNum(left)) يوم (\(range) هجري)",
+                       "In \(left) days (\(range) Hijri)")
     }
     private func weekdayName() -> String {
         let f = DateFormatter(); f.timeZone = state.timeZone
@@ -1439,17 +1526,34 @@ struct AdhkarItemsView: View {
 }
 
 struct NamesView: View {
+    @State private var query = ""
     var body: some View {
         VStack(spacing: 0) {
             SectionHeader(title: "أسماء الله الحسنى")
             ScrollView {
                 VStack(spacing: 0) {
-                    Text("العدد والفضل متفق عليهما، وسرد الأسماء بالترتيب المشهور في رواية الترمذي مختلف في ثبوته مرفوعًا، وأسماء الله لا تنحصر فيها.")
+                    Text("«إن لله تسعة وتسعين اسمًا، من أحصاها دخل الجنة» — العدد والفضل متفق عليهما، وسرد الأسماء بالترتيب المشهور في رواية الترمذي مختلف في ثبوته مرفوعًا، وأسماء الله لا تنحصر فيها.")
                         .font(.system(size: fs(14))).foregroundColor(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 18).padding(.top, 8)
+                    TextField("ابحث عن اسم…", text: $query)
+                        .font(.system(size: fs(16))).foregroundColor(Theme.text)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .background(Theme.card)
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke, lineWidth: 1))
+                        .cornerRadius(14)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .submitLabel(.search)
+                    let shown = (AdhkarData.file?.names99 ?? []).enumerated().filter {
+                        let q = query.trimmingCharacters(in: .whitespaces)
+                        return q.isEmpty || $0.element.contains(q) || String($0.offset + 1) == q
+                    }
+                    if shown.isEmpty {
+                        Text("لا نتائج").font(.system(size: fs(16))).foregroundColor(Theme.muted)
+                            .padding(.top, 10)
+                    }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
-                        ForEach(Array((AdhkarData.file?.names99 ?? []).enumerated()), id: \.offset) { i, name in
+                        ForEach(Array(shown), id: \.offset) { i, name in
                             VStack(spacing: 2) {
                                 Text(name).font(.system(size: fs(19), weight: .bold))
                                     .foregroundColor(Theme.gold)
@@ -1486,7 +1590,7 @@ struct TasbihView: View {
                 VStack(spacing: 0) {
                     VStack(spacing: 10) {
                         Text(phrases[min(stage, 3)])
-                            .font(.system(size: fs(26), weight: .bold)).foregroundColor(Theme.gold)
+                            .font(.system(size: fs(stage == 3 ? 18 : 22), weight: .bold)).foregroundColor(Theme.gold)
                             .multilineTextAlignment(.center)
                         Text("\(count)")
                             .font(.system(size: fs(64), weight: .bold)).foregroundColor(Theme.gold)
@@ -1512,6 +1616,10 @@ struct TasbihView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .androidCard()
+                    Text("سبحان الله 33، الحمد لله 33، الله أكبر 33، ثم التهليل مرة واحدة، ثم جولة جديدة. العداد نفسه في الويدجت.")
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 18).padding(.top, 8)
                 }
                 .padding(.top, 6).padding(.bottom, 110)
             }
@@ -1580,6 +1688,10 @@ struct TrackingView: View {
                     VStack(spacing: 8) {
                         Text("عبادات اليوم")
                             .font(.system(size: fs(22), weight: .bold)).foregroundColor(Theme.gold)
+                        let h = Hijri.from(date: Date(), timeZone: state.timeZone,
+                                           adjust: state.hijriAdjust)
+                        Text("\(h.2) \(Hijri.months[h.1]) \(h.0) هـ")
+                            .font(.system(size: fs(15))).foregroundColor(Theme.muted)
                         Text("إنجاز اليوم: \(pct)%  (\(done) من \(tasks.count))")
                             .font(.system(size: fs(30), weight: .bold)).foregroundColor(Theme.gold)
                         GeometryReader { geo in
@@ -1590,6 +1702,8 @@ struct TrackingView: View {
                             }
                         }
                         .frame(height: 12)
+                        Text("متوسط آخر 7 أيام: \(average7())%")
+                            .font(.system(size: fs(15))).foregroundColor(Theme.muted)
                     }
                     .frame(maxWidth: .infinity)
                     .androidCard()
@@ -1613,6 +1727,9 @@ struct TrackingView: View {
                         .buttonStyle(.plain)
                         .padding(.horizontal, 14).padding(.vertical, 4)
                     }
+                    Text("اضغط أي مهمة لتحديدها منجزة أو إلغائها. تُحفظ المتابعة بالتاريخ، وتبدأ كل يوم من جديد.")
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                        .padding(.horizontal, 18).padding(.vertical, 8)
                 }
                 .padding(.top, 6).padding(.bottom, 110)
             }
@@ -1622,12 +1739,24 @@ struct TrackingView: View {
         .environment(\.layoutDirection, .rightToLeft)
         .onAppear { mask = UserDefaults.standard.integer(forKey: dayKey) }
     }
+    private func average7() -> Int {
+        let f = DateFormatter(); f.timeZone = state.timeZone; f.dateFormat = "yyyy-MM-dd"
+        var sum = 0.0
+        for k in 0..<7 {
+            let date = Date().addingTimeInterval(-Double(k) * 86400)
+            let m = k == 0 ? mask
+                : UserDefaults.standard.integer(forKey: "track-" + f.string(from: date))
+            sum += 100.0 * Double(m.nonzeroBitCount) / Double(tasks.count)
+        }
+        return Int((sum / 7).rounded())
+    }
 }
 // MARK: - التقويم هجري/ميلادي
 struct CalendarView: View {
     @EnvironmentObject var state: AppState
     @State private var hijriMode = true
     @State private var monthOffset = 0
+    @State private var selectedDetail: String? = nil
     private let weekdaysAr = ["أحد","اثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت"]
     private let weekdaysEn = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
 
@@ -1679,6 +1808,7 @@ struct CalendarView: View {
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 6) {
                 ForEach(cells(todayH: todayH, base: base, cal: cal), id: \.id) { cell in
+                    Button { if !cell.detail.isEmpty { selectedDetail = cell.detail } } label: {
                     VStack(spacing: 1) {
                         Text(cell.main)
                             .font(.system(size: fs(17), weight: cell.isToday ? .bold : .regular))
@@ -1696,9 +1826,29 @@ struct CalendarView: View {
                     .background(cell.isToday ? Theme.gold : Theme.card2)
                     .foregroundColor(cell.isToday ? Theme.inkOnGold : Theme.text)
                     .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            Button { monthOffset = 0 } label: {
+            if let selectedDetail {
+                Text(selectedDetail).font(.system(size: fs(15), weight: .bold))
+                    .foregroundColor(Theme.gold)
+                    .multilineTextAlignment(.center)
+            }
+            let monthOccasions = Array(Set(cells(todayH: todayH, base: base, cal: cal)
+                .compactMap { $0.occasion })).sorted()
+            if !monthOccasions.isEmpty {
+                Text(state.t("مناسبات هذا الشهر: ", "This month: ")
+                     + monthOccasions.joined(separator: "، "))
+                    .font(.system(size: fs(14))).foregroundColor(Theme.muted)
+                    .multilineTextAlignment(.center)
+            }
+            if state.hijriAdjust != 0 {
+                Text(state.t("تعديل الهجري مفعّل: \(state.hijriAdjust) يوم",
+                             "Hijri adjustment on: \(state.hijriAdjust) day"))
+                    .font(.system(size: fs(13))).foregroundColor(Theme.gold)
+            }
+            Button { monthOffset = 0; selectedDetail = nil } label: {
                 Text(state.t("اليوم", "Today")).font(.system(size: fs(17)))
             }
             Text(state.t("التقويم الهجري حسابي، وقد يختلف يومًا عن رؤية الهلال الرسمية.",
@@ -1733,24 +1883,27 @@ struct CalendarView: View {
 
     private struct Cell: Identifiable {
         let id: String; let main: String; let sub: String
-        let isToday: Bool; let occasion: String?
+        let isToday: Bool; let occasion: String?; var detail: String = ""
     }
     private func cells(todayH: (Int, Int, Int), base: Date, cal: Calendar) -> [Cell] {
         var out: [Cell] = []
         if hijriMode {
             let total = todayH.0 * 12 + todayH.1 + monthOffset
             let y = total / 12, m = total % 12
-            let g1 = Hijri.toGregorian(year: y, month0: m, day: 1)
+            let g1 = adjustedGregorian(year: y, month0: m, day: 1)
             var comps = DateComponents(); comps.year = g1.0; comps.month = g1.1 + 1; comps.day = g1.2
             comps.timeZone = TimeZone(identifier: "UTC")
             let first = Calendar(identifier: .gregorian).date(from: comps) ?? Date()
             let weekday = Calendar(identifier: .gregorian).component(.weekday, from: first) - 1
             for i in 0..<weekday { out.append(Cell(id: "e\(i)", main: "", sub: "", isToday: false, occasion: nil)) }
             for day in 1...Hijri.monthLength(year: y, month0: m) {
-                let g = Hijri.toGregorian(year: y, month0: m, day: day)
+                let g = adjustedGregorian(year: y, month0: m, day: day)
+                let occ = Hijri.occasion(month0: m, day: day)
                 out.append(Cell(id: "h\(day)", main: "\(day)", sub: "\(g.2)/\(g.1 + 1)",
                                 isToday: y == todayH.0 && m == todayH.1 && day == todayH.2,
-                                occasion: Hijri.occasion(month0: m, day: day)))
+                                occasion: occ,
+                                detail: "\(day) \(Hijri.months[m]) \(y) هـ = \(g.2)/\(g.1 + 1)/\(g.0) م"
+                                    + (occ.map { " — \($0)" } ?? "")))
             }
         } else {
             let range = cal.range(of: .day, in: .month, for: base) ?? 1..<31
@@ -1760,12 +1913,27 @@ struct CalendarView: View {
             for day in range {
                 let date = cal.date(byAdding: .day, value: day - 1, to: first) ?? first
                 let h = Hijri.from(date: date, timeZone: state.timeZone, adjust: state.hijriAdjust)
+                let occ = Hijri.occasion(month0: h.1, day: h.2)
                 out.append(Cell(id: "g\(day)", main: "\(day)", sub: "\(h.2)/\(h.1 + 1)",
                                 isToday: cal.isDateInToday(date),
-                                occasion: Hijri.occasion(month0: h.1, day: h.2)))
+                                occasion: occ,
+                                detail: "\(day)/\(cal.component(.month, from: date))/\(cal.component(.year, from: date)) م = \(h.2) \(Hijri.months[h.1]) \(h.0) هـ"
+                                    + (occ.map { " — \($0)" } ?? "")))
             }
         }
         return out
+    }
+    private func adjustedGregorian(year: Int, month0: Int, day: Int) -> (Int, Int, Int) {
+        let g = Hijri.toGregorian(year: year, month0: month0, day: day)
+        var comps = DateComponents(); comps.year = g.0; comps.month = g.1 + 1; comps.day = g.2
+        comps.timeZone = TimeZone(identifier: "UTC")
+        let cal = Calendar(identifier: .gregorian)
+        guard let date = cal.date(from: comps),
+              let adjusted = cal.date(byAdding: .day, value: -state.hijriAdjust, to: date)
+        else { return g }
+        return (cal.component(.year, from: adjusted),
+                cal.component(.month, from: adjusted) - 1,
+                cal.component(.day, from: adjusted))
     }
 }
 
@@ -1779,6 +1947,7 @@ struct OccasionsView: View {
             ("🎉 عيد الفطر", daysUntil(h, 9, 1), "1 شوال"),
             ("🕋 يوم عرفة", daysUntil(h, 11, 9), "9 ذو الحجة"),
             ("🐑 عيد الأضحى", daysUntil(h, 11, 10), "10 ذو الحجة"),
+            ("🌕 صيام الأيام البيض", whiteDaysLeft(h), whiteDaysSub(h)),
             ("يوم عاشوراء", daysUntil(h, 0, 10), "10 محرم"),
         ]
         VStack(spacing: 0) {
@@ -1798,12 +1967,38 @@ struct OccasionsView: View {
                         }
                         .androidCard()
                     }
+                    Text("العدّادات بالتقويم الهجري الحسابي، وقد تختلف يومًا عن رؤية الهلال الرسمية.")
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                        .padding(.horizontal, 18).padding(.vertical, 8)
                 }
                 .padding(.top, 6).padding(.bottom, 110)
             }
         }
         .background(Theme.bg)
         .navigationBarHidden(true)
+    }
+    private func whiteDaysLeft(_ h: (Int, Int, Int)) -> Int {
+        if h.1 == 11 && h.2 == 13 { return 1 }
+        if h.2 >= 13 && h.2 <= 15 { return 0 }
+        if h.2 < 13 { return (h.1 == 11 ? 14 : 13) - h.2 }
+        let nm = (h.1 + 1) % 12
+        return Hijri.monthLength(year: h.0, month0: h.1) - h.2 + (nm == 11 ? 14 : 13)
+    }
+    private func whiteDaysSub(_ h: (Int, Int, Int)) -> String {
+        if h.1 == 11 && h.2 == 13 {
+            return "اليوم 13 ذو الحجة من أيام التشريق ويحرم صومه؛ الأيام البيض 14-15 ذو الحجة"
+        }
+        if h.2 >= 13 && h.2 <= 15 {
+            return h.1 == 8 ? "اليوم من الأيام البيض في رمضان — صومه فرض"
+                : "اليوم من الأيام البيض (\(h.1 == 11 ? "14-15" : "13-15") \(Hijri.months[h.1])) — صيامها سنة"
+        }
+        if h.2 < 13 {
+            return "تبدأ \(h.1 == 11 ? 14 : 13) \(Hijri.months[h.1])"
+                + (h.1 == 8 ? " — صوم رمضان فرض" : "")
+        }
+        let nm = (h.1 + 1) % 12
+        return "تبدأ \(nm == 11 ? 14 : 13) \(Hijri.months[nm])"
+            + (nm == 8 ? " — صوم رمضان فرض" : "")
     }
     private func dayOfYear(_ y: Int, _ m: Int, _ d: Int) -> Int {
         (0..<m).reduce(0) { $0 + Hijri.monthLength(year: y, month0: $1) } + d

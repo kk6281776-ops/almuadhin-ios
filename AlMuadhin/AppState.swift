@@ -13,31 +13,59 @@ final class AppState: ObservableObject {
     @Published var timeZoneID: String { didSet { d.set(timeZoneID, forKey: "tz"); syncSnapshot() } }
     @Published var countryCode: String { didSet { d.set(countryCode, forKey: "cc"); syncSnapshot() } }
     @Published var useGPS: Bool { didSet { d.set(useGPS, forKey: "useGPS") } }
-    @Published var methodID: String { didSet { d.set(methodID, forKey: "method"); syncSnapshot() } }
-    @Published var asrOverride: Int { didSet { d.set(asrOverride, forKey: "asr"); syncSnapshot() } }
-    @Published var hijriAdjust: Int { didSet { d.set(hijriAdjust, forKey: "hijriAdjust"); syncSnapshot() } }
-    @Published var iqama: [Int] { didSet { d.set(iqama, forKey: "iqama"); syncSnapshot() } }
+    @Published var methodID: String { didSet {
+        d.set(methodID, forKey: "method"); syncSnapshot()
+        NotificationScheduler.shared.reschedule(state: self)
+    } }
+    @Published var asrOverride: Int { didSet {
+        d.set(asrOverride, forKey: "asr"); syncSnapshot()
+        NotificationScheduler.shared.reschedule(state: self)
+    } }
+    @Published var hijriAdjust: Int { didSet {
+        d.set(hijriAdjust, forKey: "hijriAdjust"); syncSnapshot()
+        NotificationScheduler.shared.reschedule(state: self)
+    } }
+    @Published var iqama: [Int] { didSet {
+        d.set(iqama, forKey: "iqama"); syncSnapshot()
+        NotificationScheduler.shared.reschedule(state: self)
+    } }
 
-    @Published var english: Bool { didSet { d.set(english, forKey: "english"); syncSnapshot() } }
+    @Published var english: Bool { didSet {
+        d.set(english, forKey: "english"); syncSnapshot()
+        NotificationScheduler.shared.reschedule(state: self)
+    } }
     @Published var fontScale: Double { didSet { d.set(fontScale, forKey: "fontScale"); updateFontScale() } }
     @Published var accessibility: Bool { didSet { d.set(accessibility, forKey: "a11y"); updateFontScale() } }
     @Published var accentHex: String { didSet { d.set(accentHex, forKey: "accent"); syncSnapshot() } }
     @Published var customHeader: Bool { didSet { d.set(customHeader, forKey: "customHeader") } }
     @Published var headerHex: String { didSet { d.set(headerHex, forKey: "headerHex") } }
     @Published var bgHex: String { didSet { d.set(bgHex, forKey: "bgHex") } }
+    @Published var showDuha: Bool { didSet { d.set(showDuha, forKey: "showDuha") } }
+    @Published var showHomeCards: Bool { didSet { d.set(showHomeCards, forKey: "showHomeCards") } }
+    @Published var showGregorian: Bool { didSet { d.set(showGregorian, forKey: "showGregorian") } }
 
     /// الأذان: التكبير فقط افتراضيًا، والكامل اختياري (طلب عمر لنسخة آيفون).
     @Published var fullAdhan: Bool { didSet { d.set(fullAdhan, forKey: "fullAdhan") } }
-    @Published var voice: String { didSet { d.set(voice, forKey: "voice") } } // salman | farouk
+    @Published var voice: String { didSet {
+        d.set(voice, forKey: "voice")
+        NotificationScheduler.shared.reschedule(state: self)
+    } } // salman | farouk
     @Published var adhanSound: Bool { didSet {
         d.set(adhanSound, forKey: "adhanSound")
         if !adhanSound { AdhanPlayer.shared.stop() }
         NotificationScheduler.shared.reschedule(state: self)
     } }
-    @Published var fajrAlarmEnabled: Bool { didSet { d.set(fajrAlarmEnabled, forKey: "fajrAlarm") } }
-    @Published var fajrAlarmMinutes: Int { didSet { d.set(fajrAlarmMinutes, forKey: "fajrAlarmMin") } }
+    @Published var fajrAlarmEnabled: Bool { didSet {
+        d.set(fajrAlarmEnabled, forKey: "fajrAlarm")
+        NotificationScheduler.shared.reschedule(state: self)
+    } }
+    @Published var fajrAlarmMinutes: Int { didSet {
+        d.set(fajrAlarmMinutes, forKey: "fajrAlarmMin")
+        NotificationScheduler.shared.reschedule(state: self)
+    } }
 
     @Published var updateBanner: (version: String, url: URL)? = nil
+    @Published var updateBannerHidden = false // «لاحقًا»: لهذه الجلسة فقط مثل أندرويد
     @Published var remoteMessage: RemoteMsg? = nil
     @Published var showWhatsNew = false
 
@@ -63,7 +91,10 @@ final class AppState: ObservableObject {
         methodID = d.string(forKey: "method") ?? ""
         asrOverride = d.integer(forKey: "asr")
         hijriAdjust = d.integer(forKey: "hijriAdjust")
-        iqama = (d.array(forKey: "iqama") as? [Int]) ?? [25, 15, 15, 10, 15]
+        let storedIqama = (d.array(forKey: "iqama") as? [Int]) ?? []
+        iqama = (0..<5).map { i in
+            min(90, max(0, i < storedIqama.count ? storedIqama[i] : [25, 15, 15, 10, 15][i]))
+        }
         english = d.bool(forKey: "english")
         let storedFontScale = d.object(forKey: "fontScale") as? Double ?? 1.0
         let storedAccessibility = d.bool(forKey: "a11y")
@@ -75,6 +106,9 @@ final class AppState: ObservableObject {
         customHeader = d.bool(forKey: "customHeader")
         headerHex = d.string(forKey: "headerHex") ?? "#1B4F9C"
         bgHex = d.string(forKey: "bgHex") ?? ""
+        showDuha = d.object(forKey: "showDuha") as? Bool ?? true
+        showHomeCards = d.object(forKey: "showHomeCards") as? Bool ?? true
+        showGregorian = d.object(forKey: "showGregorian") as? Bool ?? true
         fullAdhan = d.bool(forKey: "fullAdhan")
         voice = d.string(forKey: "voice") ?? "salman"
         adhanSound = d.object(forKey: "adhanSound") as? Bool ?? true

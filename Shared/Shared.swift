@@ -342,12 +342,20 @@ public struct DayTimes {
         let start = cal.startOfDay(for: day)
         let hijri = Hijri.from(date: start, timeZone: tz, adjust: s.hijriAdjust)
         let method = PrayerCalc.method(id: s.methodID) ?? PrayerCalc.autoMethod(country: s.countryCode)
-        let offset = Double(tz.secondsFromGMT(for: start)) / 3600
+        // إزاحة الظهر وبناء جداري مثل أندرويد، حتى لا ينزاح يوم
+        // انتقال التوقيت الصيفي ساعةً.
+        let noon = cal.date(byAdding: .hour, value: 12, to: start) ?? start
+        let offset = Double(tz.secondsFromGMT(for: noon)) / 3600
         let mins = PrayerCalc.times(date: start, lat: s.lat, lng: s.lng,
                                     ramadan: hijri.1 == 8, method: method,
                                     tzOffsetHours: offset, asrOverride: s.asrOverride,
                                     timeZone: tz)
-        let dates = mins.map { start.addingTimeInterval(Double($0) * 60) }
+        let dates = mins.map { minute -> Date in
+            var comps = cal.dateComponents([.year, .month, .day], from: start)
+            comps.hour = minute / 60; comps.minute = minute % 60; comps.second = 0
+            comps.timeZone = tz
+            return cal.date(from: comps) ?? start.addingTimeInterval(Double(minute) * 60)
+        }
         return DayTimes(dates: dates, minutes: mins)
     }
 }
@@ -364,7 +372,10 @@ public struct NextPrayer {
             if now < t { return NextPrayer(index: idx, date: t, isIqama: false) }
             if now < iqamaDate { return NextPrayer(index: idx, date: iqamaDate, isIqama: true) }
         }
-        let tomorrow = DayTimes.compute(snapshot: s, on: now.addingTimeInterval(86400))
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: s.timeZoneID) ?? .current
+        let tomorrow = DayTimes.compute(
+            snapshot: s, on: cal.date(byAdding: .day, value: 1, to: now) ?? now)
         return NextPrayer(index: 0, date: tomorrow.dates[0], isIqama: false)
     }
 }

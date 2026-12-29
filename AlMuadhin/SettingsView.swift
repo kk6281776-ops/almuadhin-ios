@@ -42,6 +42,21 @@ struct SettingsView: View {
                    sub: state.t("لون التمييز ولون الرأس",
                                 "Accent color and header color"),
                    dest: AnyView(InterfaceSettingsView())),
+            Option(id: 7,
+                   title: state.t("الويدجت وألوانها 🧩", "Widgets & colors 🧩"),
+                   sub: state.t("ويدجتات الشاشة الرئيسية وشاشة القفل",
+                                "Home and lock screen widgets"),
+                   dest: AnyView(WidgetsSettingsView())),
+            Option(id: 8,
+                   title: state.t("عدّاد التسبيح 📿", "Tasbih counter 📿"),
+                   sub: state.t("سبحان الله 33، الحمد لله 33، الله أكبر 33…",
+                                "Subhan Allah 33, Alhamdu lillah 33, Allahu Akbar 33…"),
+                   dest: AnyView(TasbihView())),
+            Option(id: 9,
+                   title: state.t("الأذونات", "Permissions"),
+                   sub: state.t("الإشعارات والموقع",
+                                "Notifications and location"),
+                   dest: AnyView(PermissionsView())),
             Option(id: 5,
                    title: state.t("الملاحظات 📝", "Feedback 📝"),
                    sub: state.t("اكتب ملاحظتك أو مشكلتك وأرسلها مباشرة",
@@ -279,7 +294,8 @@ struct LocationSettingsView: View {
                 .buttonStyle(.plain)
                 Divider().background(Theme.stroke)
                 Picker(selection: $state.methodID) {
-                    Text(state.t("تلقائي حسب الدولة", "Automatic by country")).tag("")
+                    Text(state.t("تلقائي حسب الدولة (\(state.method.name))",
+                                 "Automatic by country (\(state.method.name))")).tag("")
                     ForEach(PrayerCalc.methods) { Text($0.name).tag($0.id) }
                 } label: {
                     Text(state.t("طريقة الحساب", "Calculation method"))
@@ -294,7 +310,7 @@ struct LocationSettingsView: View {
                     Text(state.t("العصر", "Asr")).font(.system(size: fs(17)))
                 }
                 .font(.system(size: fs(17)))
-                Stepper(value: $state.hijriAdjust, in: -2...2) {
+                Stepper(value: $state.hijriAdjust, in: -1...1) {
                     Text(state.t("تعديل الهجري: \(state.hijriAdjust) يوم",
                                  "Hijri adjustment: \(state.hijriAdjust) day"))
                         .font(.system(size: fs(17)))
@@ -346,7 +362,7 @@ struct IqamaSettingsView: View {
                 ForEach(Array(PrayerCalc.prayers.enumerated()), id: \.offset) { order, idx in
                     Stepper(value: Binding(get: { state.iqama[order] },
                                            set: { state.iqama[order] = $0 }),
-                            in: 0...60) {
+                            in: 0...90) {
                         Text("\(state.prayerName(idx)): \(state.iqama[order]) \(state.t("دقيقة", "min"))")
                             .font(.system(size: fs(17)))
                     }
@@ -387,6 +403,19 @@ struct InterfaceSettingsView: View {
                 ColorRow(title: state.t("لون التمييز", "Accent color"),
                          hex: $state.accentHex)
                 Divider().background(Theme.stroke)
+                BgColorRow(hex: $state.bgHex)
+                Divider().background(Theme.stroke)
+                Toggle(isOn: $state.showDuha) {
+                    Text(state.t("إظهار بطاقة الضحى", "Show Duha card")).font(.system(size: fs(17)))
+                }
+                Toggle(isOn: $state.showHomeCards) {
+                    Text(state.t("إظهار بطاقتي الأذكار والأيام البيض", "Show adhkar/white-days cards"))
+                        .font(.system(size: fs(17)))
+                }
+                Toggle(isOn: $state.showGregorian) {
+                    Text(state.t("إظهار التاريخ الميلادي", "Show Gregorian date")).font(.system(size: fs(17)))
+                }
+                Divider().background(Theme.stroke)
                 Toggle(isOn: $state.customHeader) {
                     Text(state.t("لون رأس مخصص", "Custom header color"))
                         .font(.system(size: fs(17)))
@@ -419,6 +448,27 @@ struct ColorRow: View {
                         .aspectRatio(1, contentMode: .fit)
                         .overlay(Circle().stroke(Color.primary, lineWidth: hex == p ? 2 : 0))
                         .onTapGesture { hex = p }
+                }
+            }
+        }
+    }
+}
+
+struct BgColorRow: View {
+    @EnvironmentObject var state: AppState
+    @Binding var hex: String
+    private let presets = ["#140E08", "#0B1220", "#101A12", "#1A1024", "#201408", "#0E1A1A"]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(state.t("لون الخلفية", "Background color")).font(.system(size: fs(17)))
+            HStack(spacing: 6) {
+                ForEach(presets, id: \.self) { p in
+                    Circle().fill(Color(hex: p))
+                        .frame(maxWidth: fs(34), maxHeight: fs(34))
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay(Circle().stroke(Color.primary,
+                                                 lineWidth: (hex.isEmpty ? "#140E08" : hex) == p ? 2 : 0))
+                        .onTapGesture { hex = p == "#140E08" ? "" : p }
                 }
             }
         }
@@ -475,16 +525,57 @@ struct CityPickerView: View {
     }
 }
 
+struct WidgetsSettingsView: View {
+    @EnvironmentObject var state: AppState
+    var body: some View {
+        SettingsScreen(title: state.t("الويدجت وألوانها 🧩", "Widgets & colors 🧩")) {
+            SettingsCard {
+                Text(state.t("أضف الويدجت من الشاشة الرئيسية أو شاشة القفل: اضغط مطولًا ثم + وابحث عن المؤذن. لونها يتبع لون التمييز.",
+                             "Add widgets from Home or Lock Screen: long-press, tap +, search AlMuadhin. Their color follows the accent color."))
+                    .font(.system(size: fs(15))).foregroundColor(Theme.muted)
+                ColorRow(title: state.t("لون التمييز والويدجت", "Accent & widget color"),
+                         hex: $state.accentHex)
+            }
+        }
+    }
+}
+
+struct PermissionsView: View {
+    @EnvironmentObject var state: AppState
+    var body: some View {
+        SettingsScreen(title: state.t("الأذونات", "Permissions")) {
+            SettingsCard {
+                Text(state.t("الإشعارات لازمة للأذان والإقامة ومنبه الفجر، والموقع للمواقيت والقبلة تلقائيًا.",
+                             "Notifications are needed for adhan, iqama and Fajr alarm; location for automatic times and qibla."))
+                    .font(.system(size: fs(15))).foregroundColor(Theme.muted)
+                AndroidButton(title: state.t("طلب إذن الإشعارات", "Request notifications"), gold: true) {
+                    NotificationScheduler.shared.requestAuthorization()
+                }
+                AndroidButton(title: state.t("طلب إذن الموقع", "Request location")) {
+                    LocationService.shared.requestOnce()
+                }
+                AndroidButton(title: state.t("فتح إعدادات آيفون", "Open iPhone Settings")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct FeedbackView: View {
     @EnvironmentObject var state: AppState
     @State private var note = ""
     @State private var sending = false
     @State private var result: String? = nil
+    @State private var failed = false
+    @State private var generation = 0
     var body: some View {
         SettingsScreen(title: state.t("الملاحظات 📝", "Feedback 📝")) {
             SettingsCard {
-                Text(state.t("اكتب ملاحظتك أو المشكلة اللي واجهتك، وتوصلنا بدون ما يظهر عنوان.",
-                             "Write your note or problem; it reaches us privately."))
+                Text(state.t("اكتب ملاحظتك أو المشكلة اللي واجهتك، وتوصلنا بدون ما يظهر عنوان. يُرفق موديل الجهاز ونسخة التطبيق تلقائيًا.",
+                             "Write your note or problem; it reaches us privately. Device model and app version are attached automatically."))
                     .font(.system(size: fs(14))).foregroundColor(Theme.muted)
                 TextEditor(text: $note)
                     .font(.system(size: fs(17)))
@@ -499,24 +590,35 @@ struct FeedbackView: View {
                               ? state.t("جارٍ الإرسال…", "Sending…")
                               : state.t("إرسال", "Send"),
                               gold: true) {
-                    sending = true; result = nil
-                    FeedbackService.send(note: note) { ok in
-                        sending = false
-                        if ok {
-                            note = ""
-                            result = state.t("وصلتنا ملاحظتك، شكرًا لك", "Received, thank you")
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { result = nil }
-                        } else {
-                            result = state.t("ما وصلت، تأكد من الإنترنت وحاول مرة ثانية",
-                                             "Failed; check connection and retry")
-                        }
-                    }
+                    send()
                 }
                 .disabled(sending || note.trimmingCharacters(in: .whitespaces).isEmpty)
                 .opacity(sending || note.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
                 if let result {
                     Text(result).font(.system(size: fs(15))).foregroundColor(Theme.gold)
                 }
+                if failed {
+                    AndroidButton(title: state.t("إعادة المحاولة", "Retry")) { send() }
+                }
+            }
+        }
+    }
+    private func send() {
+        sending = true; result = nil; failed = false
+        generation += 1
+        let gen = generation
+        FeedbackService.send(note: note) { ok in
+            sending = false
+            if ok {
+                note = ""
+                result = state.t("وصلتنا ملاحظتك، شكرًا لك", "Received, thank you")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    if generation == gen { result = nil }
+                }
+            } else {
+                failed = true
+                result = state.t("ما وصلت، تأكد من الإنترنت وحاول مرة ثانية",
+                                 "Failed; check connection and retry")
             }
         }
     }
@@ -560,14 +662,27 @@ struct AboutView: View {
 import AVFoundation
 enum SpeechService {
     private static let synth = AVSpeechSynthesizer()
+    private static var volumeObservation: NSKeyValueObservation?
+    private static var lastVolume: Float = 0
     static func speakTimes(state: AppState) {
+        stop()
         let times = DayTimes.compute(snapshot: state.snapshot(), on: Date())
-        let text = PrayerCalc.prayers.map {
+        let intro = state.t("مواقيت الصلاة في \(state.city): ",
+                            "Prayer times in \(state.city): ")
+        let text = intro + PrayerCalc.prayers.map {
             "\(state.prayerName($0)) \(fmtTime(times.dates[$0], tz: state.timeZone, english: state.english))"
         }.joined(separator: "، ")
         let u = AVSpeechUtterance(string: text)
         u.voice = AVSpeechSynthesisVoice(language: state.english ? "en-US" : "ar-SA")
         synth.speak(u)
+        lastVolume = AVAudioSession.sharedInstance().outputVolume
+        volumeObservation = AVAudioSession.sharedInstance()
+            .observe(\.outputVolume, options: [.new]) { _, change in
+                if let v = change.newValue, v != lastVolume { stop() }
+            }
     }
-    static func stop() { synth.stopSpeaking(at: .immediate) }
+    static func stop() {
+        synth.stopSpeaking(at: .immediate)
+        volumeObservation?.invalidate(); volumeObservation = nil
+    }
 }

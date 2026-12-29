@@ -8,12 +8,18 @@ func fs(_ size: CGFloat) -> CGFloat { size * appFontScale }
 
 /// لوحة أندرويد 1.46 الحرفية (BgTheme البني الداكن + Accent ذهبي هادئ).
 enum Theme {
-    static let bg = Color(red: 20/255, green: 14/255, blue: 8/255)
+    static var bg: Color {
+        let hex = UserDefaults.standard.string(forKey: "bgHex") ?? ""
+        return hex.isEmpty ? Color(red: 20/255, green: 14/255, blue: 8/255)
+            : Color(hex: hex)
+    }
     static let card = Color(red: 36/255, green: 23/255, blue: 12/255)
     static let card2 = Color(red: 43/255, green: 28/255, blue: 16/255)
     static let bar = Color(red: 29/255, green: 18/255, blue: 8/255)
     static let text = Color(red: 245/255, green: 234/255, blue: 214/255)
-    static let gold = Color(red: 201/255, green: 173/255, blue: 122/255) // #C9AD7A
+    static var gold: Color {
+        Color(hex: UserDefaults.standard.string(forKey: "accent") ?? "#C9AD7A")
+    }
     // Accent.muted(gold) / stroke / dark / softFill محسوبة من كود أندرويد
     static let muted = Color(red: 197/255, green: 183/255, blue: 158/255)
     static let stroke = Color(red: 92/255, green: 78/255, blue: 54/255)
@@ -22,7 +28,7 @@ enum Theme {
     static let inkOnGold = Color(red: 32/255, green: 24/255, blue: 14/255)
     static let iconCircle = Color(red: 78/255, green: 60/255, blue: 39/255)
     // المصحف
-    static let mBgNight = bg
+    static var mBgNight: Color { bg }
     static let mCardNight = card
     static let mBgDay = Color(red: 247/255, green: 239/255, blue: 216/255)
     static let mCardDay = Color(red: 255/255, green: 251/255, blue: 238/255)
