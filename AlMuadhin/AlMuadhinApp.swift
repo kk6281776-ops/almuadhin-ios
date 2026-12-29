@@ -71,7 +71,7 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                body: state.t("• إصلاح الرسائل المنبثقة", "• Popup message fixes"),
+                message: state.t("• إصلاح الرسائل المنبثقة", "• Popup message fixes"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",
@@ -87,7 +87,7 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: msg.title.isEmpty
                     ? state.t("المؤذن", "Al Muadhin") : msg.title,
-                body: msg.text,
+                message: msg.text,
                 closeLabel: state.t("إغلاق", "Close"),
                 accessibility: state.accessibility) {
                 RemoteService.shared.dismissInternal(id: msg.id,
@@ -106,7 +106,7 @@ struct AlMuadhinApp: App {
 /// خط التطبيق بسقف ×1.3 كما dialogFontCorrection.
 struct AndroidDialog: View {
     let title: String
-    let body: String
+    let message: String
     var bodySize: CGFloat = 16.5
     var footer: String = ""
     let closeLabel: String
@@ -154,7 +154,7 @@ struct AndroidDialog: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(body)
+                    Text(message)
                         .font(.system(size: bodySize * scale))
                         .foregroundColor(Theme.text)
                         .lineSpacing(bodySize * scale * 0.25)
