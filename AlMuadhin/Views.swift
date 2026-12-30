@@ -172,14 +172,23 @@ struct HomeView: View {
                     .overlay(RoundedRectangle(cornerRadius: 28).stroke(Theme.goldDark, lineWidth: 1))
                     .cornerRadius(28)
                     .padding(.top, 10)
-                    // الساعة داخل الأزرق تحت العدّاد (الطقس محذوف بطلب عمر)
-                    HStack {
+                    // الساعة داخل الأزرق تحت العدّاد، والطقس الصغير
+                    // في الوسط (تجربة iOS بطلب عمر، بدون اسم مدينة)
+                    HStack(spacing: 6) {
                         Text(state.t("🕐 الآن", "🕐 Now"))
                             .font(.system(size: fs(12.5), weight: .bold)).foregroundColor(ink)
-                        Spacer()
+                            .lineLimit(1).fixedSize()
+                        Spacer(minLength: 4)
+                        if let w = state.weather {
+                            Text(w.text(english: state.english))
+                                .font(.system(size: fs(13.5), weight: .bold))
+                                .foregroundColor(ink)
+                                .lineLimit(1).minimumScaleFactor(0.65)
+                        }
+                        Spacer(minLength: 4)
                         Text(clockText())
                             .font(.system(size: fs(16), weight: .bold)).foregroundColor(ink)
-                            .monospacedDigit()
+                            .monospacedDigit().lineLimit(1).fixedSize()
                     }
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(day ? Color.white.opacity(0.47)

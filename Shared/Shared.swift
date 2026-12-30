@@ -379,3 +379,110 @@ public struct NextPrayer {
         return NextPrayer(index: 0, date: tomorrow.dates[0], isIqama: false)
     }
 }
+
+/// طقس صغير (تجربة iOS فقط بطلب عمر 2026-12-30): Open-Meteo
+/// المفتوح بلا مفتاح — نفس مصدر الطقس قبل حذفه. إحداثيات
+/// مقرّبة لخانتين (~1 كم) لموقع/مدينة الصلاة الحالية، كاش
+/// مشترك 30 دقيقة بين التطبيق والويدجتات، وبدون اسم مدينة.
+public struct WeatherInfo: Codable, Equatable {
+    public var temp: Double
+    public var code: Int
+    public var isDay: Bool
+    public var lat: Double
+    public var lng: Double
+    public var fetchedAt: Date
+    public init(temp: Double, code: Int, isDay: Bool,
+                lat: Double, lng: Double, fetchedAt: Date) {
+        self.temp = temp; self.code = code; self.isDay = isDay
+        self.lat = lat; self.lng = lng; self.fetchedAt = fetchedAt
+    }
+    /// صيغة صغيرة: «🌤️ 27° غائم جزئيًا» أو بدون وصف للأماكن الضيقة.
+    public func text(english: Bool, withDesc: Bool = true) -> String {
+        let t = "\(WeatherText.emoji(code: code, isDay: isDay)) \(Int(temp.rounded()))°"
+        return withDesc ? "\(t) \(WeatherText.desc(code: code, english: english))" : t
+    }
+}
+
+public enum WeatherText {
+    public static func emoji(code: Int, isDay: Bool) -> String {
+        switch code {
+        case 0: return isDay ? "☀️" : "🌙"
+        case 1: return isDay ? "🌤️" : "🌙"
+        case 2: return "⛅"
+        case 3: return "☁️"
+        case 45, 48: return "🌫️"
+        case 51, 53, 55, 56, 57: return "🌦️"
+        case 61, 63, 65, 66, 67, 80, 81, 82: return "🌧️"
+        case 71, 73, 75, 77, 85, 86: return "🌨️"
+        case 95, 96, 99: return "⛈️"
+        default: return "🌤️"
+        }
+    }
+    public static func desc(code: Int, english: Bool) -> String {
+        let ar: String, en: String
+        switch code {
+        case 0: ar = "صافي"; en = "Clear"
+        case 1: ar = "صافي غالبًا"; en = "Mostly clear"
+        case 2: ar = "غائم جزئيًا"; en = "Partly cloudy"
+        case 3: ar = "غائم"; en = "Cloudy"
+        case 45, 48: ar = "ضباب"; en = "Fog"
+        case 51, 53, 55, 56, 57: ar = "رذاذ"; en = "Drizzle"
+        case 61, 80: ar = "مطر خفيف"; en = "Light rain"
+        case 63, 81: ar = "مطر"; en = "Rain"
+        case 65, 82: ar = "مطر غزير"; en = "Heavy rain"
+        case 66, 67: ar = "مطر متجمد"; en = "Freezing rain"
+        case 71, 73, 75, 77, 85, 86: ar = "ثلج"; en = "Snow"
+        case 95, 96, 99: ar = "عواصف رعدية"; en = "Thunderstorms"
+        default: ar = "غائم جزئيًا"; en = "Partly cloudy"
+        }
+        return english ? en : ar
+    }
+}
+
+public enum WeatherStore {
+    private static let key = "weatherCache"
+    public static func cached() -> WeatherInfo? {
+        guard let data = SharedStore.defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(WeatherInfo.self, from: data)
+    }
+    /// صالح للعرض: لنفس المكان تقريبًا وأحدث من 6 ساعات؛
+    /// أقدم من ذلك يختفي بنظافة بدل عرض طقس قديم.
+    public static func displayable(lat: Double, lng: Double,
+                                   now: Date = Date()) -> WeatherInfo? {
+        guard let w = cached(),
+              abs(w.lat - lat) < 0.1, abs(w.lng - lng) < 0.1,
+              now.timeIntervalSince(w.fetchedAt) < 6 * 3600 else { return nil }
+        return w
+    }
+    public static func isFresh(lat: Double, lng: Double,
+                               now: Date = Date()) -> Bool {
+        guard let w = cached() else { return false }
+        return abs(w.lat - lat) < 0.05 && abs(w.lng - lng) < 0.05
+            && now.timeIntervalSince(w.fetchedAt) < 30 * 60
+    }
+    /// يجلب عند الحاجة فقط (كاش 30 دقيقة) ويخزّن في المشترك.
+    /// الفشل صامت: يبقى الكاش السابق إن وجد.
+    public static func refreshIfNeeded(lat: Double, lng: Double) async {
+        if isFresh(lat: lat, lng: lng) { return }
+        let rLat = (lat * 100).rounded() / 100
+        let rLng = (lng * 100).rounded() / 100
+        let urlString = "https://api.open-meteo.com/v1/forecast"
+            + "?latitude=\(rLat)&longitude=\(rLng)"
+            + "&current=temperature_2m,weather_code,is_day&timezone=auto"
+        guard let url = URL(string: urlString) else { return }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 10
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let cur = obj["current"] as? [String: Any],
+              let temp = (cur["temperature_2m"] as? NSNumber)?.doubleValue,
+              let code = (cur["weather_code"] as? NSNumber)?.intValue
+        else { return }
+        let isDay = ((cur["is_day"] as? NSNumber)?.intValue ?? 1) == 1
+        let w = WeatherInfo(temp: temp, code: code, isDay: isDay,
+                            lat: lat, lng: lng, fetchedAt: Date())
+        if let encoded = try? JSONEncoder().encode(w) {
+            SharedStore.defaults.set(encoded, forKey: key)
+        }
+    }
+}

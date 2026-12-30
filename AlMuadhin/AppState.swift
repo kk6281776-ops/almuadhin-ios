@@ -64,6 +64,10 @@ final class AppState: ObservableObject {
         NotificationScheduler.shared.reschedule(state: self)
     } }
 
+    /// طقس صغير تجريبي (iOS فقط): من كاش Open-Meteo المشترك،
+    /// يظهر في شريط الساعة والويدجتات، ويختفي بدون بيانات.
+    @Published var weather: WeatherInfo? = nil
+    private var weatherFetching = false
     @Published var updateBanner: (version: String, url: URL)? = nil
     @Published var updateBannerHidden = false // «لاحقًا»: لهذه الجلسة فقط مثل أندرويد
     @Published var showWhatsNew = false
@@ -138,10 +142,26 @@ final class AppState: ObservableObject {
     func syncSnapshot() {
         SharedStore.save(snapshot())
         WidgetCenter.shared.reloadAllTimelines()
+        refreshWeather()
     }
     func refreshAll() {
         syncSnapshot()
         NotificationScheduler.shared.reschedule(state: self)
+        refreshWeather()
+    }
+    /// يجلب الطقس لموقع/مدينة الصلاة الحالية عند فتح التطبيق
+    /// أو تغيّر المكان، بكاش 30 دقيقة؛ الفشل صامت ويبقى الكاش.
+    func refreshWeather() {
+        weather = WeatherStore.displayable(lat: lat, lng: lng)
+        if weatherFetching || WeatherStore.isFresh(lat: lat, lng: lng) { return }
+        weatherFetching = true
+        let la = lat, ln = lng
+        Task { @MainActor in
+            await WeatherStore.refreshIfNeeded(lat: la, lng: ln)
+            self.weatherFetching = false
+            self.weather = WeatherStore.displayable(lat: self.lat, lng: self.lng)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     // وش الجديد: مرة بعد أول تثبيت ومرة بعد كل تحديث.
