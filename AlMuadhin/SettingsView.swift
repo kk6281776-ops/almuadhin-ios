@@ -250,9 +250,7 @@ struct SettingsScreen<Content: View>: View {
                     .padding(.bottom, 110)
             }
         }
-        .background {
-            if let background { background } else { Theme.bg }
-        }
+        .background(background ?? AnyView(Theme.bg))
         .foregroundColor(Theme.text)
         .tint(Theme.gold)
         .navigationBarHidden(true)
@@ -858,9 +856,7 @@ struct CityPickerView: View {
         }
         .font(.system(size: fs(17)))
         .scrollContentBackground(.hidden)
-        .background {
-            if let background { background } else { Theme.bg }
-        }
+        .background(Theme.bg)
         .foregroundColor(Theme.text)
         .tint(Theme.gold)
         .searchable(text: $query, prompt: state.t("ابحث عن مدينة", "Search city"))
