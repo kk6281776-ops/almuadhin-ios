@@ -186,7 +186,7 @@ final class AudioMushafPlayer: ObservableObject {
         }
         setupRemoteCommands(english: english)
         if startAt > 0 {
-            newPlayer.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
+            newPlayer.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
             position = startAt
         }
         newPlayer.play()
@@ -234,7 +234,7 @@ final class AudioMushafPlayer: ObservableObject {
     func seek(to seconds: Double) {
         guard let player, duration > 0 else { return }
         let target = min(max(0, seconds), duration)
-        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
         position = target
     }
 
