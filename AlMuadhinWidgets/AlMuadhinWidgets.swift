@@ -264,12 +264,15 @@ struct TasbihWidgetView: View {
                 Text("📿").font(.headline)
             }
             Text(phrases[stage])
-                .font(family == .accessoryCircular ? .caption2.bold() : .headline)
-                .foregroundColor(accent).lineLimit(1).minimumScaleFactor(0.7)
+                .font(family == .accessoryCircular
+                      ? .system(size: 14, weight: .bold) : .headline)
+                .foregroundColor(accent).lineLimit(1)
+                .minimumScaleFactor(family == .accessoryCircular ? 0.55 : 0.7)
             Text("\(entry.snapshot.tasbihCount)")
-                .font(.system(size: family == .accessoryCircular ? 20 : 34,
+                .font(.system(size: family == .accessoryCircular ? 28 : 34,
                               weight: .bold, design: .rounded))
                 .foregroundColor(WTheme.text)
+                .lineLimit(1).minimumScaleFactor(0.5)
             if family != .accessoryCircular {
                 Text(entry.snapshot.english ? "of \(target) • tap to count"
                                             : "من \(target) • اضغط للتسبيح")
@@ -359,8 +362,11 @@ struct LockRectView: View {
                     .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8)
             }
             HStack(spacing: 6) {
-                Text(entry.next.date, style: .timer).monospacedDigit()
+                Text(entry.next.date, style: .timer)
+                    .font(.subheadline.bold()).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.8)
                 Text(wHijri(entry)).font(.caption)
+                    .lineLimit(1).minimumScaleFactor(0.8)
             }
         }
     }
@@ -371,8 +377,9 @@ struct LockCircleView: View {
         VStack(spacing: 0) {
             Image(systemName: entry.next.index >= 4 ? "moon.fill" : "sun.max.fill")
             Text(wTime(entry.next.date, entry.snapshot))
-                .font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.6)
-            Text(wName(entry)).font(.caption2).lineLimit(1)
+                .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(wName(entry)).font(.caption2.weight(.semibold))
+                .lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 }
@@ -418,10 +425,10 @@ struct TasbihEntryView: View {
     @Environment(\.widgetFamily) private var family
     var body: some View {
         if family == .accessoryCircular {
-            // شاشة القفل: الاستغفار بدل الحمد لله (طلب عمر)،
-            // بنفس عدّاد الاستغفار المشترك وبدون تصفيره.
-            // ويدجت التسبيح في الشاشة الرئيسية بدون أي تعديل.
-            LockIstighfarView(entry: entry)
+            // شاشة القفل: المسبحة تعرض ذكر التسبيح الحالي وعدّاده
+            // المشترك (لا الاستغفار حتى لا تتكرر مع ويدجت الاستغفار)،
+            // بخط أكبر. الشاشة الرئيسية بدون تعديل شكلي.
+            TasbihWidgetView(entry: entry)
         } else {
             TasbihWidgetView(entry: entry).widgetBackground()
         }
@@ -441,16 +448,19 @@ struct LockIstighfarView: View {
         }
     }
     private var content: some View {
-        VStack(spacing: 0) {
+        // خط أكبر بوضوح لشاشة القفل ومعاينة المنتقي معًا (نفس العرض)،
+        // مع تقليص تلقائي نظيف للأرقام الكبيرة حتى لا يُقص شيء.
+        VStack(spacing: 1) {
             Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
-                .font(.caption2.bold())
+                .font(.system(size: 14, weight: .bold))
                 .foregroundColor(WTheme.accent(entry.snapshot))
-                .lineLimit(1).minimumScaleFactor(0.55)
+                .lineLimit(1).minimumScaleFactor(0.6)
             Text("\(entry.snapshot.istighfarCount)")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .font(.system(size: 28, weight: .bold, design: .rounded))
                 .foregroundColor(WTheme.text)
-                .lineLimit(1).minimumScaleFactor(0.5)
+                .lineLimit(1).minimumScaleFactor(0.4)
         }
+        .padding(.horizontal, 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
     }
