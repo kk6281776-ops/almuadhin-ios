@@ -780,7 +780,7 @@ struct SilentReminderSettingsView: View {
                 }
                 Divider().background(Theme.stroke)
                 Text(state.t("بعد الأذان بنص دقيقة يجيك إشعار بدون صوت: «لا تنسى تحط الجوال صامت»، وبعد الأذان بنص ساعة إشعار بصوت عادي: «لا تنسى ترجع الجوال عام». لكل صلاة من الصلوات الخمس.",
-                             "Half a minute after the adhan, a silent notification: \u201CDon't forget to silence your phone\u201D; half an hour after the adhan, a normal-sound notification: \u201CDon't forget to unsilence your phone\u201D. For each of the five prayers."))
+                             "Half a minute after the adhan, a silent notification: \u{201C}Don't forget to silence your phone\u{201D}; half an hour after the adhan, a normal-sound notification: \u{201C}Don't forget to unsilence your phone\u{201D}. For each of the five prayers."))
                     .font(.system(size: fs(14))).foregroundColor(Theme.muted)
                 Text(state.t("آيفون ما يقبل الصامت التلقائي، فهذا تذكير بس وما يغيّر صوت جوالك بنفسه.",
                              "iPhone does not allow automatic silencing; this only reminds you and does not change your phone's sound itself."))
