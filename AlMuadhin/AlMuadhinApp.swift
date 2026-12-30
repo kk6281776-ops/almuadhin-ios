@@ -68,8 +68,8 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                message: state.t("• إصلاحات",
-                               "• Fixes"),
+                message: state.t("• اختيار صوت القارئ من الإعدادات للمصحف الصوتي والآية",
+                               "• Choose the reciter voice in Settings for the audio mushaf and ayah"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",

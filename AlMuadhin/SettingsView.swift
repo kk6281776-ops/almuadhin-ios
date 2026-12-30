@@ -28,6 +28,11 @@ struct SettingsView: View {
                    sub: state.t("طقس مدينتك بشكل شبه مفصّل",
                                 "Your city weather in semi detail"),
                    dest: AnyView(WeatherSettingsView())),
+            Option(id: 12,
+                   title: state.t("صوت القارئ 🎧", "Reciter voice 🎧"),
+                   sub: state.t("قارئ المصحف الصوتي والآية: \(AudioReciter.selected.nameAr)",
+                                "Audio mushaf and ayah reciter: \(AudioReciter.selected.nameEn)"),
+                   dest: AnyView(ReciterSettingsView())),
             Option(id: 1,
                    title: state.t("صوت الأذان 🔊", "Adhan sound 🔊"),
                    sub: state.t("تشغيل الأذان وسماعه واختيار صوت المؤذن",
@@ -1079,5 +1084,48 @@ enum SpeechService {
     static func stop() {
         synth.stopSpeaking(at: .immediate)
         volumeObservation?.invalidate(); volumeObservation = nil
+    }
+}
+
+
+/// صوت القارئ (آيفون فقط، تجربة المصحف الصوتي): اختيار قارئ
+/// المصحف الصوتي والضغط على الآية من قراء MP3Quran الذين
+/// عندهم توقيتات آيات رسمية، ويُحفظ الاختيار. الافتراضي
+/// خالد الجليل. تغيير القارئ يوقف التشغيل الحالي.
+struct ReciterSettingsView: View {
+    @EnvironmentObject var state: AppState
+    @ObservedObject private var audio = AudioMushafPlayer.shared
+    var body: some View {
+        SettingsScreen(title: state.t("صوت القارئ 🎧", "Reciter voice 🎧")) {
+            SettingsCard {
+                Text(state.t("اختر قارئ المصحف الصوتي والضغط على الآية. كلهم مصحف كامل بالبث من MP3Quran ويحتاج إنترنت، والآية تشتغل لحالها وتقف عند نهايتها.",
+                             "Choose the reciter for the audio mushaf and tapping an ayah. All are full mushafs streamed from MP3Quran and need internet; an ayah plays alone and stops at its end."))
+                    .font(.system(size: fs(14))).foregroundColor(Theme.muted)
+                ForEach(Array(AudioReciter.all.enumerated()), id: \.element.id) { i, r in
+                    Button {
+                        audio.setReciter(r, english: state.english)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text("🎧").font(.system(size: fs(17)))
+                            Text(state.t(r.nameAr, r.nameEn))
+                                .font(.system(size: fs(17),
+                                              weight: audio.reciterCode == r.code ? .bold : .regular))
+                                .foregroundColor(audio.reciterCode == r.code ? Theme.gold : Theme.text)
+                            Spacer(minLength: 0)
+                            if audio.reciterCode == r.code {
+                                Text("✓").font(.system(size: fs(20), weight: .bold))
+                                    .foregroundColor(Theme.gold)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                    if i < AudioReciter.all.count - 1 {
+                        Divider().background(Theme.stroke)
+                    }
+                }
+            }
+        }
     }
 }

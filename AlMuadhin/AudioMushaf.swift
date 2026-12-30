@@ -3,10 +3,42 @@ import AVFoundation
 import MediaPlayer
 import Combine
 
-/// المصحف الصوتي كاملًا بصوت خالد الجليل، بثًّا من MP3Quran
-/// (API الرسمي mp3quran.net، القارئ 20، حفص عن عاصم مرتل،
-/// 114 سورة). لا ملفات داخل التطبيق ولا تحميل؛ تشغيل بالبث
-/// فقط، ويكمل في الخلفية (وضع audio في الخلفية مفعّل أصلًا).
+/// قارئ المصحف الصوتي: كلهم من MP3Quran الرسمي، حفص عن عاصم
+/// مرتل، مصحف كامل 114 سورة، وعندهم توقيتات آيات رسمية
+/// (has_ayah_timings) حتى تشتغل الآية لحالها وتقف عند نهايتها.
+/// تُحقّق من كل واحد فيهم (التوقيتات والبث) قبل إضافته.
+struct AudioReciter: Identifiable {
+    let code: String      // مثل khalid-jalil/r1 في MP3Quran
+    let nameAr: String
+    let nameEn: String
+    var id: String { code }
+    static let all: [AudioReciter] = [
+        AudioReciter(code: "khalid-jalil/r1", nameAr: "خالد الجليل", nameEn: "Khaled Al-Jalil"),
+        AudioReciter(code: "mishary-alafasy/r1", nameAr: "مشاري العفاسي", nameEn: "Mishary Alafasy"),
+        AudioReciter(code: "maher-muaiqly/r1", nameAr: "ماهر المعيقلي", nameEn: "Maher Al-Muaiqly"),
+        AudioReciter(code: "abdulrahman-sudais/r1", nameAr: "عبدالرحمن السديس", nameEn: "Abdulrahman Al-Sudais"),
+        AudioReciter(code: "saud-shuraim/r1", nameAr: "سعود الشريم", nameEn: "Saud Al-Shuraim"),
+        AudioReciter(code: "yasser-dosari/r1", nameAr: "ياسر الدوسري", nameEn: "Yasser Al-Dosari"),
+        AudioReciter(code: "saad-ghamdi/r1", nameAr: "سعد الغامدي", nameEn: "Saad Al-Ghamdi"),
+        AudioReciter(code: "abubakr-shatri/r1", nameAr: "أبو بكر الشاطري", nameEn: "Abu Bakr Al-Shatri"),
+        AudioReciter(code: "nasser-qatami/r1", nameAr: "ناصر القطامي", nameEn: "Nasser Al-Qatami"),
+        AudioReciter(code: "ahmad-ajmi/r1", nameAr: "أحمد بن علي العجمي", nameEn: "Ahmed bin Ali Al-Ajmi"),
+        AudioReciter(code: "muhammad-minshawi/r1", nameAr: "محمد صديق المنشاوي", nameEn: "Mohamed Siddiq El-Minshawi"),
+        AudioReciter(code: "abdulbasit-abdulsamad/r3", nameAr: "عبدالباسط عبدالصمد", nameEn: "Abdul Basit Abdus Samad"),
+        AudioReciter(code: "mahmoud-husary/r1", nameAr: "محمود خليل الحصري", nameEn: "Mahmoud Khalil Al-Husary"),
+        AudioReciter(code: "fares-abbad/r1", nameAr: "فارس عباد", nameEn: "Fares Abbad"),
+        AudioReciter(code: "hani-rifai/r1", nameAr: "هاني الرفاعي", nameEn: "Hani Ar-Rifai"),
+    ]
+    static var selected: AudioReciter {
+        let code = UserDefaults.standard.string(forKey: "audioReciterCode")
+        return all.first { $0.code == code } ?? all[0]
+    }
+}
+
+/// المصحف الصوتي كاملًا بصوت القارئ المختار من الإعدادات
+/// (الافتراضي خالد الجليل)، بثًّا من MP3Quran الرسمي. لا ملفات
+/// داخل التطبيق ولا تحميل؛ تشغيل بالبث فقط، ويكمل في الخلفية
+/// (وضع audio في الخلفية مفعّل أصلًا).
 @MainActor
 final class AudioMushafPlayer: ObservableObject {
     static let shared = AudioMushafPlayer()
@@ -18,6 +50,19 @@ final class AudioMushafPlayer: ObservableObject {
     @Published var position: Double = 0     // ثوانٍ
     @Published var duration: Double = 0     // ثوانٍ
     @Published var errorText: String?
+    /// كود القارئ المختار؛ تغييره يوقف التشغيل الحالي ويُحفظ.
+    @Published var reciterCode: String =
+        UserDefaults.standard.string(forKey: "audioReciterCode")
+        ?? AudioReciter.all[0].code
+    var reciter: AudioReciter {
+        AudioReciter.all.first { $0.code == reciterCode } ?? AudioReciter.all[0]
+    }
+    func setReciter(_ r: AudioReciter, english: Bool) {
+        guard r.code != reciterCode else { return }
+        stop(english: english)
+        reciterCode = r.code
+        UserDefaults.standard.set(r.code, forKey: "audioReciterCode")
+    }
 
     private var player: AVPlayer?
     private var timeObserver: Any?
@@ -29,9 +74,8 @@ final class AudioMushafPlayer: ObservableObject {
     private var playGeneration = 0
     private var statusCancellable: AnyCancellable?
     private var endObserver: NSObjectProtocol?
-    private var server: String?             // من API الرسمي
     private var remoteReady = false
-    /// توقيتات الآيات من MP3Quran v4 لتلاوة خالد الجليل
+    /// توقيتات الآيات من MP3Quran v4 لتلاوة القارئ المختار
     /// (has_ayah_timings): [الآية، البداية ms، النهاية ms]،
     /// والآية 0 هي البسملة. بها يبدأ الضغط من الآية نفسها.
     private var timings: [(aya: Int, start: Double, end: Double)] = []
@@ -42,7 +86,7 @@ final class AudioMushafPlayer: ObservableObject {
     }
 
     private func fetchTimings(sura: Int) async -> [(aya: Int, start: Double, end: Double)] {
-        guard let url = URL(string: "https://api.mp3quran.net/v4/recitations/khalid-jalil/r1/surahs/\(sura)/ayah-timings") else { return [] }
+        guard let url = URL(string: "https://api.mp3quran.net/v4/recitations/\(reciter.code)/surahs/\(sura)/ayah-timings") else { return [] }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
             let decoded = try JSONDecoder().decode(TimingsResponse.self, from: data)
@@ -55,37 +99,9 @@ final class AudioMushafPlayer: ObservableObject {
         }
     }
 
-    private struct RecitersResponse: Decodable {
-        struct Reciter: Decodable {
-            struct Moshaf: Decodable { let server: String; let surah_total: Int }
-            let id: Int
-            let moshaf: [Moshaf]
-        }
-        let reciters: [Reciter]
-    }
-
-    /// رابط خادم البث من API MP3Quran الرسمي (خالد الجليل = 20)،
-    /// ويُحفظ بعد أول جلب. الفشل = لا إنترنت غالبًا.
-    private func resolveServer() async -> String? {
-        if let server { return server }
-        if let cached = UserDefaults.standard.string(forKey: "mp3quranKhalidJalilServer"),
-           cached.hasPrefix("https://") {
-            server = cached
-            return cached
-        }
-        guard let url = URL(string: "https://www.mp3quran.net/api/v3/reciters?language=ar&reciter=20") else { return nil }
-        do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            let decoded = try JSONDecoder().decode(RecitersResponse.self, from: data)
-            guard let moshaf = decoded.reciters.first(where: { $0.id == 20 })?.moshaf.first,
-                  moshaf.surah_total == 114,
-                  moshaf.server.hasPrefix("https://") else { return nil }
-            server = moshaf.server
-            UserDefaults.standard.set(moshaf.server, forKey: "mp3quranKhalidJalilServer")
-            return moshaf.server
-        } catch {
-            return nil
-        }
+    /// خادم بث القارئ المختار في MP3Quran الرسمي.
+    private var serverBase: String {
+        "https://cdn.mp3quran.net/audio/\(reciter.code)/"
     }
 
     /// لا صوت يبدأ وحده أبدًا: التشغيل بضغط المستخدم فقط،
@@ -101,11 +117,10 @@ final class AudioMushafPlayer: ObservableObject {
         playGeneration += 1
         let generation = playGeneration
         Task {
-            let base = await resolveServer()
+            let base = serverBase
             let fetched = await fetchTimings(sura: sura)
             guard generation == playGeneration else { return }
-            guard let base,
-                  let url = URL(string: base + String(format: "%03d.mp3", sura)) else {
+            guard let url = URL(string: base + String(format: "%03d.mp3", sura)) else {
                 isLoading = false
                 errorText = english
                     ? "No internet connection. The audio mushaf streams online; check your connection and try again."
@@ -345,7 +360,7 @@ final class AudioMushafPlayer: ObservableObject {
         guard currentSura >= 1 else { return }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle: suraTitle(currentSura, english: english),
-            MPMediaItemPropertyArtist: english ? "Khaled Al-Jalil" : "خالد الجليل",
+            MPMediaItemPropertyArtist: english ? reciter.nameEn : reciter.nameAr,
             MPMediaItemPropertyAlbumTitle: english ? "Audio Mushaf" : "المصحف الصوتي",
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
@@ -417,8 +432,8 @@ struct AudioMushafView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SectionHeader(title: state.t("المصحف الصوتي – خالد الجليل",
-                                         "Audio Mushaf – Khaled Al-Jalil"))
+            SectionHeader(title: state.t("المصحف الصوتي – \(audio.reciter.nameAr)",
+                                         "Audio Mushaf – \(audio.reciter.nameEn)"))
             Text(state.t("المصحف كاملًا بالبث من MP3Quran • يحتاج إنترنت • يكمل في الخلفية",
                          "Full mushaf streamed from MP3Quran • needs internet • plays in background"))
                 .font(.system(size: fs(13))).foregroundColor(Theme.muted)
@@ -512,7 +527,7 @@ struct AudioMushafView: View {
         }()
         return VStack(spacing: 6) {
             HStack(spacing: 8) {
-                Text("🎧 \(title) • \(state.t("خالد الجليل", "Khaled Al-Jalil"))")
+                Text("🎧 \(title) • \(state.t(audio.reciter.nameAr, audio.reciter.nameEn))")
                     .font(.system(size: fs(16), weight: .bold))
                     .foregroundColor(Theme.text)
                     .lineLimit(1).minimumScaleFactor(0.7)

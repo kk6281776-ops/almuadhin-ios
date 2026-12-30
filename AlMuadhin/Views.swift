@@ -795,8 +795,8 @@ struct MushafView: View {
                     NavigationLink {
                         AudioMushafView()
                     } label: {
-                        chip(state.t("🎧 المصحف الصوتي – خالد الجليل",
-                                     "🎧 Audio Mushaf – Khaled Al-Jalil"), gold: true)
+                        chip(state.t("🎧 المصحف الصوتي – \(AudioReciter.selected.nameAr)",
+                                     "🎧 Audio Mushaf – \(AudioReciter.selected.nameEn)"), gold: true)
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, 11).padding(.top, 8)
@@ -1051,8 +1051,8 @@ struct SuraView: View {
                             }
                         }
                         .padding(.horizontal, 11).padding(.top, 6)
-                        Text(state.t("اضغط أي آية لتشغيلها بصوت خالد الجليل، وزر 🔖 لوضع العلامة عليها",
-                                     "Tap any ayah to play it in Khaled Al-Jalil's voice, and the 🔖 button to bookmark it"))
+                        Text(state.t("اضغط أي آية لتشغيلها بصوت \(audio.reciter.nameAr)، وزر 🔖 لوضع العلامة عليها",
+                                     "Tap any ayah to play it in \(audio.reciter.nameEn)'s voice, and the 🔖 button to bookmark it"))
                             .font(.system(size: fs(12))).foregroundColor(mMuted)
                             .padding(.top, 6).padding(.bottom, 2)
                         ScrollView {
@@ -1123,8 +1123,8 @@ struct SuraView: View {
                 }
                 if audio.currentSura == sura.n {
                     HStack(spacing: 14) {
-                        Text(state.t("🎧 خالد الجليل\(audio.currentAya >= 1 ? " • الآية \(arabicNum(audio.currentAya))" : "")",
-                                     "🎧 Khaled Al-Jalil\(audio.currentAya >= 1 ? " • ayah \(arabicNum(audio.currentAya))" : "")"))
+                        Text(state.t("🎧 \(audio.reciter.nameAr)\(audio.currentAya >= 1 ? " • الآية \(arabicNum(audio.currentAya))" : "")",
+                                     "🎧 \(audio.reciter.nameEn)\(audio.currentAya >= 1 ? " • ayah \(arabicNum(audio.currentAya))" : "")"))
                             .font(.system(size: fs(15), weight: .bold))
                             .foregroundColor(Theme.text)
                             .lineLimit(1).minimumScaleFactor(0.7)
@@ -1308,7 +1308,7 @@ struct SuraView: View {
         .onTapGesture {
             pendingSaveWork?.cancel(); pendingSaveWork = nil; pendingSave = nil
             saveLast(sura: sura.n, aya: aya)
-            // الضغط يشغّل الآية بصوت خالد الجليل من وقتها
+            // الضغط يشغّل الآية بصوت القارئ المختار من وقتها
             // (توقيتات MP3Quran)؛ لا صوت يبدأ وحده أبدًا
             if audio.currentSura == sura.n && audio.currentAya == aya
                 && audio.isPlaying {
@@ -1377,7 +1377,7 @@ struct SectionsView: View {
                 ?? AdhkarCategory(id: id, title: fallback, items: [])
         }
         return [
-            Item(title: state.t("المصحف الصوتي – خالد الجليل", "Audio Mushaf – Khaled Al-Jalil"),
+            Item(title: state.t("المصحف الصوتي – \(AudioReciter.selected.nameAr)", "Audio Mushaf – \(AudioReciter.selected.nameEn)"),
                  icon: "book", dest: AnyView(AudioMushafView())),
             Item(title: state.t("المفضلة", "Favorites"), icon: "star", dest: AnyView(FavoritesView())),
             Item(title: state.t("أذكار الصباح", "Morning adhkar"), icon: "sunrise",
