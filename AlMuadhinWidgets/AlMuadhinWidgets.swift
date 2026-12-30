@@ -443,10 +443,24 @@ struct LockIstighfarView: View {
     let entry: Entry
     var body: some View {
         if #available(iOSApplicationExtension 17.0, *) {
-            Button(intent: IstighfarIntent()) { content }
+            // العدّ بضغط النص/العدد، وسهم إعادة مستقل تحته يصفّر
+            // العدّاد المشترك كله (القفل والخارجي والتطبيق).
+            VStack(spacing: 1) {
+                Button(intent: IstighfarIntent()) { content }
+                    .buttonStyle(.plain)
+                    .contentShape(Rectangle())
+                Button(intent: IstighfarResetIntent()) {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(WTheme.inkOnGold)
+                        .frame(width: 36, height: 19)
+                        .background(WTheme.accent(entry.snapshot))
+                        .clipShape(Capsule())
+                }
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+                .accessibilityLabel(entry.snapshot.english ? "Reset" : "إعادة لصفر")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             content
         }
@@ -460,12 +474,12 @@ struct LockIstighfarView: View {
                 .foregroundColor(WTheme.accent(entry.snapshot))
                 .lineLimit(1).minimumScaleFactor(0.6)
             Text("\(entry.snapshot.istighfarCount)")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
+                .font(.system(size: 25, weight: .bold, design: .rounded))
                 .foregroundColor(WTheme.text)
                 .lineLimit(1).minimumScaleFactor(0.4)
         }
         .padding(.horizontal, 2)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
     }
 }
