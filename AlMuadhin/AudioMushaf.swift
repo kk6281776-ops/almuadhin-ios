@@ -12,6 +12,7 @@ final class AudioMushafPlayer: ObservableObject {
     static let shared = AudioMushafPlayer()
 
     @Published var currentSura = 0          // 1...114، صفر = لا شيء
+    @Published var currentAya = 0           // الآية المسموعة الآن
     @Published var isPlaying = false
     @Published var isLoading = false
     @Published var position: Double = 0     // ثوانٍ
@@ -24,6 +25,29 @@ final class AudioMushafPlayer: ObservableObject {
     private var endObserver: NSObjectProtocol?
     private var server: String?             // من API الرسمي
     private var remoteReady = false
+    /// توقيتات الآيات من MP3Quran v4 لتلاوة خالد الجليل
+    /// (has_ayah_timings): [الآية، البداية ms، النهاية ms]،
+    /// والآية 0 هي البسملة. بها يبدأ الضغط من الآية نفسها.
+    private var timings: [(aya: Int, start: Double, end: Double)] = []
+
+    private struct TimingsResponse: Decodable {
+        struct DataBox: Decodable { let ayahs: [[Int]] }
+        let data: DataBox
+    }
+
+    private func fetchTimings(sura: Int) async -> [(aya: Int, start: Double, end: Double)] {
+        guard let url = URL(string: "https://api.mp3quran.net/v4/recitations/khalid-jalil/r1/surahs/\(sura)/ayah-timings") else { return [] }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            let decoded = try JSONDecoder().decode(TimingsResponse.self, from: data)
+            return decoded.data.ayahs.compactMap { row in
+                guard row.count == 3 else { return nil }
+                return (aya: row[0], start: Double(row[1]) / 1000, end: Double(row[2]) / 1000)
+            }
+        } catch {
+            return []
+        }
+    }
 
     private struct RecitersResponse: Decodable {
         struct Reciter: Decodable {
@@ -58,16 +82,22 @@ final class AudioMushafPlayer: ObservableObject {
         }
     }
 
-    func play(sura: Int, english: Bool) {
+    /// لا صوت يبدأ وحده أبدًا: التشغيل بضغط المستخدم فقط،
+    /// ولا انتقال تلقائي لسورة تالية عند الانتهاء.
+    func play(sura: Int, fromAya: Int? = nil, english: Bool) {
         guard (1...114).contains(sura) else { return }
-        if sura == currentSura, player != nil {
+        if sura == currentSura, player != nil, fromAya == nil {
             toggle(english: english)
             return
         }
         errorText = nil
         isLoading = true
         Task {
-            guard let base = await resolveServer(),
+            async let baseTask = resolveServer()
+            async let timingsTask = fetchTimings(sura: sura)
+            let base = await baseTask
+            let fetched = await timingsTask
+            guard let base,
                   let url = URL(string: base + String(format: "%03d.mp3", sura)) else {
                 isLoading = false
                 errorText = english
@@ -75,11 +105,28 @@ final class AudioMushafPlayer: ObservableObject {
                     : "لا يوجد اتصال بالإنترنت. المصحف الصوتي يعمل بالبث، تأكد من الاتصال وحاول مرة ثانية."
                 return
             }
-            start(url: url, sura: sura, english: english)
+            timings = fetched
+            var startAt: Double = 0
+            if let fromAya,
+               let hit = fetched.first(where: { $0.aya == fromAya }) {
+                startAt = hit.start
+            }
+            if sura == currentSura, let player {
+                // نفس السورة: اقفز لوقت الآية وشغّل
+                isLoading = false
+                currentAya = fromAya ?? currentAya
+                player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
+                player.play()
+                isPlaying = true
+                updateNowPlaying(english: english)
+                return
+            }
+            start(url: url, sura: sura, english: english, startAt: startAt)
+            currentAya = fromAya ?? 0
         }
     }
 
-    private func start(url: URL, sura: Int, english: Bool) {
+    private func start(url: URL, sura: Int, english: Bool, startAt: Double = 0) {
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default)
@@ -122,21 +169,28 @@ final class AudioMushafPlayer: ObservableObject {
                d.isFinite, d > 0 {
                 self.duration = d
             }
+            if let hit = self.timings.last(where: {
+                $0.aya >= 1 && self.position >= $0.start && self.position < $0.end
+            }), hit.aya != self.currentAya {
+                self.currentAya = hit.aya
+            }
         }
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                if self.currentSura < 114 {
-                    self.play(sura: self.currentSura + 1, english: english)
-                } else {
-                    self.isPlaying = false
-                    self.position = 0
-                    self.updateNowPlaying(english: english)
-                }
+                // ينتهي ولا يبدأ شيء وحده؛ التالي بضغط المستخدم
+                self.isPlaying = false
+                self.position = 0
+                self.currentAya = 0
+                self.updateNowPlaying(english: english)
             }
         }
         setupRemoteCommands(english: english)
+        if startAt > 0 {
+            newPlayer.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
+            position = startAt
+        }
         newPlayer.play()
         isPlaying = true
         updateNowPlaying(english: english)
@@ -162,6 +216,8 @@ final class AudioMushafPlayer: ObservableObject {
         isPlaying = false
         isLoading = false
         currentSura = 0
+        currentAya = 0
+        timings = []
         position = 0
         duration = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil

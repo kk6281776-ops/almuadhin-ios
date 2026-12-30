@@ -924,6 +924,7 @@ struct SuraView: View {
     @State private var pendingSaveWork: DispatchWorkItem?
     @State private var pendingSave: (sura: Int, aya: Int)?
     @State private var jumpWorks: [DispatchWorkItem] = []
+    @ObservedObject private var audio = AudioMushafPlayer.shared
 
     init(sura: Sura, initialAya: Int = 1, fontSize: Binding<Double>,
          night: Binding<Bool>, bookmarkSura: Binding<Int>, bookmarkAya: Binding<Int>,
@@ -1050,8 +1051,8 @@ struct SuraView: View {
                             }
                         }
                         .padding(.horizontal, 11).padding(.top, 6)
-                        Text(state.t("اضغط أي آية لحفظها كآخر موضع قراءة، وزر 🔖 لوضع العلامة عليها",
-                                     "Tap any ayah to save it as your last reading position, and the 🔖 button to bookmark it"))
+                        Text(state.t("اضغط أي آية لتشغيلها بصوت خالد الجليل، وزر 🔖 لوضع العلامة عليها",
+                                     "Tap any ayah to play it in Khaled Al-Jalil's voice, and the 🔖 button to bookmark it"))
                             .font(.system(size: fs(12))).foregroundColor(mMuted)
                             .padding(.top, 6).padding(.bottom, 2)
                         ScrollView {
@@ -1119,6 +1120,32 @@ struct SuraView: View {
                         }
                         .padding(.horizontal, 11).padding(.top, 6)
                             .padding(.bottom, 104)
+                }
+                if audio.currentSura == sura.n {
+                    HStack(spacing: 14) {
+                        Text(state.t("🎧 خالد الجليل\(audio.currentAya >= 1 ? " • الآية \(arabicNum(audio.currentAya))" : "")",
+                                     "🎧 Khaled Al-Jalil\(audio.currentAya >= 1 ? " • ayah \(arabicNum(audio.currentAya))" : "")"))
+                            .font(.system(size: fs(15), weight: .bold))
+                            .foregroundColor(Theme.text)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer()
+                        Button { audio.toggle(english: state.english) } label: {
+                            Image(systemName: audio.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                                .font(.system(size: 40)).foregroundColor(Theme.gold)
+                        }
+                        .accessibilityLabel(audio.isPlaying
+                            ? state.t("إيقاف مؤقت", "Pause") : state.t("تشغيل", "Play"))
+                        Button { audio.stop(english: state.english) } label: {
+                            Image(systemName: "stop.circle.fill")
+                                .font(.system(size: 34)).foregroundColor(Theme.gold)
+                        }
+                        .accessibilityLabel(state.t("إيقاف", "Stop"))
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Theme.bar.opacity(0.97))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.gold, lineWidth: 1))
+                    .cornerRadius(18)
+                    .padding(.horizontal, 14).padding(.bottom, 176)
                 }
                 if let toast {
                     Text(toast)
@@ -1221,10 +1248,12 @@ struct SuraView: View {
         let aya = i + 1
         let isBookmark = bookmarkSura == sura.n && bookmarkAya == aya
         let isLast = lastSura == sura.n && lastAya == aya
+        let isPlayingAya = audio.currentSura == sura.n
+            && audio.currentAya == aya && audio.isPlaying
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(state.t("الآية \(arabicNum(aya))\(isLast ? "  ▶ آخر موضع" : "")",
-                             "Ayah \(arabicNum(aya))\(isLast ? "  ▶ Last position" : "")"))
+                Text(state.t("الآية \(arabicNum(aya))\(isPlayingAya ? "  🎧" : "")\(isLast ? "  ▶ آخر موضع" : "")",
+                             "Ayah \(arabicNum(aya))\(isPlayingAya ? "  🎧" : "")\(isLast ? "  ▶ Last position" : "")"))
                     .font(.system(size: fs(13), weight: .bold)).foregroundColor(mMuted)
                 Spacer()
                 Button {
@@ -1264,9 +1293,10 @@ struct SuraView: View {
                 .padding(.top, 4)
         }
         .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
-        .background(mCard)
+        .background(isPlayingAya ? Theme.soft : mCard)
         .overlay(RoundedRectangle(cornerRadius: 16)
-            .stroke(isBookmark || isLast ? mAccent : mStroke, lineWidth: 1))
+            .stroke(isPlayingAya || isBookmark || isLast ? mAccent : mStroke,
+                    lineWidth: isPlayingAya ? 2 : 1))
         .cornerRadius(16)
         .padding(.horizontal, 14).padding(.vertical, 4)
         .environment(\.layoutDirection, .rightToLeft)
@@ -1278,8 +1308,14 @@ struct SuraView: View {
         .onTapGesture {
             pendingSaveWork?.cancel(); pendingSaveWork = nil; pendingSave = nil
             saveLast(sura: sura.n, aya: aya)
-            showToast(state.t("انحفظ آخر موضع: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))",
-                              "Last position saved: Surah \(suraName(sura.n)), ayah \(arabicNum(aya))"))
+            // الضغط يشغّل الآية بصوت خالد الجليل من وقتها
+            // (توقيتات MP3Quran)؛ لا صوت يبدأ وحده أبدًا
+            if audio.currentSura == sura.n && audio.currentAya == aya
+                && audio.isPlaying {
+                audio.toggle(english: state.english)
+            } else {
+                audio.play(sura: sura.n, fromAya: aya, english: state.english)
+            }
         }
     }
 
