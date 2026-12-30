@@ -414,13 +414,8 @@ struct WeatherSettingsView: View {
             if let h = w.humidity {
                 row(state.t("الرطوبة", "Humidity"), "\(h)%")
             }
-            if let ws = w.windSpeed {
-                var wind = "\(Int(ws.rounded())) \(state.t("كم/س", "km/h"))"
-                if let wd = w.windDirection {
-                    wind += " " + WeatherText.windDirection(
-                        degrees: wd, english: state.english)
-                }
-                row(state.t("الرياح", "Wind"), wind)
+            if w.windSpeed != nil {
+                row(state.t("الرياح", "Wind"), windText(w))
             }
             if let today = w.days?.first,
                let rise = today.sunrise, let set = today.sunset {
@@ -428,6 +423,15 @@ struct WeatherSettingsView: View {
                     "\(timeText(rise)) / \(timeText(set))")
             }
         }
+    }
+
+    private func windText(_ w: WeatherInfo) -> String {
+        var wind = "\(Int((w.windSpeed ?? 0).rounded())) \(state.t("كم/س", "km/h"))"
+        if let wd = w.windDirection {
+            wind += " " + WeatherText.windDirection(
+                degrees: wd, english: state.english)
+        }
+        return wind
     }
 
     private func hoursCard(_ hours: [WeatherHour]) -> some View {
