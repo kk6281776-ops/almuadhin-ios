@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import WidgetKit
 
 func fmtTime(_ date: Date, tz: TimeZone, english: Bool) -> String {
     let f = DateFormatter()
@@ -1681,14 +1682,22 @@ struct IstighfarView: View {
                             .font(.system(size: fs(26), weight: .bold)).foregroundColor(Theme.gold)
                         Text("\(count)")
                             .font(.system(size: fs(64), weight: .bold)).foregroundColor(Theme.gold)
-                        Text(count >= 100 ? "✓ اكتملت المائة، تقبل الله" : "من 100")
+                        Text(count >= 100 ? "✓ اكتملت المائة، تقبل الله" : "عدّاد مشترك مع الويدجتات • بدون حد")
                             .font(.system(size: fs(15))).foregroundColor(Theme.muted)
                         HStack(spacing: 6) {
                             AndroidButton(title: "＋ استغفر", gold: true, fontSize: 19) {
-                                if count < 100 { count += 1 }
+                                IstighfarStore.increment()
+                                count = IstighfarStore.count
+                                WidgetCenter.shared.reloadTimelines(ofKind: "Istighfar")
+                                WidgetCenter.shared.reloadTimelines(ofKind: "Tasbih")
                             }
                             .frame(maxWidth: .infinity)
-                            AndroidButton(title: "تصفير") { count = 0 }
+                            AndroidButton(title: "تصفير") {
+                                IstighfarStore.reset()
+                                count = 0
+                                WidgetCenter.shared.reloadTimelines(ofKind: "Istighfar")
+                                WidgetCenter.shared.reloadTimelines(ofKind: "Tasbih")
+                            }
                                 .frame(width: 110)
                         }
                         Text("«والله إني لأستغفر الله وأتوب إليه في اليوم أكثر من سبعين مرة» — رواه البخاري، وفي رواية مسلم: مائة مرة.")
@@ -1704,6 +1713,7 @@ struct IstighfarView: View {
         .background(Theme.bg)
         .navigationBarHidden(true)
         .environment(\.layoutDirection, .rightToLeft)
+        .onAppear { count = IstighfarStore.count }
     }
 }
 

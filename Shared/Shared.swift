@@ -89,6 +89,9 @@ public enum TasbihStore {
 /// عدّاد «استغفر الله» المشترك: بدون حد (100 أو 200 أو أكثر)،
 /// وزر الإعادة يرجّعه لصفر. الضغط في الويدجت يعدّ بدون فتح التطبيق.
 public enum IstighfarStore {
+    public static var count: Int {
+        SharedStore.defaults.integer(forKey: "istighfarCount")
+    }
     public static func increment() {
         let d = SharedStore.defaults
         d.set(d.integer(forKey: "istighfarCount") + 1, forKey: "istighfarCount")
