@@ -68,8 +68,8 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                message: state.t("• دعم ويدجت كار بلاي: الصلاة القادمة بخط كبير في السيارة (iOS 26)",
-                               "• CarPlay widget support: next prayer in large type in the car (iOS 26)"),
+                message: state.t("• دعم ويدجت كار بلاي: الصلاة القادمة بخط كبير في السيارة (iOS 26)\n• المصحف الصوتي كاملًا بصوت خالد الجليل بالبث من MP3Quran",
+                               "• CarPlay widget support: next prayer in large type in the car (iOS 26)\n• Full audio mushaf by Khaled Al-Jalil, streamed from MP3Quran"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",

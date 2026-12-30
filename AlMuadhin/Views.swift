@@ -792,6 +792,14 @@ struct MushafView: View {
                         }
                     }
                     .padding(.horizontal, 11).padding(.top, 8)
+                    NavigationLink {
+                        AudioMushafView()
+                    } label: {
+                        chip(state.t("🎧 المصحف الصوتي – خالد الجليل",
+                                     "🎧 Audio Mushaf – Khaled Al-Jalil"), gold: true)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 11).padding(.top, 8)
                     TextField(state.t("ابحث باسم السورة أو رقمها…",
                                       "Search surah name or number…"),
                               text: $query)
@@ -1333,6 +1341,8 @@ struct SectionsView: View {
                 ?? AdhkarCategory(id: id, title: fallback, items: [])
         }
         return [
+            Item(title: state.t("المصحف الصوتي – خالد الجليل", "Audio Mushaf – Khaled Al-Jalil"),
+                 icon: "book", dest: AnyView(AudioMushafView())),
             Item(title: state.t("المفضلة", "Favorites"), icon: "star", dest: AnyView(FavoritesView())),
             Item(title: state.t("أذكار الصباح", "Morning adhkar"), icon: "sunrise",
                  dest: AnyView(AdhkarListView(category: cat("sabah", "أذكار الصباح")))),

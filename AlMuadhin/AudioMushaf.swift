@@ -1,0 +1,437 @@
+import SwiftUI
+import AVFoundation
+import MediaPlayer
+import Combine
+
+/// المصحف الصوتي كاملًا بصوت خالد الجليل، بثًّا من MP3Quran
+/// (API الرسمي mp3quran.net، القارئ 20، حفص عن عاصم مرتل،
+/// 114 سورة). لا ملفات داخل التطبيق ولا تحميل؛ تشغيل بالبث
+/// فقط، ويكمل في الخلفية (وضع audio في الخلفية مفعّل أصلًا).
+@MainActor
+final class AudioMushafPlayer: ObservableObject {
+    static let shared = AudioMushafPlayer()
+
+    @Published var currentSura = 0          // 1...114، صفر = لا شيء
+    @Published var isPlaying = false
+    @Published var isLoading = false
+    @Published var position: Double = 0     // ثوانٍ
+    @Published var duration: Double = 0     // ثوانٍ
+    @Published var errorText: String?
+
+    private var player: AVPlayer?
+    private var timeObserver: Any?
+    private var statusCancellable: AnyCancellable?
+    private var endObserver: NSObjectProtocol?
+    private var server: String?             // من API الرسمي
+    private var remoteReady = false
+
+    private struct RecitersResponse: Decodable {
+        struct Reciter: Decodable {
+            struct Moshaf: Decodable { let server: String; let surah_total: Int }
+            let id: Int
+            let moshaf: [Moshaf]
+        }
+        let reciters: [Reciter]
+    }
+
+    /// رابط خادم البث من API MP3Quran الرسمي (خالد الجليل = 20)،
+    /// ويُحفظ بعد أول جلب. الفشل = لا إنترنت غالبًا.
+    private func resolveServer() async -> String? {
+        if let server { return server }
+        if let cached = UserDefaults.standard.string(forKey: "mp3quranKhalidJalilServer"),
+           cached.hasPrefix("https://") {
+            server = cached
+            return cached
+        }
+        guard let url = URL(string: "https://www.mp3quran.net/api/v3/reciters?language=ar&reciter=20") else { return nil }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            let decoded = try JSONDecoder().decode(RecitersResponse.self, from: data)
+            guard let moshaf = decoded.reciters.first(where: { $0.id == 20 })?.moshaf.first,
+                  moshaf.surah_total == 114,
+                  moshaf.server.hasPrefix("https://") else { return nil }
+            server = moshaf.server
+            UserDefaults.standard.set(moshaf.server, forKey: "mp3quranKhalidJalilServer")
+            return moshaf.server
+        } catch {
+            return nil
+        }
+    }
+
+    func play(sura: Int, english: Bool) {
+        guard (1...114).contains(sura) else { return }
+        if sura == currentSura, player != nil {
+            toggle(english: english)
+            return
+        }
+        errorText = nil
+        isLoading = true
+        Task {
+            guard let base = await resolveServer(),
+                  let url = URL(string: base + String(format: "%03d.mp3", sura)) else {
+                isLoading = false
+                errorText = english
+                    ? "No internet connection. The audio mushaf streams online; check your connection and try again."
+                    : "لا يوجد اتصال بالإنترنت. المصحف الصوتي يعمل بالبث، تأكد من الاتصال وحاول مرة ثانية."
+                return
+            }
+            start(url: url, sura: sura, english: english)
+        }
+    }
+
+    private func start(url: URL, sura: Int, english: Bool) {
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default)
+            try session.setActive(true)
+        } catch {
+            // يكمل التشغيل حتى لو فشل تفعيل الجلسة
+        }
+        stopObservers()
+        let item = AVPlayerItem(url: url)
+        let newPlayer = AVPlayer(playerItem: item)
+        player = newPlayer
+        currentSura = sura
+        position = 0
+        duration = 0
+        isLoading = true
+
+        statusCancellable = item.publisher(for: \.status)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] status in
+                guard let self else { return }
+                if status == .readyToPlay {
+                    self.isLoading = false
+                    let d = item.duration.seconds
+                    if d.isFinite, d > 0 { self.duration = d }
+                    self.updateNowPlaying(english: english)
+                } else if status == .failed {
+                    self.isLoading = false
+                    self.isPlaying = false
+                    self.errorText = english
+                        ? "Could not play this surah. Check your internet connection and try again."
+                        : "تعذّر تشغيل هذه السورة. تأكد من اتصال الإنترنت وحاول مرة ثانية."
+                }
+            }
+        timeObserver = newPlayer.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
+            queue: .main) { [weak self] time in
+            guard let self else { return }
+            self.position = time.seconds.isFinite ? time.seconds : 0
+            if let d = self.player?.currentItem?.duration.seconds,
+               d.isFinite, d > 0 {
+                self.duration = d
+            }
+        }
+        endObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.currentSura < 114 {
+                    self.play(sura: self.currentSura + 1, english: english)
+                } else {
+                    self.isPlaying = false
+                    self.position = 0
+                    self.updateNowPlaying(english: english)
+                }
+            }
+        }
+        setupRemoteCommands(english: english)
+        newPlayer.play()
+        isPlaying = true
+        updateNowPlaying(english: english)
+    }
+
+    func toggle(english: Bool) {
+        guard let player else { return }
+        if isPlaying {
+            player.pause()
+            isPlaying = false
+        } else {
+            try? AVAudioSession.sharedInstance().setActive(true)
+            player.play()
+            isPlaying = true
+        }
+        updateNowPlaying(english: english)
+    }
+
+    func stop(english: Bool) {
+        player?.pause()
+        player = nil
+        stopObservers()
+        isPlaying = false
+        isLoading = false
+        currentSura = 0
+        position = 0
+        duration = 0
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    func next(english: Bool) {
+        guard currentSura >= 1, currentSura < 114 else { return }
+        play(sura: currentSura + 1, english: english)
+    }
+
+    func previous(english: Bool) {
+        guard currentSura > 1 else { return }
+        play(sura: currentSura - 1, english: english)
+    }
+
+    func seek(to seconds: Double) {
+        guard let player, duration > 0 else { return }
+        let target = min(max(0, seconds), duration)
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+        position = target
+    }
+
+    private func stopObservers() {
+        if let timeObserver, let player {
+            player.removeTimeObserver(timeObserver)
+        }
+        timeObserver = nil
+        statusCancellable?.cancel()
+        statusCancellable = nil
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+        }
+        endObserver = nil
+    }
+
+    private func suraTitle(_ n: Int, english: Bool) -> String {
+        guard QuranData.suras.indices.contains(n - 1) else { return "\(n)" }
+        let name = english ? suraNamesEN[n - 1] : QuranData.suras[n - 1].name
+        return english ? "Surah \(name)" : "سورة \(name)"
+    }
+
+    private func updateNowPlaying(english: Bool) {
+        guard currentSura >= 1 else { return }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
+            MPMediaItemPropertyTitle: suraTitle(currentSura, english: english),
+            MPMediaItemPropertyArtist: english ? "Khaled Al-Jalil" : "خالد الجليل",
+            MPMediaItemPropertyAlbumTitle: english ? "Audio Mushaf" : "المصحف الصوتي",
+            MPMediaItemPropertyPlaybackDuration: duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+        ]
+    }
+
+    private func setupRemoteCommands(english: Bool) {
+        guard !remoteReady else { return }
+        remoteReady = true
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in
+                guard let self, !self.isPlaying else { return }
+                self.toggle(english: english)
+            }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isPlaying else { return }
+                self.toggle(english: english)
+            }
+            return .success
+        }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.toggle(english: english) }
+            return .success
+        }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.next(english: english) }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.previous(english: english) }
+            return .success
+        }
+    }
+}
+
+/// شاشة المصحف الصوتي: 114 سورة بالبحث ومشغّل ثابت أسفلها.
+struct AudioMushafView: View {
+    @EnvironmentObject var state: AppState
+    @ObservedObject private var audio = AudioMushafPlayer.shared
+    @State private var query = ""
+    @State private var scrubbing = false
+    @State private var scrubValue: Double = 0
+
+    private var filtered: [Sura] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if q.isEmpty { return QuranData.suras }
+        return QuranData.suras.filter {
+            $0.name.contains(q) || String($0.n) == q
+                || suraNamesEN[$0.n - 1].lowercased().contains(q.lowercased())
+        }
+    }
+
+    private func name(_ s: Sura) -> String {
+        state.english ? suraNamesEN[s.n - 1] : s.name
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds))
+        if total >= 3600 {
+            return String(format: "%d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
+        }
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SectionHeader(title: state.t("المصحف الصوتي – خالد الجليل",
+                                         "Audio Mushaf – Khaled Al-Jalil"))
+            Text(state.t("المصحف كاملًا بالبث من MP3Quran • يحتاج إنترنت • يكمل في الخلفية",
+                         "Full mushaf streamed from MP3Quran • needs internet • plays in background"))
+                .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+            TextField(state.t("ابحث باسم السورة أو رقمها…",
+                              "Search surah name or number…"), text: $query)
+                .font(.system(size: fs(16))).foregroundColor(Theme.text)
+                .submitLabel(.search)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(Theme.card2)
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke, lineWidth: 1))
+                .cornerRadius(14)
+                .padding(.horizontal, 14).padding(.bottom, 6)
+            if let error = audio.errorText {
+                Text(error)
+                    .font(.system(size: fs(14))).foregroundColor(Theme.gold)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16).padding(.vertical, 6)
+            }
+            ScrollView {
+                VStack(spacing: 0) {
+                    if QuranData.suras.isEmpty {
+                        Text(state.t("جارٍ التحميل…", "Loading…"))
+                            .font(.system(size: fs(16))).foregroundColor(Theme.muted)
+                            .padding(24)
+                    } else if filtered.isEmpty {
+                        Text(state.t("لا توجد سورة بهذا الاسم أو الرقم",
+                                     "No surah with this name or number"))
+                            .font(.system(size: fs(16))).foregroundColor(Theme.muted)
+                            .padding(24)
+                    } else {
+                        ForEach(filtered) { sura in
+                            Button {
+                                audio.play(sura: sura.n, english: state.english)
+                            } label: { row(sura) }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.bottom, audio.currentSura >= 1 ? 190 : 110)
+            }
+        }
+        .background(Theme.bg)
+        .navigationBarHidden(true)
+        .overlay(alignment: .bottom) {
+            if audio.currentSura >= 1 { playerBar }
+        }
+        .onAppear { QuranData.loadIfNeeded() }
+    }
+
+    private func row(_ sura: Sura) -> some View {
+        let active = audio.currentSura == sura.n
+        return HStack(spacing: 12) {
+            Text(arabicNum(sura.n))
+                .font(.system(size: fs(16), weight: .bold))
+                .foregroundColor(Theme.inkOnGold)
+                .frame(minWidth: 48)
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .background(Theme.gold)
+                .cornerRadius(12)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(state.t("سورة \(name(sura))", "Surah \(name(sura))"))
+                    .font(.system(size: fs(19), weight: .bold))
+                    .foregroundColor(active ? Theme.gold : Theme.text)
+                Text(state.t("\(arabicNum(sura.ayas)) آية", "\(arabicNum(sura.ayas)) ayahs"))
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+            }
+            Spacer()
+            if active && audio.isLoading {
+                ProgressView().tint(Theme.gold)
+            } else {
+                Image(systemName: active && audio.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                    .font(.system(size: 30))
+                    .foregroundColor(Theme.gold)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(active ? Theme.soft : Theme.card2)
+        .overlay(RoundedRectangle(cornerRadius: 16)
+            .stroke(active ? Theme.gold : Theme.stroke, lineWidth: 1))
+        .cornerRadius(16)
+        .padding(.horizontal, 14).padding(.vertical, 4)
+    }
+
+    private var playerBar: some View {
+        let title: String = {
+            guard QuranData.suras.indices.contains(audio.currentSura - 1) else { return "" }
+            let s = QuranData.suras[audio.currentSura - 1]
+            return state.t("سورة \(name(s))", "Surah \(name(s))")
+        }()
+        return VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Text("🎧 \(title) • \(state.t("خالد الجليل", "Khaled Al-Jalil"))")
+                    .font(.system(size: fs(16), weight: .bold))
+                    .foregroundColor(Theme.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer()
+                Button {
+                    audio.stop(english: state.english)
+                } label: {
+                    Image(systemName: "stop.circle.fill")
+                        .font(.system(size: 28)).foregroundColor(Theme.gold)
+                }
+                .accessibilityLabel(state.t("إيقاف", "Stop"))
+            }
+            HStack(spacing: 8) {
+                Text(clock(scrubbing ? scrubValue : audio.position))
+                    .font(.system(size: fs(12)).monospacedDigit())
+                    .foregroundColor(Theme.muted)
+                Slider(value: Binding(
+                    get: { scrubbing ? scrubValue : audio.position },
+                    set: { scrubValue = $0 }),
+                       in: 0...max(1, audio.duration)) { editing in
+                    scrubbing = editing
+                    if !editing { audio.seek(to: scrubValue) }
+                }
+                .tint(Theme.gold)
+                .disabled(audio.duration <= 0)
+                Text(clock(audio.duration))
+                    .font(.system(size: fs(12)).monospacedDigit())
+                    .foregroundColor(Theme.muted)
+            }
+            HStack(spacing: 28) {
+                Button { audio.previous(english: state.english) } label: {
+                    Image(systemName: "backward.end.fill")
+                        .font(.system(size: 26)).foregroundColor(Theme.text)
+                }
+                .disabled(audio.currentSura <= 1)
+                .accessibilityLabel(state.t("السابق", "Previous"))
+                Button { audio.toggle(english: state.english) } label: {
+                    if audio.isLoading {
+                        ProgressView().tint(Theme.gold).frame(width: 54, height: 54)
+                    } else {
+                        Image(systemName: audio.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                            .font(.system(size: 54)).foregroundColor(Theme.gold)
+                    }
+                }
+                .accessibilityLabel(audio.isPlaying
+                    ? state.t("إيقاف مؤقت", "Pause") : state.t("تشغيل", "Play"))
+                Button { audio.next(english: state.english) } label: {
+                    Image(systemName: "forward.end.fill")
+                        .font(.system(size: 26)).foregroundColor(Theme.text)
+                }
+                .disabled(audio.currentSura >= 114)
+                .accessibilityLabel(state.t("التالي", "Next"))
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 96)
+        .background(Theme.bar.opacity(0.97))
+        .overlay(Rectangle().frame(height: 1).foregroundColor(Theme.stroke),
+                 alignment: .top)
+    }
+}
