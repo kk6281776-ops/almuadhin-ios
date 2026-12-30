@@ -443,25 +443,22 @@ struct LockIstighfarView: View {
     let entry: Entry
     var body: some View {
         if #available(iOSApplicationExtension 17.0, *) {
-            // منطقة العدّ هي الويدجت كله تقريبًا وبخط كبير، وسهم
-            // إعادة صغير في الزاوية السفلية البعيدة عن العدد حتى
-            // لا يُضغط بالغلط ويصفّر العدّاد المشترك كله.
-            ZStack(alignment: .bottomTrailing) {
+            // ترتيب متناسق ومتوازن في الوسط: النص ثم العدد الكبير
+            // ثم سهم إعادة صغير تحته بفاصل واضح، حتى تكون منطقة
+            // العدّ هي الأكبر ولا يُضغط السهم بالغلط.
+            VStack(spacing: 3) {
                 Button(intent: IstighfarIntent()) { content }
                     .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
                 Button(intent: IstighfarResetIntent()) {
                     Image(systemName: "arrow.counterclockwise")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(WTheme.inkOnGold)
-                        .frame(width: 20, height: 20)
+                        .frame(width: 30, height: 16)
                         .background(WTheme.accent(entry.snapshot))
-                        .clipShape(Circle())
+                        .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .padding(.trailing, 1)
-                .padding(.bottom, 1)
                 .accessibilityLabel(entry.snapshot.english ? "Reset" : "إعادة لصفر")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -470,25 +467,23 @@ struct LockIstighfarView: View {
         }
     }
     private var content: some View {
-        // خط أكبر بوضوح من 1.30 لشاشة القفل ومعاينة المنتقي
-        // معًا (نفس العرض)، مع تقليص تلقائي نظيف للأرقام
-        // الكبيرة حتى لا يُقص شيء. النص والعدد مرفوعان قليلًا
-        // حتى تبقى الزاوية السفلية للسهم وحده.
+        // أحجام متناسبة: نص واضح وعدد أكبر منه بمرتين تقريبًا،
+        // في شاشة القفل ومعاينة المنتقي معًا (نفس العرض)، مع
+        // تقليص تلقائي نظيف للأرقام الكبيرة حتى لا يُقص شيء.
         VStack(spacing: 0) {
             Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: 15, weight: .bold))
                 .foregroundColor(WTheme.accent(entry.snapshot))
                 .lineLimit(1).minimumScaleFactor(0.55)
                 .allowsTightening(true)
             Text("\(entry.snapshot.istighfarCount)")
-                .font(.system(size: 38, weight: .bold, design: .rounded))
+                .font(.system(size: 30, weight: .bold, design: .rounded))
                 .foregroundColor(WTheme.text)
                 .lineLimit(1).minimumScaleFactor(0.35)
                 .allowsTightening(true)
         }
         .padding(.horizontal, 1)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
     }
 }
