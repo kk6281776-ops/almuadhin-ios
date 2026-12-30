@@ -165,9 +165,10 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                                       "May Allah accept it from us and from you"),
                         sound: "default", prayerIndex: idx, kind: "iqama")))
                 }
-                // تذكير الصامت (آيفون فقط): بعد الأذان بنصف دقيقة
+                // تذكير الصامت (آيفون فقط): النص فقط بدون اسم الصلاة.
+                // بعد الأذان بنصف دقيقة
                 // «لا تنسى تحط الجوال صامت» بدون صوت حتى لا يزعج
-                // في المسجد، وبعد الأذان بنصف ساعة «لا تنسى ترجع
+                // في المسجد، وبعد الأذان بنصف ساعة «لا تنسى تحط
                 // الجوال عام» بصوت الإشعار العادي. كلاهما
                 // timeSensitive حتى لا يحجبه التركيز/الصامت.
                 // وإن فات وقته بقليل أثناء إعادة جدولة (فتح التطبيق
@@ -182,8 +183,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                             id: "silent-on-\(dayID)-\(order)", date: fire,
                             title: state.t("لا تنسى تحط الجوال صامت",
                                            "Don't forget to silence your phone"),
-                            body: state.t("صلاة \(state.prayerName(idx))",
-                                          "\(state.prayerName(idx)) prayer"),
+                            body: "",
                             sound: nil, prayerIndex: idx, kind: "silentOn")))
                     }
                     let silentOff = t.addingTimeInterval(30 * 60)
@@ -192,10 +192,9 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                                            deliveredIDs: deliveredIDs) {
                         requests.append((fire, make(
                             id: "silent-off-\(dayID)-\(order)", date: fire,
-                            title: state.t("لا تنسى ترجع الجوال عام",
+                            title: state.t("لا تنسى تحط الجوال عام",
                                            "Don't forget to unsilence your phone"),
-                            body: state.t("صلاة \(state.prayerName(idx))",
-                                          "\(state.prayerName(idx)) prayer"),
+                            body: "",
                             sound: "default", prayerIndex: idx, kind: "silentOff")))
                     }
                 }
