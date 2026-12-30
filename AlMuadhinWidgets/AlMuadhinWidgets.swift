@@ -42,6 +42,29 @@ struct Provider: TimelineProvider {
     }
 }
 
+/// مزوّد خفيف لويدجتات العدّ (المسبحة/الاستغفار): مدخل واحد
+/// من اللقطة المشتركة فقط، بلا جلب طقس وبلا حساب مواقيت وبلا
+/// 72 مدخلًا. هذا كان سبب بطء الاستجابة للنقر: كل ضغطة كانت
+/// تعيد بناء الخط الزمني الثقيل (طقس شبكي + مواقيت) قبل ظهور
+/// العدد الجديد. الآن النقر يزيد العدّاد ويعيد التحميل فورًا.
+struct CounterProvider: TimelineProvider {
+    func placeholder(in context: Context) -> Entry { make() }
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
+        completion(make())
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        completion(Timeline(entries: [make()], policy: .never))
+    }
+    private func make() -> Entry {
+        let now = Date()
+        return Entry(date: now, snapshot: SharedStore.load(),
+                     next: NextPrayer(index: 0, date: now, isIqama: false),
+                     times: DayTimes(dates: Array(repeating: now, count: 6),
+                                     minutes: []),
+                     hijri: (1448, 0, 1), weather: nil)
+    }
+}
+
 /// لوحة أندرويد البنية الداكنة والذهبي الهادئ نفسها في الويدجتات.
 enum WTheme {
     static let bg = Color(red: 20/255, green: 14/255, blue: 8/255)
@@ -414,7 +437,7 @@ struct TimesWidget: Widget {
 }
 struct TasbihWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Tasbih", provider: Provider()) { entry in
+        StaticConfiguration(kind: "Tasbih", provider: CounterProvider()) { entry in
             TasbihEntryView(entry: entry)
         }
         .configurationDisplayName("المسبحة")
@@ -438,58 +461,46 @@ struct TasbihEntryView: View {
 }
 
 /// استغفار شاشة القفل الدائري: الضغط يعدّ بدون فتح التطبيق،
-/// والعدّاد نفسه المشترك مع ويدجت الاستغفار والتطبيق.
+/// والعدّاد نفسه المشترك مع ويدجت الاستغفار الخارجي والتطبيق.
+/// بلا سهم إعادة هنا (طلب عمر): التصفير من سهم الويدجت
+/// الخارجي فقط، والمساحة المحررة للخط الأكبر.
 struct LockIstighfarView: View {
     let entry: Entry
     var body: some View {
         if #available(iOSApplicationExtension 17.0, *) {
-            // ترتيب متناسق ومتوازن في الوسط: النص ثم العدد الكبير
-            // ثم سهم إعادة صغير تحته بفاصل واضح، حتى تكون منطقة
-            // العدّ هي الأكبر ولا يُضغط السهم بالغلط.
-            VStack(spacing: 3) {
-                Button(intent: IstighfarIntent()) { content }
-                    .buttonStyle(.plain)
-                    .contentShape(Rectangle())
-                Button(intent: IstighfarResetIntent()) {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(WTheme.inkOnGold)
-                        .frame(width: 30, height: 16)
-                        .background(WTheme.accent(entry.snapshot))
-                        .clipShape(Capsule())
-                }
+            Button(intent: IstighfarIntent()) { content }
                 .buttonStyle(.plain)
-                .accessibilityLabel(entry.snapshot.english ? "Reset" : "إعادة لصفر")
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
         } else {
             content
         }
     }
     private var content: some View {
-        // أحجام متناسبة: نص واضح وعدد أكبر منه بمرتين تقريبًا،
-        // في شاشة القفل ومعاينة المنتقي معًا (نفس العرض)، مع
-        // تقليص تلقائي نظيف للأرقام الكبيرة حتى لا يُقص شيء.
-        VStack(spacing: 0) {
+        // متناسق ومتوازن ومستغل مساحة الدائرة كلها: نص واضح
+        // وعدد أكبر منه بمرتين تقريبًا، في شاشة القفل ومعاينة
+        // المنتقي معًا (نفس العرض)، مع تقليص تلقائي نظيف
+        // للأرقام الكبيرة حتى لا يُقص شيء.
+        VStack(spacing: 1) {
             Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
-                .font(.system(size: 15, weight: .bold))
+                .font(.system(size: 17, weight: .bold))
                 .foregroundColor(WTheme.accent(entry.snapshot))
-                .lineLimit(1).minimumScaleFactor(0.55)
+                .lineLimit(1).minimumScaleFactor(0.5)
                 .allowsTightening(true)
             Text("\(entry.snapshot.istighfarCount)")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(.system(size: 38, weight: .bold, design: .rounded))
                 .foregroundColor(WTheme.text)
-                .lineLimit(1).minimumScaleFactor(0.35)
+                .lineLimit(1).minimumScaleFactor(0.3)
                 .allowsTightening(true)
         }
         .padding(.horizontal, 1)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
     }
 }
 struct IstighfarWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Istighfar", provider: Provider()) { entry in
+        StaticConfiguration(kind: "Istighfar", provider: CounterProvider()) { entry in
             IstighfarEntryView(entry: entry)
         }
         .configurationDisplayName("استغفر الله")
