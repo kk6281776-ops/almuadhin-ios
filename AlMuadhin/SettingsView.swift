@@ -4,7 +4,8 @@ import SwiftUI
 /// يفتح شاشته الداخلية بزر رجوع، بدل القائمة الطويلة الواحدة.
 /// في الفهرس بطاقات اللغة وحجم الخط وأصحاب الهمم ثم الخيارات
 /// بعنوان ووصف وسهم، والتذييل المعتمد أسفلها. لا خيار صامت
-/// في آيفون (حُذف بطلب عمر) ولا طقس.
+/// في آيفون (حُذف بطلب عمر). الطقس شبه المفصّل خيار هنا
+/// بطلب عمر 2026-12-30 (تجربة آيفون فقط).
 struct SettingsView: View {
     @EnvironmentObject var state: AppState
 
@@ -22,6 +23,11 @@ struct SettingsView: View {
                    sub: state.t("GPS أو اختيار دولة ومدينة وطريقة الحساب",
                                 "GPS or choose country, city and calculation method"),
                    dest: AnyView(LocationSettingsView())),
+            Option(id: 10,
+                   title: state.t("الطقس 🌤️", "Weather 🌤️"),
+                   sub: state.t("طقس مدينتك بشكل شبه مفصّل",
+                                "Your city weather in semi detail"),
+                   dest: AnyView(WeatherSettingsView())),
             Option(id: 1,
                    title: state.t("صوت الأذان 🔊", "Adhan sound 🔊"),
                    sub: state.t("تشغيل الأذان وسماعه واختيار صوت المؤذن",
@@ -317,6 +323,191 @@ struct LocationSettingsView: View {
                 }
             }
         }
+    }
+}
+
+/// شاشة الطقس شبه المفصّلة (بطلب عمر 2026-12-30، آيفون فقط):
+/// الحالة والمحسوسة والرطوبة والرياح وأعلى/أدنى اليوم
+/// والشروق/الغروب وساعات وأيام قادمة مختصرة، بنفس بطاقات
+/// التطبيق. اسم المدينة يظهر هنا عادي. بدون إنترنت: آخر
+/// بيانات محفوظة مع وقتها، وإلا رسالة لطيفة.
+struct WeatherSettingsView: View {
+    @EnvironmentObject var state: AppState
+    @State private var weather: WeatherInfo? = nil
+    @State private var loading = false
+    @State private var tried = false
+
+    var body: some View {
+        SettingsScreen(title: state.t("الطقس 🌤️", "Weather 🌤️")) {
+            if let w = weather {
+                currentCard(w)
+                if let hours = w.hours, !hours.isEmpty { hoursCard(hours) }
+                if let days = w.days, !days.isEmpty { daysCard(days) }
+                SettingsCard {
+                    Text(state.t("آخر تحديث: \(timeText(w.fetchedAt)) — الطقس يتعرف على موقع/مدينة الصلاة تلقائيًا.",
+                                 "Last updated: \(timeText(w.fetchedAt)) — weather follows your prayer location automatically."))
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                    AndroidButton(title: loading
+                                  ? state.t("جارٍ التحديث…", "Updating…")
+                                  : state.t("تحديث الطقس", "Refresh weather")) {
+                        Task { await load(force: true) }
+                    }
+                    .disabled(loading)
+                    .opacity(loading ? 0.5 : 1)
+                }
+            } else {
+                SettingsCard {
+                    Text(loading || !tried
+                         ? state.t("جارٍ جلب الطقس…", "Loading weather…")
+                         : state.t("ما قدرنا نجلب الطقس الحين، تأكد من الإنترنت وحاول مرة ثانية.",
+                                   "Couldn't load weather now; check your connection and try again."))
+                        .font(.system(size: fs(16))).foregroundColor(Theme.muted)
+                    if tried && !loading {
+                        AndroidButton(title: state.t("حاول مرة ثانية", "Try again"), gold: true) {
+                            Task { await load(force: true) }
+                        }
+                    }
+                }
+            }
+        }
+        .task { await load(force: false) }
+    }
+
+    private func load(force: Bool) async {
+        if loading { return }
+        loading = true
+        weather = WeatherStore.displayable(lat: state.lat, lng: state.lng)
+            ?? state.weather
+        await WeatherStore.refreshIfNeeded(lat: state.lat, lng: state.lng,
+                                           force: force)
+        weather = WeatherStore.displayable(lat: state.lat, lng: state.lng)
+            ?? weather
+        state.refreshWeather()
+        loading = false
+        tried = true
+    }
+
+    private func currentCard(_ w: WeatherInfo) -> some View {
+        SettingsCard {
+            HStack(spacing: 12) {
+                Text(WeatherText.emoji(code: w.code, isDay: w.isDay))
+                    .font(.system(size: fs(52)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(Int(w.temp.rounded()))°")
+                        .font(.system(size: fs(44), weight: .bold))
+                        .foregroundColor(Theme.gold)
+                    Text(WeatherText.desc(code: w.code, english: state.english))
+                        .font(.system(size: fs(18), weight: .bold))
+                    Text("📍 \(state.city)")
+                        .font(.system(size: fs(15))).foregroundColor(Theme.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            Divider().background(Theme.stroke)
+            if let f = w.feelsLike {
+                row(state.t("المحسوسة", "Feels like"), "\(Int(f.rounded()))°")
+            }
+            if let today = w.days?.first {
+                row(state.t("أعلى / أدنى اليوم", "Today high / low"),
+                    "\(Int(today.maxTemp.rounded()))° / \(Int(today.minTemp.rounded()))°")
+            }
+            if let h = w.humidity {
+                row(state.t("الرطوبة", "Humidity"), "\(h)%")
+            }
+            if let ws = w.windSpeed {
+                var wind = "\(Int(ws.rounded())) \(state.t("كم/س", "km/h"))"
+                if let wd = w.windDirection {
+                    wind += " " + WeatherText.windDirection(
+                        degrees: wd, english: state.english)
+                }
+                row(state.t("الرياح", "Wind"), wind)
+            }
+            if let today = w.days?.first,
+               let rise = today.sunrise, let set = today.sunset {
+                row(state.t("الشروق / الغروب", "Sunrise / sunset"),
+                    "\(timeText(rise)) / \(timeText(set))")
+            }
+        }
+    }
+
+    private func hoursCard(_ hours: [WeatherHour]) -> some View {
+        SettingsCard {
+            Text(state.t("الساعات القادمة", "Next hours"))
+                .font(.system(size: fs(18), weight: .bold))
+                .foregroundColor(Theme.gold)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(Array(hours.enumerated()), id: \.offset) { _, h in
+                        VStack(spacing: 4) {
+                            Text(hourText(h.date))
+                                .font(.system(size: fs(13)))
+                                .foregroundColor(Theme.muted)
+                                .lineLimit(1)
+                            Text(WeatherText.emoji(code: h.code, isDay: h.isDay))
+                                .font(.system(size: fs(24)))
+                            Text("\(Int(h.temp.rounded()))°")
+                                .font(.system(size: fs(16), weight: .bold))
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 8)
+                        .background(Theme.card2)
+                        .overlay(RoundedRectangle(cornerRadius: 14)
+                            .stroke(Theme.stroke, lineWidth: 1))
+                        .cornerRadius(14)
+                    }
+                }
+            }
+        }
+    }
+
+    private func daysCard(_ days: [WeatherDay]) -> some View {
+        SettingsCard {
+            Text(state.t("الأيام القادمة", "Next days"))
+                .font(.system(size: fs(18), weight: .bold))
+                .foregroundColor(Theme.gold)
+            ForEach(Array(days.enumerated()), id: \.offset) { i, d in
+                HStack(spacing: 10) {
+                    Text(i == 0 ? state.t("اليوم", "Today") : dayText(d.date))
+                        .font(.system(size: fs(16), weight: .bold))
+                        .frame(minWidth: fs(90), alignment: .leading)
+                    Text(WeatherText.emoji(code: d.code, isDay: true))
+                        .font(.system(size: fs(20)))
+                    Text(WeatherText.desc(code: d.code, english: state.english))
+                        .font(.system(size: fs(14))).foregroundColor(Theme.muted)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    Text("\(Int(d.maxTemp.rounded()))° / \(Int(d.minTemp.rounded()))°")
+                        .font(.system(size: fs(16), weight: .bold))
+                        .foregroundColor(Theme.gold)
+                }
+                if i < days.count - 1 { Divider().background(Theme.stroke) }
+            }
+        }
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label).font(.system(size: fs(16)))
+            Spacer(minLength: 0)
+            Text(value).font(.system(size: fs(16), weight: .bold))
+                .foregroundColor(Theme.gold)
+        }
+    }
+
+    private func timeText(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: state.english ? "en_US" : "ar_SA")
+        f.timeZone = state.timeZone
+        f.dateFormat = "h:mm a"
+        return f.string(from: d)
+    }
+    private func hourText(_ d: Date) -> String { timeText(d) }
+    private func dayText(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: state.english ? "en_US" : "ar_SA")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = state.timeZone
+        f.dateFormat = "EEEE"
+        return f.string(from: d)
     }
 }
 

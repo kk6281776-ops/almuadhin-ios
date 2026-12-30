@@ -384,6 +384,31 @@ public struct NextPrayer {
 /// المفتوح بلا مفتاح — نفس مصدر الطقس قبل حذفه. إحداثيات
 /// مقرّبة لخانتين (~1 كم) لموقع/مدينة الصلاة الحالية، كاش
 /// مشترك 30 دقيقة بين التطبيق والويدجتات، وبدون اسم مدينة.
+public struct WeatherHour: Codable, Equatable {
+    public var date: Date
+    public var temp: Double
+    public var code: Int
+    public var isDay: Bool
+    public init(date: Date, temp: Double, code: Int, isDay: Bool) {
+        self.date = date; self.temp = temp; self.code = code; self.isDay = isDay
+    }
+}
+
+public struct WeatherDay: Codable, Equatable {
+    public var date: Date
+    public var code: Int
+    public var maxTemp: Double
+    public var minTemp: Double
+    public var sunrise: Date?
+    public var sunset: Date?
+    public init(date: Date, code: Int, maxTemp: Double, minTemp: Double,
+                sunrise: Date? = nil, sunset: Date? = nil) {
+        self.date = date; self.code = code
+        self.maxTemp = maxTemp; self.minTemp = minTemp
+        self.sunrise = sunrise; self.sunset = sunset
+    }
+}
+
 public struct WeatherInfo: Codable, Equatable {
     public var temp: Double
     public var code: Int
@@ -391,10 +416,24 @@ public struct WeatherInfo: Codable, Equatable {
     public var lat: Double
     public var lng: Double
     public var fetchedAt: Date
+    // تفاصيل شاشة الطقس في الإعدادات (اختيارية حتى يبقى كاش
+    // النسخ السابقة قابلًا للقراءة ولا ينكسر الطقس الصغير)
+    public var feelsLike: Double?
+    public var humidity: Int?
+    public var windSpeed: Double?
+    public var windDirection: Int?
+    public var hours: [WeatherHour]?
+    public var days: [WeatherDay]?
     public init(temp: Double, code: Int, isDay: Bool,
-                lat: Double, lng: Double, fetchedAt: Date) {
+                lat: Double, lng: Double, fetchedAt: Date,
+                feelsLike: Double? = nil, humidity: Int? = nil,
+                windSpeed: Double? = nil, windDirection: Int? = nil,
+                hours: [WeatherHour]? = nil, days: [WeatherDay]? = nil) {
         self.temp = temp; self.code = code; self.isDay = isDay
         self.lat = lat; self.lng = lng; self.fetchedAt = fetchedAt
+        self.feelsLike = feelsLike; self.humidity = humidity
+        self.windSpeed = windSpeed; self.windDirection = windDirection
+        self.hours = hours; self.days = days
     }
     /// صيغة صغيرة: «🌤️ 27° غائم جزئيًا» أو بدون وصف للأماكن الضيقة.
     public func text(english: Bool, withDesc: Bool = true) -> String {
@@ -437,6 +476,14 @@ public enum WeatherText {
         }
         return english ? en : ar
     }
+    /// اتجاه الرياح بالكلمات من الدرجات (0 = شمال).
+    public static func windDirection(degrees: Int, english: Bool) -> String {
+        let ar = ["شمالية", "شمالية شرقية", "شرقية", "جنوبية شرقية",
+                  "جنوبية", "جنوبية غربية", "غربية", "شمالية غربية"]
+        let en = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        let idx = Int((Double(degrees).truncatingRemainder(dividingBy: 360) + 382.5) / 45) % 8
+        return english ? en[idx] : ar[idx]
+    }
 }
 
 public enum WeatherStore {
@@ -460,15 +507,21 @@ public enum WeatherStore {
         return abs(w.lat - lat) < 0.05 && abs(w.lng - lng) < 0.05
             && now.timeIntervalSince(w.fetchedAt) < 30 * 60
     }
-    /// يجلب عند الحاجة فقط (كاش 30 دقيقة) ويخزّن في المشترك.
-    /// الفشل صامت: يبقى الكاش السابق إن وجد.
-    public static func refreshIfNeeded(lat: Double, lng: Double) async {
-        if isFresh(lat: lat, lng: lng) { return }
+    /// يجلب عند الحاجة فقط (كاش 30 دقيقة) ويخزّن في المشترك،
+    /// في طلب واحد: الحالي + ساعات قادمة + أيام قادمة لشاشة
+    /// الطقس شبه المفصّلة. الفشل صامت: يبقى الكاش السابق إن وجد.
+    /// force لتحديث يدوي من شاشة الطقس.
+    public static func refreshIfNeeded(lat: Double, lng: Double,
+                                       force: Bool = false) async {
+        if !force && isFresh(lat: lat, lng: lng) { return }
         let rLat = (lat * 100).rounded() / 100
         let rLng = (lng * 100).rounded() / 100
         let urlString = "https://api.open-meteo.com/v1/forecast"
             + "?latitude=\(rLat)&longitude=\(rLng)"
-            + "&current=temperature_2m,weather_code,is_day&timezone=auto"
+            + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m"
+            + "&hourly=temperature_2m,weather_code,is_day"
+            + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"
+            + "&forecast_days=5&timezone=auto"
         guard let url = URL(string: urlString) else { return }
         var req = URLRequest(url: url)
         req.timeoutInterval = 10
@@ -479,8 +532,65 @@ public enum WeatherStore {
               let code = (cur["weather_code"] as? NSNumber)?.intValue
         else { return }
         let isDay = ((cur["is_day"] as? NSNumber)?.intValue ?? 1) == 1
-        let w = WeatherInfo(temp: temp, code: code, isDay: isDay,
-                            lat: lat, lng: lng, fetchedAt: Date())
+        let offset = (obj["utc_offset_seconds"] as? NSNumber)?.intValue ?? 0
+        let tz = TimeZone(secondsFromGMT: offset) ?? .current
+        let iso = DateFormatter()
+        iso.locale = Locale(identifier: "en_US_POSIX")
+        iso.timeZone = tz
+        iso.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        let dayFmt = DateFormatter()
+        dayFmt.locale = Locale(identifier: "en_US_POSIX")
+        dayFmt.timeZone = tz
+        dayFmt.dateFormat = "yyyy-MM-dd"
+        func num(_ a: [Any]?, _ i: Int) -> Double? {
+            guard let a, i < a.count else { return nil }
+            return (a[i] as? NSNumber)?.doubleValue
+        }
+        var hours: [WeatherHour] = []
+        if let h = obj["hourly"] as? [String: Any],
+           let times = h["time"] as? [String] {
+            let temps = h["temperature_2m"] as? [Any]
+            let codes = h["weather_code"] as? [Any]
+            let daysArr = h["is_day"] as? [Any]
+            let now = Date()
+            for i in times.indices {
+                guard let d = iso.date(from: times[i]),
+                      d.timeIntervalSince(now) > -3600,
+                      let t = num(temps, i), let c = num(codes, i)
+                else { continue }
+                hours.append(WeatherHour(
+                    date: d, temp: t, code: Int(c),
+                    isDay: (num(daysArr, i) ?? 1) == 1))
+                if hours.count >= 8 { break }
+            }
+        }
+        var days: [WeatherDay] = []
+        if let dly = obj["daily"] as? [String: Any],
+           let times = dly["time"] as? [String] {
+            let codes = dly["weather_code"] as? [Any]
+            let maxs = dly["temperature_2m_max"] as? [Any]
+            let mins = dly["temperature_2m_min"] as? [Any]
+            let rises = dly["sunrise"] as? [String]
+            let sets = dly["sunset"] as? [String]
+            for i in times.indices {
+                guard let d = dayFmt.date(from: times[i]),
+                      let c = num(codes, i), let mx = num(maxs, i),
+                      let mn = num(mins, i) else { continue }
+                days.append(WeatherDay(
+                    date: d, code: Int(c), maxTemp: mx, minTemp: mn,
+                    sunrise: rises.flatMap { i < $0.count ? iso.date(from: $0[i]) : nil },
+                    sunset: sets.flatMap { i < $0.count ? iso.date(from: $0[i]) : nil }))
+            }
+        }
+        let w = WeatherInfo(
+            temp: temp, code: code, isDay: isDay,
+            lat: lat, lng: lng, fetchedAt: Date(),
+            feelsLike: (cur["apparent_temperature"] as? NSNumber)?.doubleValue,
+            humidity: (cur["relative_humidity_2m"] as? NSNumber)?.intValue,
+            windSpeed: (cur["wind_speed_10m"] as? NSNumber)?.doubleValue,
+            windDirection: (cur["wind_direction_10m"] as? NSNumber)?.intValue,
+            hours: hours.isEmpty ? nil : hours,
+            days: days.isEmpty ? nil : days)
         if let encoded = try? JSONEncoder().encode(w) {
             SharedStore.defaults.set(encoded, forKey: key)
         }
