@@ -443,21 +443,25 @@ struct LockIstighfarView: View {
     let entry: Entry
     var body: some View {
         if #available(iOSApplicationExtension 17.0, *) {
-            // العدّ بضغط النص/العدد، وسهم إعادة مستقل تحته يصفّر
-            // العدّاد المشترك كله (القفل والخارجي والتطبيق).
-            VStack(spacing: 1) {
+            // منطقة العدّ هي الويدجت كله تقريبًا وبخط كبير، وسهم
+            // إعادة صغير في الزاوية السفلية البعيدة عن العدد حتى
+            // لا يُضغط بالغلط ويصفّر العدّاد المشترك كله.
+            ZStack(alignment: .bottomTrailing) {
                 Button(intent: IstighfarIntent()) { content }
                     .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
                 Button(intent: IstighfarResetIntent()) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundColor(WTheme.inkOnGold)
-                        .frame(width: 36, height: 19)
+                        .frame(width: 20, height: 20)
                         .background(WTheme.accent(entry.snapshot))
-                        .clipShape(Capsule())
+                        .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .padding(.trailing, 1)
+                .padding(.bottom, 1)
                 .accessibilityLabel(entry.snapshot.english ? "Reset" : "إعادة لصفر")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -466,20 +470,25 @@ struct LockIstighfarView: View {
         }
     }
     private var content: some View {
-        // خط أكبر بوضوح لشاشة القفل ومعاينة المنتقي معًا (نفس العرض)،
-        // مع تقليص تلقائي نظيف للأرقام الكبيرة حتى لا يُقص شيء.
-        VStack(spacing: 1) {
+        // خط أكبر بوضوح من 1.30 لشاشة القفل ومعاينة المنتقي
+        // معًا (نفس العرض)، مع تقليص تلقائي نظيف للأرقام
+        // الكبيرة حتى لا يُقص شيء. النص والعدد مرفوعان قليلًا
+        // حتى تبقى الزاوية السفلية للسهم وحده.
+        VStack(spacing: 0) {
             Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: 17, weight: .bold))
                 .foregroundColor(WTheme.accent(entry.snapshot))
-                .lineLimit(1).minimumScaleFactor(0.6)
+                .lineLimit(1).minimumScaleFactor(0.55)
+                .allowsTightening(true)
             Text("\(entry.snapshot.istighfarCount)")
-                .font(.system(size: 25, weight: .bold, design: .rounded))
+                .font(.system(size: 38, weight: .bold, design: .rounded))
                 .foregroundColor(WTheme.text)
-                .lineLimit(1).minimumScaleFactor(0.4)
+                .lineLimit(1).minimumScaleFactor(0.35)
+                .allowsTightening(true)
         }
-        .padding(.horizontal, 2)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 1)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
     }
 }
