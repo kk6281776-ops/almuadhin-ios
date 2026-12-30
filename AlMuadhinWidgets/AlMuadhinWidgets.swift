@@ -425,10 +425,10 @@ struct TasbihEntryView: View {
     @Environment(\.widgetFamily) private var family
     var body: some View {
         if family == .accessoryCircular {
-            // شاشة القفل: المسبحة تعرض ذكر التسبيح الحالي وعدّاده
-            // المشترك (لا الاستغفار حتى لا تتكرر مع ويدجت الاستغفار)،
-            // بخط أكبر. الشاشة الرئيسية بدون تعديل شكلي.
-            TasbihWidgetView(entry: entry)
+            // شاشة القفل: المسبحة تبقى زي ما هي تعرض الاستغفار
+            // بعدّاده المشترك (طلب عمر الأخير)، بخط أكبر.
+            // ويدجت الاستغفار محذوف من شاشة القفل حتى لا يتكرر.
+            LockIstighfarView(entry: entry)
         } else {
             TasbihWidgetView(entry: entry).widgetBackground()
         }
@@ -471,19 +471,16 @@ struct IstighfarWidget: Widget {
             IstighfarEntryView(entry: entry)
         }
         .configurationDisplayName("استغفر الله")
-        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر، ويدعم شاشة القفل")
-        .supportedFamilies([.systemSmall, .accessoryCircular])
+        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
+        .supportedFamilies([.systemSmall])
     }
 }
 struct IstighfarEntryView: View {
     let entry: Entry
-    @Environment(\.widgetFamily) private var family
     var body: some View {
-        if family == .accessoryCircular {
-            LockIstighfarView(entry: entry)
-        } else {
-            IstighfarWidgetView(entry: entry).widgetBackground()
-        }
+        // الشاشة الرئيسية فقط؛ شاشة القفل فيها المسبحة (استغفار)
+        // حتى لا يتكرر الاستغفار في المنتقي.
+        IstighfarWidgetView(entry: entry).widgetBackground()
     }
 }
 struct LockWidget: Widget {
