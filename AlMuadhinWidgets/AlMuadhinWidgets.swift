@@ -104,8 +104,9 @@ extension View {
     @ViewBuilder
     func carPlayWidgetBackground() -> some View {
         if #available(iOSApplicationExtension 17.0, *) {
+            // containerBackground وحده يجعل الخلفية قابلة
+            // للإزالة افتراضيًا في كار بلاي/StandBy.
             self.containerBackground(WTheme.bg, for: .widget)
-                .containerBackgroundRemovable(true)
         } else {
             self.background(WTheme.bg)
         }
@@ -484,22 +485,13 @@ struct SmallWidget: Widget {
     var body: some WidgetConfiguration {
         // الصغير الكثيف غير مهيأ لكار بلاي؛ ويدجت كار بلاي
         // المخصص هو المهيأ، فيُعلَّم هذا disfavored في iOS 26+.
-        if #available(iOSApplicationExtension 26.0, *) {
-            StaticConfiguration(kind: "SmallPrayer", provider: Provider()) { entry in
-                SmallWidgetView(entry: entry).widgetBackground()
-            }
-            .configurationDisplayName("الصلاة القادمة – صغير")
-            .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة")
-            .supportedFamilies([.systemSmall])
-            .disfavoredLocations([.carPlay], for: [.systemSmall])
-        } else {
-            StaticConfiguration(kind: "SmallPrayer", provider: Provider()) { entry in
-                SmallWidgetView(entry: entry).widgetBackground()
-            }
-            .configurationDisplayName("الصلاة القادمة – صغير")
-            .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة")
-            .supportedFamilies([.systemSmall])
+        StaticConfiguration(kind: "SmallPrayer", provider: Provider()) { entry in
+            SmallWidgetView(entry: entry).widgetBackground()
         }
+        .configurationDisplayName("الصلاة القادمة – صغير")
+        .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة")
+        .supportedFamilies([.systemSmall])
+        .disfavoredLocations([.carPlay], for: [.systemSmall])
     }
 }
 struct CarPlayWidget: Widget {
@@ -527,22 +519,13 @@ struct TimesWidget: Widget {
 struct TasbihWidget: Widget {
     var body: some WidgetConfiguration {
         // العدّ بالنقر غير مناسب أثناء القيادة: disfavored لكار بلاي.
-        if #available(iOSApplicationExtension 26.0, *) {
-            StaticConfiguration(kind: "Tasbih", provider: CounterProvider()) { entry in
-                TasbihEntryView(entry: entry)
-            }
-            .configurationDisplayName("المسبحة")
-            .description("اضغط الويدجت للتسبيح بدون فتح التطبيق")
-            .supportedFamilies([.systemSmall, .accessoryCircular])
-            .disfavoredLocations([.carPlay], for: [.systemSmall])
-        } else {
-            StaticConfiguration(kind: "Tasbih", provider: CounterProvider()) { entry in
-                TasbihEntryView(entry: entry)
-            }
-            .configurationDisplayName("المسبحة")
-            .description("اضغط الويدجت للتسبيح بدون فتح التطبيق")
-            .supportedFamilies([.systemSmall, .accessoryCircular])
+        StaticConfiguration(kind: "Tasbih", provider: CounterProvider()) { entry in
+            TasbihEntryView(entry: entry)
         }
+        .configurationDisplayName("المسبحة")
+        .description("اضغط الويدجت للتسبيح بدون فتح التطبيق")
+        .supportedFamilies([.systemSmall, .accessoryCircular])
+        .disfavoredLocations([.carPlay], for: [.systemSmall])
     }
 }
 struct TasbihEntryView: View {
@@ -601,22 +584,13 @@ struct LockIstighfarView: View {
 struct IstighfarWidget: Widget {
     var body: some WidgetConfiguration {
         // العدّ بالنقر غير مناسب أثناء القيادة: disfavored لكار بلاي.
-        if #available(iOSApplicationExtension 26.0, *) {
-            StaticConfiguration(kind: "Istighfar", provider: CounterProvider()) { entry in
-                IstighfarEntryView(entry: entry)
-            }
-            .configurationDisplayName("استغفر الله")
-            .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
-            .supportedFamilies([.systemSmall])
-            .disfavoredLocations([.carPlay], for: [.systemSmall])
-        } else {
-            StaticConfiguration(kind: "Istighfar", provider: CounterProvider()) { entry in
-                IstighfarEntryView(entry: entry)
-            }
-            .configurationDisplayName("استغفر الله")
-            .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
-            .supportedFamilies([.systemSmall])
+        StaticConfiguration(kind: "Istighfar", provider: CounterProvider()) { entry in
+            IstighfarEntryView(entry: entry)
         }
+        .configurationDisplayName("استغفر الله")
+        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
+        .supportedFamilies([.systemSmall])
+        .disfavoredLocations([.carPlay], for: [.systemSmall])
     }
 }
 struct IstighfarEntryView: View {
