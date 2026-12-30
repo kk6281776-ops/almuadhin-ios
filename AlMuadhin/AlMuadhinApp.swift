@@ -68,8 +68,8 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                message: state.t("• تكبير خط الاستغفار في شاشة القفل وحذف المكرر، وتحسين شاشة الطقس بخلفية حسب الحالة",
-                                 "• Bigger lock-screen istighfar, duplicate removed, nicer weather screen"),
+                message: state.t("• تكبير خط الاستغفار في شاشة القفل وحذف المكرر، وتحسين شاشة الطقس بخلفية حسب الحالة ونقر الاستغفار",
+                                 "• Bigger lock-screen istighfar, duplicate removed, nicer weather screen and istighfar tap"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",

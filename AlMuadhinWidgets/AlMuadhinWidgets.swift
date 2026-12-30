@@ -315,6 +315,8 @@ struct IstighfarWidgetView: View {
             ZStack(alignment: .topTrailing) {
                 Button(intent: IstighfarIntent()) { content }
                     .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
                 Button(intent: IstighfarResetIntent()) {
                     Image(systemName: "arrow.counterclockwise")
                         .font(.caption.bold())
@@ -443,6 +445,8 @@ struct LockIstighfarView: View {
         if #available(iOSApplicationExtension 17.0, *) {
             Button(intent: IstighfarIntent()) { content }
                 .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
         } else {
             content
         }
