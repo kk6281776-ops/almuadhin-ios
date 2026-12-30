@@ -1,0 +1,19 @@
+name: iOS build (remote, no Mac needed locally)
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build unsigned (check)
+        run: |
+          xcodebuild -project AlMuadhin.xcodeproj -scheme AlMuadhin \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build
+      # التوقيع والرفع لاحقًا: أضف أسرار App Store Connect API
+      # (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, TEAM_ID) ثم فعّل خطوة archive/export/upload.

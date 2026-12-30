@@ -1,0 +1,46 @@
+name: Build unsigned IPA (muadhin-ios.ipa)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build for iPhone without signing
+        run: |
+          xcodebuild build \
+            -project AlMuadhin.xcodeproj \
+            -scheme AlMuadhin \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY=""
+      - name: Package unsigned IPA
+        run: |
+          APP="build/Build/Products/Release-iphoneos/AlMuadhin.app"
+          test -d "$APP"
+          rm -rf Payload muadhin-ios.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          # إزالة أي بقايا توقيع/ملف تعريف: عمر يوقّع بشهادته هو
+          find Payload -name _CodeSignature -type d -prune -exec rm -rf {} +
+          find Payload -name embedded.mobileprovision -delete
+          zip -qry muadhin-ios.ipa Payload
+          unzip -l muadhin-ios.ipa | head -30
+          shasum -a 256 muadhin-ios.ipa
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: muadhin-ios-unsigned-ipa
+          path: muadhin-ios.ipa
+          if-no-files-found: error
