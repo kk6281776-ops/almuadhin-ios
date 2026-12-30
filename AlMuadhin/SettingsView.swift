@@ -222,6 +222,7 @@ struct SettingsScreen<Content: View>: View {
     @EnvironmentObject var state: AppState
     @Environment(\.dismiss) private var dismiss
     let title: String
+    var background: AnyView? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -249,7 +250,9 @@ struct SettingsScreen<Content: View>: View {
                     .padding(.bottom, 110)
             }
         }
-        .background(Theme.bg)
+        .background(Group {
+            if let background { background } else { Theme.bg }
+        })
         .foregroundColor(Theme.text)
         .tint(Theme.gold)
         .navigationBarHidden(true)
@@ -259,10 +262,11 @@ struct SettingsScreen<Content: View>: View {
 
 /// بطاقة ضوابط داخل شاشة داخلية: صفوف مفصولة بخطوط.
 struct SettingsCard<Content: View>: View {
+    var fill: Color = Theme.card
     @ViewBuilder let content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
-            .androidCard()
+            .androidCard(fill: fill)
     }
 }
 
@@ -338,12 +342,13 @@ struct WeatherSettingsView: View {
     @State private var tried = false
 
     var body: some View {
-        SettingsScreen(title: state.t("الطقس 🌤️", "Weather 🌤️")) {
+        SettingsScreen(title: state.t("الطقس 🌤️", "Weather 🌤️"),
+                       background: AnyView(WeatherBackground(weather: weather))) {
             if let w = weather {
                 currentCard(w)
                 if let hours = w.hours, !hours.isEmpty { hoursCard(hours) }
                 if let days = w.days, !days.isEmpty { daysCard(days) }
-                SettingsCard {
+                SettingsCard(fill: Theme.card.opacity(0.84)) {
                     Text(state.t("آخر تحديث: \(timeText(w.fetchedAt)) — الطقس يتعرف على موقع/مدينة الصلاة تلقائيًا.",
                                  "Last updated: \(timeText(w.fetchedAt)) — weather follows your prayer location automatically."))
                         .font(.system(size: fs(13))).foregroundColor(Theme.muted)
@@ -356,7 +361,7 @@ struct WeatherSettingsView: View {
                     .opacity(loading ? 0.5 : 1)
                 }
             } else {
-                SettingsCard {
+                SettingsCard(fill: Theme.card.opacity(0.84)) {
                     Text(loading || !tried
                          ? state.t("جارٍ جلب الطقس…", "Loading weather…")
                          : state.t("ما قدرنا نجلب الطقس الحين، تأكد من الإنترنت وحاول مرة ثانية.",
@@ -369,6 +374,7 @@ struct WeatherSettingsView: View {
                     }
                 }
             }
+            Color.clear.frame(height: 36)
         }
         .task { await load(force: false) }
     }
@@ -388,7 +394,7 @@ struct WeatherSettingsView: View {
     }
 
     private func currentCard(_ w: WeatherInfo) -> some View {
-        SettingsCard {
+        SettingsCard(fill: Theme.card.opacity(0.84)) {
             HStack(spacing: 12) {
                 Text(WeatherText.emoji(code: w.code, isDay: w.isDay))
                     .font(.system(size: fs(52)))
@@ -435,7 +441,7 @@ struct WeatherSettingsView: View {
     }
 
     private func hoursCard(_ hours: [WeatherHour]) -> some View {
-        SettingsCard {
+        SettingsCard(fill: Theme.card.opacity(0.84)) {
             Text(state.t("الساعات القادمة", "Next hours"))
                 .font(.system(size: fs(18), weight: .bold))
                 .foregroundColor(Theme.gold)
@@ -452,19 +458,21 @@ struct WeatherSettingsView: View {
                             Text("\(Int(h.temp.rounded()))°")
                                 .font(.system(size: fs(16), weight: .bold))
                         }
+                        .frame(minWidth: 62)
                         .padding(.horizontal, 10).padding(.vertical, 8)
-                        .background(Theme.card2)
+                        .background(Theme.card2.opacity(0.88))
                         .overlay(RoundedRectangle(cornerRadius: 14)
                             .stroke(Theme.stroke, lineWidth: 1))
                         .cornerRadius(14)
                     }
                 }
+                .padding(.horizontal, 4).padding(.vertical, 2)
             }
         }
     }
 
     private func daysCard(_ days: [WeatherDay]) -> some View {
-        SettingsCard {
+        SettingsCard(fill: Theme.card.opacity(0.84)) {
             Text(state.t("الأيام القادمة", "Next days"))
                 .font(.system(size: fs(18), weight: .bold))
                 .foregroundColor(Theme.gold)
@@ -512,6 +520,161 @@ struct WeatherSettingsView: View {
         f.timeZone = state.timeZone
         f.dateFormat = "EEEE"
         return f.string(from: d)
+    }
+}
+
+
+/// خلفية شاشة الطقس حسب الحالة والوقت (اقتراح عمر): تدرجات
+/// ورسومات مرسومة داخل التطبيق، هادية، والنص فوق بطاقات
+/// شبه شفافة يبقى واضحًا. لشاشة الطقس فقط.
+struct WeatherBackground: View {
+    let weather: WeatherInfo?
+    private var scene: String {
+        guard let w = weather else { return "cloud" }
+        switch w.code {
+        case 45, 48: return "fog"
+        case 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99:
+            return "rain"
+        case 71, 73, 75, 77, 85, 86: return "snow"
+        default: break
+        }
+        if !w.isDay { return "night" }
+        if (w.windSpeed ?? 0) >= 30 { return "wind" }
+        if w.code == 3 { return "cloud" }
+        if w.code == 2 { return "partly" }
+        return "sun"
+    }
+    private var colors: [Color] {
+        switch scene {
+        case "sun": return [Color(red: 0.10, green: 0.28, blue: 0.45),
+                            Color(red: 0.35, green: 0.45, blue: 0.42),
+                            Color(red: 0.45, green: 0.34, blue: 0.18)]
+        case "partly": return [Color(red: 0.12, green: 0.25, blue: 0.40),
+                               Color(red: 0.30, green: 0.36, blue: 0.38),
+                               Color(red: 0.36, green: 0.28, blue: 0.17)]
+        case "wind": return [Color(red: 0.10, green: 0.30, blue: 0.38),
+                             Color(red: 0.24, green: 0.40, blue: 0.40),
+                             Color(red: 0.30, green: 0.30, blue: 0.20)]
+        case "rain": return [Color(red: 0.08, green: 0.14, blue: 0.26),
+                             Color(red: 0.16, green: 0.24, blue: 0.34),
+                             Color(red: 0.20, green: 0.20, blue: 0.22)]
+        case "fog": return [Color(red: 0.22, green: 0.24, blue: 0.26),
+                            Color(red: 0.32, green: 0.32, blue: 0.30),
+                            Color(red: 0.30, green: 0.26, blue: 0.20)]
+        case "snow": return [Color(red: 0.16, green: 0.24, blue: 0.38),
+                             Color(red: 0.34, green: 0.42, blue: 0.52),
+                             Color(red: 0.42, green: 0.40, blue: 0.36)]
+        case "night": return [Color(red: 0.03, green: 0.05, blue: 0.16),
+                              Color(red: 0.08, green: 0.12, blue: 0.28),
+                              Color(red: 0.16, green: 0.13, blue: 0.16)]
+        default: return [Color(red: 0.14, green: 0.20, blue: 0.30),
+                         Color(red: 0.28, green: 0.32, blue: 0.36),
+                         Color(red: 0.32, green: 0.26, blue: 0.18)]
+        }
+    }
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: colors, startPoint: .top,
+                           endPoint: .bottom)
+            Canvas { ctx, size in
+                let w = size.width, h = size.height
+                func ellipse(_ x: CGFloat, _ y: CGFloat, _ ew: CGFloat,
+                             _ eh: CGFloat, _ c: Color) {
+                    ctx.fill(Path(ellipseIn: CGRect(x: x, y: y,
+                                                    width: ew, height: eh)),
+                             with: .color(c))
+                }
+                func cloud(_ cx: CGFloat, _ cy: CGFloat, _ s: CGFloat,
+                           _ c: Color) {
+                    ellipse(cx - 55*s, cy - 16*s, 110*s, 36*s, c)
+                    ellipse(cx - 34*s, cy - 34*s, 62*s, 44*s, c)
+                    ellipse(cx + 2*s, cy - 28*s, 56*s, 38*s, c)
+                }
+                let cloudC = Color.white.opacity(scene == "rain" ? 0.16 : 0.22)
+                switch scene {
+                case "sun", "partly", "wind":
+                    // شمس بأشعة هادية أعلى الشاشة
+                    let cx = w * 0.78, cy = h * 0.13, r: CGFloat = 34
+                    for i in 0..<12 {
+                        let a = Double(i) * Double.pi / 6
+                        var p = Path()
+                        p.move(to: CGPoint(x: cx + CGFloat(cos(a)) * (r + 8),
+                                           y: cy + CGFloat(sin(a)) * (r + 8)))
+                        p.addLine(to: CGPoint(x: cx + CGFloat(cos(a)) * (r + 22),
+                                              y: cy + CGFloat(sin(a)) * (r + 22)))
+                        ctx.stroke(p, with: .color(Color.yellow.opacity(0.55)),
+                                   style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    }
+                    ellipse(cx - r, cy - r, 2*r, 2*r, Color.yellow.opacity(0.85))
+                    if scene != "sun" {
+                        cloud(w * 0.30, h * 0.16, 1.0, cloudC)
+                        cloud(w * 0.68, h * 0.30, 0.8, cloudC.opacity(0.8))
+                    }
+                    if scene == "wind" {
+                        for i in 0..<5 {
+                            let y = h * (0.34 + CGFloat(i) * 0.09)
+                            var p = Path()
+                            p.move(to: CGPoint(x: w * 0.08, y: y))
+                            p.addCurve(to: CGPoint(x: w * 0.92, y: y - 14),
+                                       control1: CGPoint(x: w * 0.38, y: y - 26),
+                                       control2: CGPoint(x: w * 0.62, y: y + 10))
+                            ctx.stroke(p, with: .color(Color.white.opacity(0.35)),
+                                       style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        }
+                    }
+                case "night":
+                    // هلال ونجوم
+                    let cx = w * 0.78, cy = h * 0.13, r: CGFloat = 30
+                    ctx.drawLayer { layer in
+                        layer.fill(Path(ellipseIn: CGRect(x: cx - r, y: cy - r,
+                                                          width: 2*r, height: 2*r)),
+                                   with: .color(Color(red: 0.96, green: 0.90, blue: 0.70)))
+                        layer.blendMode = .destinationOut
+                        layer.fill(Path(ellipseIn: CGRect(x: cx - r + 16, y: cy - r - 8,
+                                                          width: 2*r, height: 2*r)),
+                                   with: .color(.black))
+                    }
+                    for i in 0..<40 {
+                        let x = CGFloat((i * 97) % 100) / 100 * w
+                        let y = CGFloat((i * 57) % 55) / 100 * h
+                        let sr: CGFloat = i % 5 == 0 ? 2.2 : 1.2
+                        ellipse(x, y, sr, sr, Color.white.opacity(0.75))
+                    }
+                    cloud(w * 0.28, h * 0.24, 0.9, Color.white.opacity(0.10))
+                case "rain":
+                    cloud(w * 0.32, h * 0.13, 1.15, cloudC)
+                    cloud(w * 0.74, h * 0.20, 0.95, cloudC.opacity(0.85))
+                    for i in 0..<46 {
+                        let x = CGFloat((i * 83) % 100) / 100 * w
+                        let y = CGFloat((i * 61) % 80) / 100 * h + h * 0.16
+                        var p = Path()
+                        p.move(to: CGPoint(x: x, y: y))
+                        p.addLine(to: CGPoint(x: x - 5, y: y + 18))
+                        ctx.stroke(p, with: .color(Color(red: 0.65, green: 0.80, blue: 1.0).opacity(0.55)),
+                                   style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    }
+                case "snow":
+                    cloud(w * 0.36, h * 0.13, 1.1, cloudC)
+                    for i in 0..<50 {
+                        let x = CGFloat((i * 89) % 100) / 100 * w
+                        let y = CGFloat((i * 67) % 85) / 100 * h + h * 0.12
+                        let sr: CGFloat = i % 4 == 0 ? 4 : 2.4
+                        ellipse(x, y, sr, sr, Color.white.opacity(0.8))
+                    }
+                case "fog":
+                    for i in 0..<7 {
+                        let y = h * (0.14 + CGFloat(i) * 0.11)
+                        ellipse(w * 0.04, y, w * 0.92, 20,
+                                Color.white.opacity(0.13))
+                    }
+                default: // غائم
+                    cloud(w * 0.30, h * 0.14, 1.15, cloudC)
+                    cloud(w * 0.74, h * 0.24, 0.95, cloudC.opacity(0.85))
+                    cloud(w * 0.42, h * 0.36, 0.8, cloudC.opacity(0.7))
+                }
+            }
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -695,7 +858,9 @@ struct CityPickerView: View {
         }
         .font(.system(size: fs(17)))
         .scrollContentBackground(.hidden)
-        .background(Theme.bg)
+        .background(Group {
+            if let background { background } else { Theme.bg }
+        })
         .foregroundColor(Theme.text)
         .tint(Theme.gold)
         .searchable(text: $query, prompt: state.t("ابحث عن مدينة", "Search city"))
