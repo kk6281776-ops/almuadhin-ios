@@ -99,6 +99,17 @@ struct WidgetBackground: ViewModifier {
 }
 extension View {
     func widgetBackground() -> some View { modifier(WidgetBackground()) }
+    /// خلفية ويدجت كار بلاي: قابلة للإزالة حتى يعرضها كار بلاي
+    /// بألوان كاملة وبدون خلفية كما توصي آبل (iOS 17+).
+    @ViewBuilder
+    func carPlayWidgetBackground() -> some View {
+        if #available(iOSApplicationExtension 17.0, *) {
+            self.containerBackground(WTheme.bg, for: .widget)
+                .containerBackgroundRemovable(true)
+        } else {
+            self.background(WTheme.bg)
+        }
+    }
 }
 
 func wTime(_ d: Date, _ s: WidgetSnapshot) -> String {
@@ -415,13 +426,91 @@ struct LockInlineView: View {
     }
 }
 
+
+// ويدجت كار بلاي (iOS 26): كار بلاي يستخدم عائلة systemSmall
+// ويكبّرها على شاشة السيارة، فالمحتوى لمحة واحدة بخط كبير:
+// المدينة، الصلاة القادمة/الإقامة ووقتها، والعدّاد، والشروق/الغروب.
+struct CarPlayWidgetView: View {
+    let entry: Entry
+    var body: some View {
+        let accent = WTheme.accent(entry.snapshot)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Text("📍 \(entry.snapshot.city)")
+                    .font(.caption.bold()).foregroundColor(WTheme.muted)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 2)
+                if let w = entry.weather {
+                    Text(w.text(english: entry.snapshot.english))
+                        .font(.caption.bold()).foregroundColor(WTheme.text)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
+            }
+            Text(entry.next.isIqama
+                 ? (entry.snapshot.english ? "Iqama" : "إقامة")
+                 : (entry.snapshot.english ? "Next prayer" : "الصلاة القادمة"))
+                .font(.caption.bold()).foregroundColor(accent)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(prayerEmoji[entry.next.index]).font(.title3)
+                Text(wName(entry))
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundColor(WTheme.text)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }
+            Text(wTime(entry.next.date, entry.snapshot))
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .foregroundColor(WTheme.text)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            HStack(spacing: 4) {
+                Image(systemName: "timer").font(.caption.bold())
+                Text(entry.next.date, style: .timer)
+                    .font(.title3.bold().monospacedDigit())
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundColor(accent)
+            HStack(spacing: 8) {
+                Text("\(entry.snapshot.english ? "Sunrise" : "الشروق") \(wTime(entry.times.dates[1], entry.snapshot))")
+                Text("\(entry.snapshot.english ? "Maghrib" : "المغرب") \(wTime(entry.times.dates[4], entry.snapshot))")
+            }
+            .font(.caption2).foregroundColor(WTheme.muted)
+            .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
 struct SmallWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "SmallPrayer", provider: Provider()) { entry in
-            SmallWidgetView(entry: entry).widgetBackground()
+        // الصغير الكثيف غير مهيأ لكار بلاي؛ ويدجت كار بلاي
+        // المخصص هو المهيأ، فيُعلَّم هذا disfavored في iOS 26+.
+        if #available(iOSApplicationExtension 26.0, *) {
+            StaticConfiguration(kind: "SmallPrayer", provider: Provider()) { entry in
+                SmallWidgetView(entry: entry).widgetBackground()
+            }
+            .configurationDisplayName("الصلاة القادمة – صغير")
+            .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة")
+            .supportedFamilies([.systemSmall])
+            .disfavoredLocations([.carPlay], for: [.systemSmall])
+        } else {
+            StaticConfiguration(kind: "SmallPrayer", provider: Provider()) { entry in
+                SmallWidgetView(entry: entry).widgetBackground()
+            }
+            .configurationDisplayName("الصلاة القادمة – صغير")
+            .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة")
+            .supportedFamilies([.systemSmall])
         }
-        .configurationDisplayName("الصلاة القادمة – صغير")
-        .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة")
+    }
+}
+struct CarPlayWidget: Widget {
+    var body: some WidgetConfiguration {
+        // دعم كار بلاي الرسمي للويدجتات (iOS 26): عائلة
+        // systemSmall وحدها، بلا entitlement وبلا تطبيق كار بلاي.
+        StaticConfiguration(kind: "CarPlayPrayer", provider: Provider()) { entry in
+            CarPlayWidgetView(entry: entry).carPlayWidgetBackground()
+        }
+        .configurationDisplayName("الصلاة القادمة – كار بلاي")
+        .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة")
         .supportedFamilies([.systemSmall])
     }
 }
@@ -437,12 +526,23 @@ struct TimesWidget: Widget {
 }
 struct TasbihWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Tasbih", provider: CounterProvider()) { entry in
-            TasbihEntryView(entry: entry)
+        // العدّ بالنقر غير مناسب أثناء القيادة: disfavored لكار بلاي.
+        if #available(iOSApplicationExtension 26.0, *) {
+            StaticConfiguration(kind: "Tasbih", provider: CounterProvider()) { entry in
+                TasbihEntryView(entry: entry)
+            }
+            .configurationDisplayName("المسبحة")
+            .description("اضغط الويدجت للتسبيح بدون فتح التطبيق")
+            .supportedFamilies([.systemSmall, .accessoryCircular])
+            .disfavoredLocations([.carPlay], for: [.systemSmall])
+        } else {
+            StaticConfiguration(kind: "Tasbih", provider: CounterProvider()) { entry in
+                TasbihEntryView(entry: entry)
+            }
+            .configurationDisplayName("المسبحة")
+            .description("اضغط الويدجت للتسبيح بدون فتح التطبيق")
+            .supportedFamilies([.systemSmall, .accessoryCircular])
         }
-        .configurationDisplayName("المسبحة")
-        .description("اضغط الويدجت للتسبيح بدون فتح التطبيق")
-        .supportedFamilies([.systemSmall, .accessoryCircular])
     }
 }
 struct TasbihEntryView: View {
@@ -500,12 +600,23 @@ struct LockIstighfarView: View {
 }
 struct IstighfarWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Istighfar", provider: CounterProvider()) { entry in
-            IstighfarEntryView(entry: entry)
+        // العدّ بالنقر غير مناسب أثناء القيادة: disfavored لكار بلاي.
+        if #available(iOSApplicationExtension 26.0, *) {
+            StaticConfiguration(kind: "Istighfar", provider: CounterProvider()) { entry in
+                IstighfarEntryView(entry: entry)
+            }
+            .configurationDisplayName("استغفر الله")
+            .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
+            .supportedFamilies([.systemSmall])
+            .disfavoredLocations([.carPlay], for: [.systemSmall])
+        } else {
+            StaticConfiguration(kind: "Istighfar", provider: CounterProvider()) { entry in
+                IstighfarEntryView(entry: entry)
+            }
+            .configurationDisplayName("استغفر الله")
+            .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
+            .supportedFamilies([.systemSmall])
         }
-        .configurationDisplayName("استغفر الله")
-        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
-        .supportedFamilies([.systemSmall])
     }
 }
 struct IstighfarEntryView: View {
@@ -542,6 +653,7 @@ struct LockEntryView: View {
 struct AlMuadhinWidgetBundle: WidgetBundle {
     var body: some Widget {
         SmallWidget()
+        CarPlayWidget()
         TimesWidget()
         TasbihWidget()
         IstighfarWidget()
