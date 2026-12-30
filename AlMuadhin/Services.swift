@@ -108,7 +108,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         self.state = state
         let center = UNUserNotificationCenter.current()
         // الإشعارات المسلَّمة فعلًا: حتى لا يُعاد تذكير فات وسُلّم
-        center.getDeliveredNotificationRequests { [weak self] delivered in
+        center.getDeliveredNotifications { [weak self] delivered in
             guard let self else { return }
             self.buildAndSchedule(state: state, center: center,
                                   deliveredIDs: Set(delivered.map(\.request.identifier)))

@@ -93,10 +93,8 @@ final class AudioMushafPlayer: ObservableObject {
         errorText = nil
         isLoading = true
         Task {
-            async let baseTask = resolveServer()
-            async let timingsTask = fetchTimings(sura: sura)
-            let base = await baseTask
-            let fetched = await timingsTask
+            let base = await resolveServer()
+            let fetched = await fetchTimings(sura: sura)
             guard let base,
                   let url = URL(string: base + String(format: "%03d.mp3", sura)) else {
                 isLoading = false
