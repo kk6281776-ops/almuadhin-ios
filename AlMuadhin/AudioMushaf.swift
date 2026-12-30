@@ -113,7 +113,7 @@ final class AudioMushafPlayer: ObservableObject {
                 // نفس السورة: اقفز لوقت الآية وشغّل
                 isLoading = false
                 currentAya = fromAya ?? currentAya
-                player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
+                await player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
                 player.play()
                 isPlaying = true
                 updateNowPlaying(english: english)
@@ -186,7 +186,7 @@ final class AudioMushafPlayer: ObservableObject {
         }
         setupRemoteCommands(english: english)
         if startAt > 0 {
-            newPlayer.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
+            newPlayer.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
             position = startAt
         }
         newPlayer.play()
@@ -234,7 +234,7 @@ final class AudioMushafPlayer: ObservableObject {
     func seek(to seconds: Double) {
         guard let player, duration > 0 else { return }
         let target = min(max(0, seconds), duration)
-        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
         position = target
     }
 
