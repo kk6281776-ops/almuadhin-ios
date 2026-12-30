@@ -21,6 +21,12 @@ final class AudioMushafPlayer: ObservableObject {
 
     private var player: AVPlayer?
     private var timeObserver: Any?
+    private var boundaryObserver: Any?
+    /// وضع الآية الواحدة: الضغط على آية يشغّلها وحدها من
+    /// بدايتها إلى نهايتها ثم يقف، ولا يكمل لآيات ثانية.
+    private var singleAyaStart: Double?
+    private var singleAyaEnd: Double?
+    private var playGeneration = 0
     private var statusCancellable: AnyCancellable?
     private var endObserver: NSObjectProtocol?
     private var server: String?             // من API الرسمي
@@ -92,9 +98,12 @@ final class AudioMushafPlayer: ObservableObject {
         }
         errorText = nil
         isLoading = true
+        playGeneration += 1
+        let generation = playGeneration
         Task {
             let base = await resolveServer()
             let fetched = await fetchTimings(sura: sura)
+            guard generation == playGeneration else { return }
             guard let base,
                   let url = URL(string: base + String(format: "%03d.mp3", sura)) else {
                 isLoading = false
@@ -105,15 +114,32 @@ final class AudioMushafPlayer: ObservableObject {
             }
             timings = fetched
             var startAt: Double = 0
-            if let fromAya,
-               let hit = fetched.first(where: { $0.aya == fromAya }) {
+            if let fromAya {
+                guard let hit = fetched.first(where: { $0.aya == fromAya }),
+                      hit.end > hit.start else {
+                    // بلا توقيت رسمي لا نخمّن ولا نشغّل السورة كاملة
+                    isLoading = false
+                    errorText = english
+                        ? "Could not load this ayah's timing. Check your internet connection and try again."
+                        : "تعذّر جلب توقيت هذه الآية. تأكد من اتصال الإنترنت وحاول مرة ثانية."
+                    return
+                }
                 startAt = hit.start
+                singleAyaStart = hit.start
+                singleAyaEnd = hit.end
+            } else {
+                // من قائمة المصحف الصوتي: السورة كاملة
+                singleAyaStart = nil
+                singleAyaEnd = nil
             }
             if sura == currentSura, let player {
                 // نفس السورة: اقفز لوقت الآية وشغّل
                 isLoading = false
                 currentAya = fromAya ?? currentAya
-                await player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
+                await player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600),
+                                  toleranceBefore: .zero, toleranceAfter: .zero)
+                guard generation == playGeneration else { return }
+                installBoundaryObserver(english: english)
                 player.play()
                 isPlaying = true
                 updateNowPlaying(english: english)
@@ -159,7 +185,7 @@ final class AudioMushafPlayer: ObservableObject {
                 }
             }
         timeObserver = newPlayer.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
+            forInterval: CMTime(seconds: 0.1, preferredTimescale: 600),
             queue: .main) { [weak self] time in
             guard let self else { return }
             self.position = time.seconds.isFinite ? time.seconds : 0
@@ -167,9 +193,15 @@ final class AudioMushafPlayer: ObservableObject {
                d.isFinite, d > 0 {
                 self.duration = d
             }
-            if let hit = self.timings.last(where: {
+            if let end = self.singleAyaEnd, self.isPlaying,
+               self.position >= end {
+                self.finishSingleAya(english: english)
+                return
+            }
+            if self.singleAyaEnd == nil,
+               let hit = self.timings.last(where: {
                 $0.aya >= 1 && self.position >= $0.start && self.position < $0.end
-            }), hit.aya != self.currentAya {
+               }), hit.aya != self.currentAya {
                 self.currentAya = hit.aya
             }
         }
@@ -181,10 +213,13 @@ final class AudioMushafPlayer: ObservableObject {
                 self.isPlaying = false
                 self.position = 0
                 self.currentAya = 0
+                self.singleAyaStart = nil
+                self.singleAyaEnd = nil
                 self.updateNowPlaying(english: english)
             }
         }
         setupRemoteCommands(english: english)
+        installBoundaryObserver(english: english)
         if startAt > 0 {
             newPlayer.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
             position = startAt
@@ -201,6 +236,15 @@ final class AudioMushafPlayer: ObservableObject {
             isPlaying = false
         } else {
             try? AVAudioSession.sharedInstance().setActive(true)
+            if let start = singleAyaStart, let end = singleAyaEnd,
+               position >= end - 0.05 {
+                // انتهت الآية ووقفت: التشغيل يعيدها من أولها
+                // ولا يكمل للآية التالية
+                player.seek(to: CMTime(seconds: start, preferredTimescale: 600),
+                            toleranceBefore: .zero, toleranceAfter: .zero,
+                            completionHandler: { _ in })
+                position = start
+            }
             player.play()
             isPlaying = true
         }
@@ -208,6 +252,7 @@ final class AudioMushafPlayer: ObservableObject {
     }
 
     func stop(english: Bool) {
+        playGeneration += 1
         player?.pause()
         player = nil
         stopObservers()
@@ -215,6 +260,8 @@ final class AudioMushafPlayer: ObservableObject {
         isLoading = false
         currentSura = 0
         currentAya = 0
+        singleAyaStart = nil
+        singleAyaEnd = nil
         timings = []
         position = 0
         duration = 0
@@ -233,9 +280,42 @@ final class AudioMushafPlayer: ObservableObject {
 
     func seek(to seconds: Double) {
         guard let player, duration > 0 else { return }
-        let target = min(max(0, seconds), duration)
+        var target = min(max(0, seconds), duration)
+        if let start = singleAyaStart, let end = singleAyaEnd {
+            target = min(max(start, target), end)
+        }
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
         position = target
+    }
+
+    /// وقوف دقيق عند نهاية الآية المضغوطة، فلا يُسمع شيء
+    /// من الآية التالية.
+    private func installBoundaryObserver(english: Bool) {
+        if let boundaryObserver, let player {
+            player.removeTimeObserver(boundaryObserver)
+        }
+        boundaryObserver = nil
+        guard let player, let end = singleAyaEnd else { return }
+        boundaryObserver = player.addBoundaryTimeObserver(
+            forTimes: [NSValue(time: CMTime(seconds: end, preferredTimescale: 600))],
+            queue: .main) { [weak self] in
+            Task { @MainActor in
+                guard let self, self.isPlaying,
+                      self.singleAyaEnd == end else { return }
+                self.finishSingleAya(english: english)
+            }
+        }
+    }
+
+    private func finishSingleAya(english: Bool) {
+        guard let end = singleAyaEnd else { return }
+        player?.pause()
+        isPlaying = false
+        isLoading = false
+        position = end
+        // الإبراز يزول لأن isPlaying صارت false، والآية تبقى
+        // معروضة في الشريط لإعادتها بضغط التشغيل
+        updateNowPlaying(english: english)
     }
 
     private func stopObservers() {
@@ -243,6 +323,10 @@ final class AudioMushafPlayer: ObservableObject {
             player.removeTimeObserver(timeObserver)
         }
         timeObserver = nil
+        if let boundaryObserver, let player {
+            player.removeTimeObserver(boundaryObserver)
+        }
+        boundaryObserver = nil
         statusCancellable?.cancel()
         statusCancellable = nil
         if let endObserver {
