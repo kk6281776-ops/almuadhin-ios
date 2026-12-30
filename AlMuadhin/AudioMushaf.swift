@@ -3,8 +3,8 @@ import AVFoundation
 import MediaPlayer
 import Combine
 
-/// قارئ المصحف الصوتي: كلهم من MP3Quran الرسمي، حفص عن عاصم
-/// مرتل، مصحف كامل 114 سورة، وعندهم توقيتات آيات رسمية
+/// قارئ المصحف الصوتي: الستة الذين حددهم عمر فقط، كلهم من
+/// MP3Quran الرسمي، حفص عن عاصم، مصحف كامل 114 سورة، وعندهم توقيتات آيات رسمية
 /// (has_ayah_timings) حتى تشتغل الآية لحالها وتقف عند نهايتها.
 /// تُحقّق من كل واحد فيهم (التوقيتات والبث) قبل إضافته.
 struct AudioReciter: Identifiable {
@@ -14,20 +14,11 @@ struct AudioReciter: Identifiable {
     var id: String { code }
     static let all: [AudioReciter] = [
         AudioReciter(code: "khalid-jalil/r1", nameAr: "خالد الجليل", nameEn: "Khaled Al-Jalil"),
-        AudioReciter(code: "mishary-alafasy/r1", nameAr: "مشاري العفاسي", nameEn: "Mishary Alafasy"),
         AudioReciter(code: "maher-muaiqly/r1", nameAr: "ماهر المعيقلي", nameEn: "Maher Al-Muaiqly"),
-        AudioReciter(code: "abdulrahman-sudais/r1", nameAr: "عبدالرحمن السديس", nameEn: "Abdulrahman Al-Sudais"),
         AudioReciter(code: "saud-shuraim/r1", nameAr: "سعود الشريم", nameEn: "Saud Al-Shuraim"),
-        AudioReciter(code: "yasser-dosari/r1", nameAr: "ياسر الدوسري", nameEn: "Yasser Al-Dosari"),
-        AudioReciter(code: "saad-ghamdi/r1", nameAr: "سعد الغامدي", nameEn: "Saad Al-Ghamdi"),
-        AudioReciter(code: "abubakr-shatri/r1", nameAr: "أبو بكر الشاطري", nameEn: "Abu Bakr Al-Shatri"),
-        AudioReciter(code: "nasser-qatami/r1", nameAr: "ناصر القطامي", nameEn: "Nasser Al-Qatami"),
-        AudioReciter(code: "ahmad-ajmi/r1", nameAr: "أحمد بن علي العجمي", nameEn: "Ahmed bin Ali Al-Ajmi"),
-        AudioReciter(code: "muhammad-minshawi/r1", nameAr: "محمد صديق المنشاوي", nameEn: "Mohamed Siddiq El-Minshawi"),
-        AudioReciter(code: "abdulbasit-abdulsamad/r3", nameAr: "عبدالباسط عبدالصمد", nameEn: "Abdul Basit Abdus Samad"),
-        AudioReciter(code: "mahmoud-husary/r1", nameAr: "محمود خليل الحصري", nameEn: "Mahmoud Khalil Al-Husary"),
-        AudioReciter(code: "fares-abbad/r1", nameAr: "فارس عباد", nameEn: "Fares Abbad"),
-        AudioReciter(code: "hani-rifai/r1", nameAr: "هاني الرفاعي", nameEn: "Hani Ar-Rifai"),
+        AudioReciter(code: "ali-hudhaifi/r1", nameAr: "علي الحذيفي", nameEn: "Ali Al-Hudhaifi"),
+        AudioReciter(code: "ali-jaber/r1", nameAr: "علي جابر", nameEn: "Ali Jaber"),
+        AudioReciter(code: "yousef-aidarous/r1", nameAr: "يوسف العيدروس", nameEn: "Yousef Al-Aidarous"),
     ]
     static var selected: AudioReciter {
         let code = UserDefaults.standard.string(forKey: "audioReciterCode")
