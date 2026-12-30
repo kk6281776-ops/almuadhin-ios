@@ -68,7 +68,8 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                message: state.t("• إصلاحات", "• Fixes"),
+                message: state.t("• تعديل وقت الضحى: ينتهي قبل الظهر بـ20 دقيقة",
+                               "• Duha time adjusted: ends 20 minutes before Dhuhr"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",

@@ -392,7 +392,7 @@ struct HomeView: View {
     }
     private func duhaStatus(times: DayTimes) -> String {
         let start = times.dates[1].addingTimeInterval(15 * 60)
-        let end = times.dates[2].addingTimeInterval(-10 * 60)
+        let end = times.dates[2].addingTimeInterval(-20 * 60)
         if now < start {
             return state.t("لم يبدأ بعد — يبدأ بعد ارتفاع الشمس تقريبًا \(fmtTime(start, tz: state.timeZone, english: state.english)) وينتهي قبل الزوال \(fmtTime(end, tz: state.timeZone, english: state.english))",
                            "Not yet — starts about \(fmtTime(start, tz: state.timeZone, english: state.english)), ends before noon \(fmtTime(end, tz: state.timeZone, english: state.english))")
