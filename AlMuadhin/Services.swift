@@ -107,23 +107,29 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     func reschedule(state: AppState) {
         self.state = state
         let center = UNUserNotificationCenter.current()
-        // احذف إشعارات الصلوات القديمة بمعرّفاتها المعروفة فقط (نفس
-        // مخطط التسمية أدناه: 10 أيام × 5 صلوات + منبه فجر كل يوم)،
-        // ولا تمسّ أي إشعار آخر؛ إشعارات رسائل قديمة (remote-*)
-        // ينظّفها RemoteService وحده عند فتح التطبيق.
-        var prayerIDs: [String] = []
-        for dayOffset in 0..<10 {
-            for order in 0..<5 {
-                prayerIDs.append("adhan-\(dayOffset)-\(order)")
-                prayerIDs.append("iqama-\(dayOffset)-\(order)")
-                prayerIDs.append("silent-on-\(dayOffset)-\(order)")
-                prayerIDs.append("silent-off-\(dayOffset)-\(order)")
-            }
-            prayerIDs.append("fajr-\(dayOffset)")
+        // الإشعارات المسلَّمة فعلًا: حتى لا يُعاد تذكير فات وسُلّم
+        center.getDeliveredNotificationRequests { [weak self] delivered in
+            guard let self else { return }
+            self.buildAndSchedule(state: state, center: center,
+                                  deliveredIDs: Set(delivered.map(\.request.identifier)))
         }
-        center.removePendingNotificationRequests(withIdentifiers: prayerIDs)
+    }
+
+    private func buildAndSchedule(state: AppState,
+                                  center: UNUserNotificationCenter,
+                                  deliveredIDs: Set<String>) {
         var requests: [(date: Date, request: UNNotificationRequest)] = []
         let now = Date()
+        // معرّفات بتاريخ مطلق لا بإزاحة اليوم: إعادة الجدولة المتكررة
+        // (كل فتح/عودة/تحديث موقع) كانت تحذف بمعرّفات نسبية ثم تضيف
+        // بنفس المعرّفات، والحذف غير متزامن فقد يمسح ما أُضيف توًّا
+        // فيضيع تذكير صلاة (اشتغل العصر ولم يشتغل المغرب). الآن:
+        // معرّف ثابت لكل صلاة بتاريخها، والحذف يكتمل قبل الإضافة.
+        let idFmt = DateFormatter()
+        idFmt.calendar = Calendar(identifier: .gregorian)
+        idFmt.timeZone = state.timeZone
+        idFmt.locale = Locale(identifier: "en_US_POSIX")
+        idFmt.dateFormat = "yyyyMMdd"
         // حد iOS: 64 إشعارًا مجدولًا: أذان وإقامة وتذكيرا صامت لكل
         // صلاة من الصلوات الخمس + منبه فجر، فنأخذ أقرب 64 زمنيًا
         // (نحو 3 أيام مع تذكير الصامت) وتتعبأ من جديد عند كل
@@ -135,8 +141,9 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
             let times = DayTimes.compute(snapshot: state.snapshot(), on: day)
             for (order, idx) in PrayerCalc.prayers.enumerated() {
                 let t = times.dates[idx]
+                let dayID = idFmt.string(from: t)
                 if t > now {
-                    requests.append((t, make(id: "adhan-\(dayOffset)-\(order)", date: t,
+                    requests.append((t, make(id: "adhan-\(dayID)-\(order)", date: t,
                                          title: state.t("أذان \(state.prayerName(idx))",
                                                         "\(state.prayerName(idx)) adhan"),
                                          body: state.t("دخل وقت صلاة \(state.prayerName(idx)) — الإقامة بعد \(state.iqama[order]) دقيقة",
@@ -151,7 +158,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                 let iqama = t.addingTimeInterval(Double(state.iqama[order]) * 60)
                 if iqama > now {
                     requests.append((iqama, make(
-                        id: "iqama-\(dayOffset)-\(order)", date: iqama,
+                        id: "iqama-\(dayID)-\(order)", date: iqama,
                         title: state.t("حان وقت إقامة صلاة \(state.prayerName(idx))",
                                        "It is iqama time for \(state.prayerName(idx))"),
                         body: state.t("تقبل الله منا ومنكم",
@@ -161,23 +168,30 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                 // تذكير الصامت (آيفون فقط): بعد الأذان بنصف دقيقة
                 // «لا تنسى تحط الجوال صامت» بدون صوت حتى لا يزعج
                 // في المسجد، وبعد الأذان بنصف ساعة «لا تنسى ترجع
-                // الجوال عام» بصوت الإشعار العادي.
+                // الجوال عام» بصوت الإشعار العادي. كلاهما
+                // timeSensitive حتى لا يحجبه التركيز/الصامت.
+                // وإن فات وقته بقليل أثناء إعادة جدولة (فتح التطبيق
+                // بعد الأذان مباشرة) يُجدول فورًا مرة واحدة بدل أن
+                // يضيع، بعلامة محفوظة حتى لا يتكرر عند كل فتح.
                 if state.silentReminderEnabled {
                     let silentOn = t.addingTimeInterval(30)
-                    if silentOn > now {
-                        requests.append((silentOn, make(
-                            id: "silent-on-\(dayOffset)-\(order)", date: silentOn,
+                    if let fire = fireDate(scheduled: silentOn, now: now,
+                                           key: "silent-on-\(dayID)-\(order)",
+                                           deliveredIDs: deliveredIDs) {
+                        requests.append((fire, make(
+                            id: "silent-on-\(dayID)-\(order)", date: fire,
                             title: state.t("لا تنسى تحط الجوال صامت",
                                            "Don't forget to silence your phone"),
                             body: state.t("صلاة \(state.prayerName(idx))",
                                           "\(state.prayerName(idx)) prayer"),
-                            sound: nil, prayerIndex: idx, kind: "silentOn",
-                            interruption: .active)))
+                            sound: nil, prayerIndex: idx, kind: "silentOn")))
                     }
                     let silentOff = t.addingTimeInterval(30 * 60)
-                    if silentOff > now {
-                        requests.append((silentOff, make(
-                            id: "silent-off-\(dayOffset)-\(order)", date: silentOff,
+                    if let fire = fireDate(scheduled: silentOff, now: now,
+                                           key: "silent-off-\(dayID)-\(order)",
+                                           deliveredIDs: deliveredIDs) {
+                        requests.append((fire, make(
+                            id: "silent-off-\(dayID)-\(order)", date: fire,
                             title: state.t("لا تنسى ترجع الجوال عام",
                                            "Don't forget to unsilence your phone"),
                             body: state.t("صلاة \(state.prayerName(idx))",
@@ -188,7 +202,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                 if idx == 0 && state.fajrAlarmEnabled {
                     let alarm = t.addingTimeInterval(-Double(state.fajrAlarmMinutes) * 60)
                     if alarm > now {
-                        requests.append((alarm, make(id: "fajr-\(dayOffset)", date: alarm,
+                        requests.append((alarm, make(id: "fajr-\(dayID)", date: alarm,
                                              title: state.t("منبه الفجر", "Fajr alarm"),
                                              body: state.t("باقي \(state.fajrAlarmMinutes) دقائق على الفجر",
                                                            "\(state.fajrAlarmMinutes) min to Fajr"),
@@ -198,8 +212,38 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                 }
             }
         }
-        requests.sorted { $0.date < $1.date }.prefix(64)
-            .forEach { center.add($0.request) }
+        let chosen = Array(requests.sorted { $0.date < $1.date }.prefix(64))
+        // احذف إشعارات الصلوات المعلّقة أولًا وانتظر اكتمال الحذف
+        // قبل الإضافة، ولا تمسّ إشعارات الرسائل القديمة (remote-*).
+        center.getPendingNotificationRequests { pending in
+            let oldIDs = pending.map(\.identifier).filter {
+                $0.hasPrefix("adhan-") || $0.hasPrefix("iqama-")
+                    || $0.hasPrefix("silent-on-") || $0.hasPrefix("silent-off-")
+                    || $0.hasPrefix("fajr-")
+            }
+            center.removePendingNotificationRequests(withIdentifiers: oldIDs)
+            // removePending غير متزامنة؛ مهلة قصيرة ثم إضافة حتى
+            // لا يمسح الحذفُ الإشعاراتِ الجديدة بنفس المعرّفات.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                chosen.forEach { center.add($0.request) }
+            }
+        }
+    }
+
+    /// وقت إطلاق تذكير: في وقته إن كان قادمًا، أو فورًا إن فات
+    /// منذ أقل من 10 دقائق ولم يُطلق من قبل (علامة محفوظة)،
+    /// وإلا لا شيء. يمنع ضياع التذكير عند فتح التطبيق بعد
+    /// الأذان مباشرة وإعادة الجدولة.
+    private func fireDate(scheduled: Date, now: Date, key: String,
+                          deliveredIDs: Set<String>) -> Date? {
+        if scheduled > now { return scheduled }
+        guard now.timeIntervalSince(scheduled) < 600,
+              !deliveredIDs.contains(key) else { return nil }
+        let defaults = UserDefaults.standard
+        let markKey = "fired-" + key
+        guard !defaults.bool(forKey: markKey) else { return nil }
+        defaults.set(true, forKey: markKey)
+        return now.addingTimeInterval(5)
     }
 
     private func make(id: String, date: Date, title: String, body: String,
