@@ -68,7 +68,7 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                message: state.t("• إصلاح الرسائل المنبثقة", "• Popup message fixes"),
+                message: state.t("• إصلاح عدّاد الإقامة داخل التطبيق", "• In-app iqama countdown fix"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",

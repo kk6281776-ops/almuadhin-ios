@@ -12,6 +12,20 @@ func countdownText(to date: Date, now: Date) -> String {
     let s = max(0, Int(date.timeIntervalSince(now)))
     return String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
 }
+/// مدة بالكلمات حرفيًا كما duration() في أندرويد:
+/// «6 دقيقة و12 ثانية» لسطر عدّاد الإقامة.
+func durationText(to date: Date, now: Date, english: Bool) -> String {
+    let s = max(0, Int(date.timeIntervalSince(now)))
+    let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+    if english {
+        if h > 0 { return "\(h)h \(m)m" }
+        if m > 0 { return "\(m)m \(sec)s" }
+        return "\(sec)s"
+    }
+    if h > 0 { return "\(h) ساعة و\(m) دقيقة" }
+    if m > 0 { return "\(m) دقيقة و\(sec) ثانية" }
+    return "\(sec) ثانية"
+}
 
 /// زر أندرويد: SOFT بحد STROKE وزوايا 14، أو ذهبي متدرج.
 struct AndroidButton: View {
@@ -50,12 +64,27 @@ struct HomeView: View {
         let snap = state.snapshot()
         let times = DayTimes.compute(snapshot: snap, on: now)
         let next = NextPrayer.current(snapshot: snap, now: now)
-        // مثل أندرويد: العدّاد الرئيسي لأذان الصلاة التالية دائمًا،
-        // وأثناء الإقامة يظهر سطر ثانٍ «إقامة … بعد …».
+        // مثل أندرويد tick(): العدّاد الرئيسي لأذان الصلاة التالية
+        // دائمًا، وأثناء الإقامة يظهر سطر ثانٍ «إقامة … بعد …»
+        // يعدّ كل ثانية. مرحلة الإقامة تُحسب هنا مباشرة من مواقيت
+        // اليوم ومدد الإقامة الحالية كما أندرويد (آخر صلاة دخل
+        // وقتها ولم تحن إقامتها)، لا من لقطة الويدجت.
+        let iqamaPhase: (index: Int, date: Date)? = {
+            var found: (index: Int, date: Date)? = nil
+            for (order, idx) in PrayerCalc.prayers.enumerated() {
+                let t = times.dates[idx]
+                if t <= now {
+                    let iq = t.addingTimeInterval(Double(state.iqama[order]) * 60)
+                    found = now < iq ? (idx, iq) : nil
+                }
+            }
+            return found
+        }()
         let tomorrowTimes = DayTimes.compute(snapshot: snap, on: now.addingTimeInterval(86400))
         let nextAdhan: (index: Int, date: Date) = {
-            if !next.isIqama { return (next.index, next.date) }
-            let order = PrayerCalc.prayers.firstIndex(of: next.index) ?? 0
+            if iqamaPhase == nil && !next.isIqama { return (next.index, next.date) }
+            let currentIdx = iqamaPhase?.index ?? next.index
+            let order = PrayerCalc.prayers.firstIndex(of: currentIdx) ?? 0
             if order + 1 < PrayerCalc.prayers.count {
                 let idx = PrayerCalc.prayers[order + 1]
                 return (idx, times.dates[idx])
@@ -129,11 +158,12 @@ struct HomeView: View {
                                 .foregroundColor(Theme.gold)
                                 .monospacedDigit()
                         }
-                        if next.isIqama {
-                            Text(state.t("إقامة \(state.prayerName(next.index)) بعد \(countdownText(to: next.date, now: now))",
-                                         "\(state.prayerName(next.index)) iqama in \(countdownText(to: next.date, now: now))"))
-                                .font(.system(size: fs(14), weight: .bold))
-                                .foregroundColor(Theme.muted)
+                        if let iq = iqamaPhase {
+                            Text(state.t("إقامة \(state.prayerName(iq.index)) بعد \(durationText(to: iq.date, now: now, english: false))",
+                                         "\(state.prayerName(iq.index)) iqama in \(durationText(to: iq.date, now: now, english: true))"))
+                                .font(.system(size: fs(16), weight: .bold))
+                                .foregroundColor(Theme.gold)
+                                .lineLimit(1).minimumScaleFactor(0.7)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
