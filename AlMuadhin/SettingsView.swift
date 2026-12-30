@@ -43,6 +43,11 @@ struct SettingsView: View {
                    sub: state.t("تنبيه بصوت قبل أذان الفجر",
                                 "A sound alert before the Fajr adhan"),
                    dest: AnyView(FajrSettingsView())),
+            Option(id: 11,
+                   title: state.t("تذكير الصامت 🔕", "Silent reminder 🔕"),
+                   sub: state.t("تذكير بعد الأذان لوضع الجوال صامتًا ثم إرجاعه عامًا",
+                                "Remind you after the adhan to silence, then unsilence"),
+                   dest: AnyView(SilentReminderSettingsView())),
             Option(id: 4,
                    title: state.t("تخصيص الواجهة 🎨", "Customize interface 🎨"),
                    sub: state.t("لون التمييز ولون الرأس",
@@ -261,10 +266,17 @@ struct SettingsScreen<Content: View>: View {
 /// بطاقة ضوابط داخل شاشة داخلية: صفوف مفصولة بخطوط.
 struct SettingsCard<Content: View>: View {
     var fill: Color = Theme.card
+    var compact: Bool = false
     @ViewBuilder let content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }
-            .androidCard(fill: fill)
+        // compact لشاشة الطقس: بطاقة أصغر وهوامش أوسع حتى تبان
+        // خلفية الطقس المتكيفة فوق البطاقات وبينها وحولها.
+        VStack(alignment: .leading, spacing: compact ? 8 : 12) { content }
+            .androidCard(fill: fill,
+                         innerH: compact ? 12 : 16,
+                         innerV: compact ? 10 : 14,
+                         outerH: compact ? 24 : 14,
+                         outerV: compact ? 9 : 7)
     }
 }
 
@@ -342,14 +354,16 @@ struct WeatherSettingsView: View {
     var body: some View {
         SettingsScreen(title: state.t("الطقس 🌤️", "Weather 🌤️"),
                        background: AnyView(WeatherBackground(weather: weather))) {
+            // مساحة علوية تُظهر خلفية الطقس قبل أول بطاقة
+            Color.clear.frame(height: 44)
             if let w = weather {
                 currentCard(w)
                 if let hours = w.hours, !hours.isEmpty { hoursCard(hours) }
                 if let days = w.days, !days.isEmpty { daysCard(days) }
-                SettingsCard(fill: Theme.card.opacity(0.84)) {
+                SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
                     Text(state.t("آخر تحديث: \(timeText(w.fetchedAt)) — الطقس يتعرف على موقع/مدينة الصلاة تلقائيًا.",
                                  "Last updated: \(timeText(w.fetchedAt)) — weather follows your prayer location automatically."))
-                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                        .font(.system(size: fs(12))).foregroundColor(Theme.muted)
                     AndroidButton(title: loading
                                   ? state.t("جارٍ التحديث…", "Updating…")
                                   : state.t("تحديث الطقس", "Refresh weather")) {
@@ -359,7 +373,7 @@ struct WeatherSettingsView: View {
                     .opacity(loading ? 0.5 : 1)
                 }
             } else {
-                SettingsCard(fill: Theme.card.opacity(0.84)) {
+                SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
                     Text(loading || !tried
                          ? state.t("جارٍ جلب الطقس…", "Loading weather…")
                          : state.t("ما قدرنا نجلب الطقس الحين، تأكد من الإنترنت وحاول مرة ثانية.",
@@ -392,18 +406,18 @@ struct WeatherSettingsView: View {
     }
 
     private func currentCard(_ w: WeatherInfo) -> some View {
-        SettingsCard(fill: Theme.card.opacity(0.84)) {
+        SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
             HStack(spacing: 12) {
                 Text(WeatherText.emoji(code: w.code, isDay: w.isDay))
-                    .font(.system(size: fs(52)))
+                    .font(.system(size: fs(40)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(Int(w.temp.rounded()))°")
-                        .font(.system(size: fs(44), weight: .bold))
+                        .font(.system(size: fs(36), weight: .bold))
                         .foregroundColor(Theme.gold)
                     Text(WeatherText.desc(code: w.code, english: state.english))
-                        .font(.system(size: fs(18), weight: .bold))
+                        .font(.system(size: fs(16), weight: .bold))
                     Text("📍 \(state.city)")
-                        .font(.system(size: fs(15))).foregroundColor(Theme.muted)
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 }
                 Spacer(minLength: 0)
             }
@@ -439,12 +453,12 @@ struct WeatherSettingsView: View {
     }
 
     private func hoursCard(_ hours: [WeatherHour]) -> some View {
-        SettingsCard(fill: Theme.card.opacity(0.84)) {
+        SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
             Text(state.t("الساعات القادمة", "Next hours"))
-                .font(.system(size: fs(18), weight: .bold))
+                .font(.system(size: fs(16), weight: .bold))
                 .foregroundColor(Theme.gold)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     ForEach(Array(hours.enumerated()), id: \.offset) { _, h in
                         VStack(spacing: 4) {
                             Text(hourText(h.date))
@@ -452,13 +466,13 @@ struct WeatherSettingsView: View {
                                 .foregroundColor(Theme.muted)
                                 .lineLimit(1)
                             Text(WeatherText.emoji(code: h.code, isDay: h.isDay))
-                                .font(.system(size: fs(24)))
+                                .font(.system(size: fs(18)))
                             Text("\(Int(h.temp.rounded()))°")
-                                .font(.system(size: fs(16), weight: .bold))
+                                .font(.system(size: fs(14), weight: .bold))
                         }
-                        .frame(minWidth: 62)
-                        .padding(.horizontal, 10).padding(.vertical, 8)
-                        .background(Theme.card2.opacity(0.88))
+                        .frame(minWidth: 54)
+                        .padding(.horizontal, 8).padding(.vertical, 6)
+                        .background(Theme.card2.opacity(0.72))
                         .overlay(RoundedRectangle(cornerRadius: 14)
                             .stroke(Theme.stroke, lineWidth: 1))
                         .cornerRadius(14)
@@ -470,23 +484,23 @@ struct WeatherSettingsView: View {
     }
 
     private func daysCard(_ days: [WeatherDay]) -> some View {
-        SettingsCard(fill: Theme.card.opacity(0.84)) {
+        SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
             Text(state.t("الأيام القادمة", "Next days"))
-                .font(.system(size: fs(18), weight: .bold))
+                .font(.system(size: fs(16), weight: .bold))
                 .foregroundColor(Theme.gold)
             ForEach(Array(days.enumerated()), id: \.offset) { i, d in
                 HStack(spacing: 10) {
                     Text(i == 0 ? state.t("اليوم", "Today") : dayText(d.date))
-                        .font(.system(size: fs(16), weight: .bold))
+                        .font(.system(size: fs(14.5), weight: .bold))
                         .frame(minWidth: fs(90), alignment: .leading)
                     Text(WeatherText.emoji(code: d.code, isDay: true))
                         .font(.system(size: fs(20)))
                     Text(WeatherText.desc(code: d.code, english: state.english))
-                        .font(.system(size: fs(14))).foregroundColor(Theme.muted)
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
                     Text("\(Int(d.maxTemp.rounded()))° / \(Int(d.minTemp.rounded()))°")
-                        .font(.system(size: fs(16), weight: .bold))
+                        .font(.system(size: fs(14.5), weight: .bold))
                         .foregroundColor(Theme.gold)
                 }
                 if i < days.count - 1 { Divider().background(Theme.stroke) }
@@ -496,9 +510,9 @@ struct WeatherSettingsView: View {
 
     private func row(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).font(.system(size: fs(16)))
+            Text(label).font(.system(size: fs(14.5)))
             Spacer(minLength: 0)
-            Text(value).font(.system(size: fs(16), weight: .bold))
+            Text(value).font(.system(size: fs(14.5), weight: .bold))
                 .foregroundColor(Theme.gold)
         }
     }
@@ -746,6 +760,31 @@ struct FajrSettingsView: View {
                                  "\(state.fajrAlarmMinutes) min before Fajr"))
                         .font(.system(size: fs(17)))
                 }
+            }
+        }
+    }
+}
+
+/// تذكير الصامت (آيفون فقط): آيفون لا يقبل الصامت التلقائي،
+/// فتذكير خارجي بعد الأذان بنصف دقيقة لوضع الجوال صامتًا
+/// (بدون صوت)، وبعد الأذان بنصف ساعة لإرجاعه عامًا (بصوت
+/// الإشعار العادي). مفعّل افتراضيًا ويُوقف من هنا.
+struct SilentReminderSettingsView: View {
+    @EnvironmentObject var state: AppState
+    var body: some View {
+        SettingsScreen(title: state.t("تذكير الصامت 🔕", "Silent reminder 🔕")) {
+            SettingsCard {
+                Toggle(isOn: $state.silentReminderEnabled) {
+                    Text(state.t("تذكير الصامت", "Silent reminder"))
+                        .font(.system(size: fs(17), weight: .bold))
+                }
+                Divider().background(Theme.stroke)
+                Text(state.t("بعد الأذان بنص دقيقة يجيك إشعار بدون صوت: «لا تنسى تحط الجوال صامت»، وبعد الأذان بنص ساعة إشعار بصوت عادي: «لا تنسى ترجع الجوال عام». لكل صلاة من الصلوات الخمس.",
+                             "Half a minute after the adhan, a silent notification: \u201CDon't forget to silence your phone\u201D; half an hour after the adhan, a normal-sound notification: \u201CDon't forget to unsilence your phone\u201D. For each of the five prayers."))
+                    .font(.system(size: fs(14))).foregroundColor(Theme.muted)
+                Text(state.t("آيفون ما يقبل الصامت التلقائي، فهذا تذكير بس وما يغيّر صوت جوالك بنفسه.",
+                             "iPhone does not allow automatic silencing; this only reminds you and does not change your phone's sound itself."))
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
             }
         }
     }

@@ -63,6 +63,13 @@ final class AppState: ObservableObject {
         d.set(fajrAlarmMinutes, forKey: "fajrAlarmMin")
         NotificationScheduler.shared.reschedule(state: self)
     } }
+    /// تذكير الصامت (آيفون فقط، بطلب عمر): إشعار بعد الأذان بنصف
+    /// دقيقة لوضع الجوال صامتًا، وبعد الأذان بنصف ساعة لإرجاعه
+    /// عامًا، لأن آيفون لا يقبل الصامت التلقائي. مفعّل افتراضيًا.
+    @Published var silentReminderEnabled: Bool { didSet {
+        d.set(silentReminderEnabled, forKey: "silentReminder")
+        NotificationScheduler.shared.reschedule(state: self)
+    } }
 
     /// طقس صغير تجريبي (iOS فقط): من كاش Open-Meteo المشترك،
     /// يظهر في شريط الساعة والويدجتات، ويختفي بدون بيانات.
@@ -120,6 +127,7 @@ final class AppState: ObservableObject {
         adhanSound = d.object(forKey: "adhanSound") as? Bool ?? true
         fajrAlarmEnabled = d.object(forKey: "fajrAlarm") as? Bool ?? true
         fajrAlarmMinutes = d.object(forKey: "fajrAlarmMin") as? Int ?? 5
+        silentReminderEnabled = d.object(forKey: "silentReminder") as? Bool ?? true
         // نقل عدّاد التسبيح القديم للتخزين المشترك مرة واحدة حتى يعدّ الويدجت مع التطبيق
         let shared = SharedStore.defaults
         if shared.object(forKey: "tasbihCount") == nil, d.object(forKey: "tasbihCount") != nil {

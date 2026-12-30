@@ -116,15 +116,18 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
             for order in 0..<5 {
                 prayerIDs.append("adhan-\(dayOffset)-\(order)")
                 prayerIDs.append("iqama-\(dayOffset)-\(order)")
+                prayerIDs.append("silent-on-\(dayOffset)-\(order)")
+                prayerIDs.append("silent-off-\(dayOffset)-\(order)")
             }
             prayerIDs.append("fajr-\(dayOffset)")
         }
         center.removePendingNotificationRequests(withIdentifiers: prayerIDs)
         var requests: [(date: Date, request: UNNotificationRequest)] = []
         let now = Date()
-        // حد iOS: 64 إشعارًا مجدولًا. مثل أندرويد: أذان وإقامة لكل صلاة
-        // من الصلوات الخمس + منبه فجر، فنأخذ أقرب 64 زمنيًا (نحو 6 أيام)
-        // وتتعبأ من جديد عند كل فتح/عودة أو تغيير إعداد.
+        // حد iOS: 64 إشعارًا مجدولًا: أذان وإقامة وتذكيرا صامت لكل
+        // صلاة من الصلوات الخمس + منبه فجر، فنأخذ أقرب 64 زمنيًا
+        // (نحو 3 أيام مع تذكير الصامت) وتتعبأ من جديد عند كل
+        // فتح/عودة أو تغيير مدينة/موقع/إعداد.
         for dayOffset in 0..<10 {
             var dayCal = Calendar(identifier: .gregorian)
             dayCal.timeZone = state.timeZone
@@ -155,6 +158,33 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                                       "May Allah accept it from us and from you"),
                         sound: "default", prayerIndex: idx, kind: "iqama")))
                 }
+                // تذكير الصامت (آيفون فقط): بعد الأذان بنصف دقيقة
+                // «لا تنسى تحط الجوال صامت» بدون صوت حتى لا يزعج
+                // في المسجد، وبعد الأذان بنصف ساعة «لا تنسى ترجع
+                // الجوال عام» بصوت الإشعار العادي.
+                if state.silentReminderEnabled {
+                    let silentOn = t.addingTimeInterval(30)
+                    if silentOn > now {
+                        requests.append((silentOn, make(
+                            id: "silent-on-\(dayOffset)-\(order)", date: silentOn,
+                            title: state.t("لا تنسى تحط الجوال صامت",
+                                           "Don't forget to silence your phone"),
+                            body: state.t("صلاة \(state.prayerName(idx))",
+                                          "\(state.prayerName(idx)) prayer"),
+                            sound: nil, prayerIndex: idx, kind: "silentOn",
+                            interruption: .active)))
+                    }
+                    let silentOff = t.addingTimeInterval(30 * 60)
+                    if silentOff > now {
+                        requests.append((silentOff, make(
+                            id: "silent-off-\(dayOffset)-\(order)", date: silentOff,
+                            title: state.t("لا تنسى ترجع الجوال عام",
+                                           "Don't forget to unsilence your phone"),
+                            body: state.t("صلاة \(state.prayerName(idx))",
+                                          "\(state.prayerName(idx)) prayer"),
+                            sound: "default", prayerIndex: idx, kind: "silentOff")))
+                    }
+                }
                 if idx == 0 && state.fajrAlarmEnabled {
                     let alarm = t.addingTimeInterval(-Double(state.fajrAlarmMinutes) * 60)
                     if alarm > now {
@@ -174,7 +204,9 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     private func make(id: String, date: Date, title: String, body: String,
                       sound: String?, prayerIndex: Int,
-                      kind: String) -> UNNotificationRequest {
+                      kind: String,
+                      interruption: UNNotificationInterruptionLevel = .timeSensitive)
+        -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -184,7 +216,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         } else if let sound {
             content.sound = UNNotificationSound(named: UNNotificationSoundName(sound))
         }
-        content.interruptionLevel = .timeSensitive
+        content.interruptionLevel = interruption
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = state?.timeZone ?? .current
         var comps = cal.dateComponents(
@@ -242,6 +274,9 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
             } else {
                 completionHandler([.banner])
             }
+        } else if info["kind"] as? String == "silentOn" {
+            // تذكير «حط صامت» يظهر بدون صوت حتى والتطبيق مفتوح.
+            completionHandler([.banner])
         } else {
             completionHandler([.banner, .sound])
         }

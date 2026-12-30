@@ -47,19 +47,26 @@ func arabicNum(_ v: Int) -> String {
 struct AndroidCard: ViewModifier {
     var fill: Color = Theme.card
     var radius: CGFloat = 18
+    var innerH: CGFloat = 16
+    var innerV: CGFloat = 14
+    var outerH: CGFloat = 14
+    var outerV: CGFloat = 7
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 16).padding(.vertical, 14)
+            .padding(.horizontal, innerH).padding(.vertical, innerV)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(fill)
             .overlay(RoundedRectangle(cornerRadius: radius).stroke(Theme.stroke, lineWidth: 1))
             .cornerRadius(radius)
-            .padding(.horizontal, 14).padding(.vertical, 7)
+            .padding(.horizontal, outerH).padding(.vertical, outerV)
     }
 }
 extension View {
-    func androidCard(fill: Color = Theme.card, radius: CGFloat = 18) -> some View {
-        modifier(AndroidCard(fill: fill, radius: radius))
+    func androidCard(fill: Color = Theme.card, radius: CGFloat = 18,
+                     innerH: CGFloat = 16, innerV: CGFloat = 14,
+                     outerH: CGFloat = 14, outerV: CGFloat = 7) -> some View {
+        modifier(AndroidCard(fill: fill, radius: radius, innerH: innerH,
+                             innerV: innerV, outerH: outerH, outerV: outerV))
     }
 }
 
