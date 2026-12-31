@@ -882,6 +882,11 @@ struct SilentReminderSettingsView: View {
                 Text(state.t("آيفون ما يقبل الصامت التلقائي، فهذا تذكير بس وما يغيّر صوت جوالك بنفسه.",
                              "iPhone does not allow automatic silencing; this only reminds you and does not change your phone's sound itself."))
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                Divider().background(Theme.stroke)
+                Text(state.t("هذه الميزة حصرية في تطبيق المؤذن، ويُمنع نسخها أو أخذها لتطبيق آخر.",
+                             "This feature is exclusive to the AlMuadhin app; copying it or taking it for another app is prohibited."))
+                    .font(.system(size: fs(14), weight: .bold))
+                    .foregroundColor(Theme.gold)
             }
         }
     }
