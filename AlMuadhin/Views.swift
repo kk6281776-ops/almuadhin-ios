@@ -821,15 +821,18 @@ struct MushafView: View {
                             .font(.system(size: fs(16))).foregroundColor(mMuted)
                             .padding(24)
                     } else {
-                        ForEach(filteredSuras) { sura in
-                            NavigationLink {
-                                SuraView(sura: sura, initialAya: 1,
-                                         fontSize: $fontSize, night: $night,
-                                         bookmarkSura: $bookmarkSura,
-                                         bookmarkAya: $bookmarkAya,
-                                         lastSura: $lastSura, lastAya: $lastAya)
-                            } label: { suraRow(sura) }
-                            .buttonStyle(.plain)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0),
+                                                 count: isPadDevice ? 2 : 1), spacing: 0) {
+                            ForEach(filteredSuras) { sura in
+                                NavigationLink {
+                                    SuraView(sura: sura, initialAya: 1,
+                                             fontSize: $fontSize, night: $night,
+                                             bookmarkSura: $bookmarkSura,
+                                             bookmarkAya: $bookmarkAya,
+                                             lastSura: $lastSura, lastAya: $lastAya)
+                                } label: { suraRow(sura) }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
                 }
@@ -993,6 +996,10 @@ struct SuraView: View {
     }
 
     var body: some View {
+        if isPadDevice { largeBody } else { phoneBody }
+    }
+
+    private var phoneBody: some View {
         ScrollViewReader { proxy in
             ZStack(alignment: .bottom) {
                 // الترويسة والأدوات والتنقل ثابتة خارج التمرير كما
@@ -1174,6 +1181,259 @@ struct SuraView: View {
             }
             .onDisappear { flushPendingSave() }
         }
+    }
+
+
+    // MARK: - آيباد/شاشة كبيرة: صفحات مثل المصحف الورقي
+    @State private var pageIndex = 0
+
+    /// تقسيم آيات السورة صفحاتٍ بحجم نص تقريبي، بلا تغيير أي حرف.
+    private var pages: [[Int]] {
+        let verses = QuranData.verses[sura.n] ?? []
+        var result: [[Int]] = []
+        var current: [Int] = []
+        var chars = 0
+        for (i, v) in verses.enumerated() {
+            let len = v.count + 8
+            if !current.isEmpty && chars + len > 1050 {
+                result.append(current); current = []; chars = 0
+            }
+            current.append(i + 1); chars += len
+        }
+        if !current.isEmpty { result.append(current) }
+        return result.isEmpty ? [[]] : result
+    }
+    private func pageOf(aya: Int) -> Int {
+        pages.firstIndex { $0.contains(aya) } ?? 0
+    }
+
+    private var largeBody: some View {
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Button { dismiss() } label: {
+                        chip(state.t("☰ السور", "☰ Surahs"), gold: false)
+                    }
+                    .buttonStyle(.plain).frame(width: 130)
+                    VStack(spacing: 1) {
+                        Text(state.t("سورة \(suraName(sura.n))",
+                                     "Surah \(suraName(sura.n))"))
+                            .font(.system(size: fs(26), weight: .bold)).foregroundColor(mText)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text(meta(sura))
+                            .font(.system(size: fs(14))).foregroundColor(mMuted)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity)
+                    Button { fontSize = max(18, fontSize - 2) } label: {
+                        chip(state.t("الخط −", "Font −"), gold: false)
+                    }
+                    .buttonStyle(.plain).frame(width: 110)
+                    Button { fontSize = min(42, fontSize + 2) } label: {
+                        chip(state.t("الخط +", "Font +"), gold: false)
+                    }
+                    .buttonStyle(.plain).frame(width: 110)
+                    Button { night.toggle() } label: {
+                        chip(night ? "☀️" : "🌙", gold: false)
+                    }
+                    .buttonStyle(.plain).frame(width: 64)
+                }
+                .padding(.horizontal, 16).padding(.top, 12)
+                Text(state.t("قلّب الصفحات يمينًا ويسارًا مثل المصحف الورقي، واضغط أي آية لتشغيلها بصوت \(audio.reciter.nameAr)",
+                             "Flip pages right and left like a paper Mushaf, and tap any ayah to play it in \(audio.reciter.nameEn)'s voice"))
+                    .font(.system(size: fs(13))).foregroundColor(mMuted)
+                    .padding(.top, 6)
+                HStack(spacing: 0) {
+                    // قائمة السور بجانب الصفحة
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            ForEach(QuranData.suras) { item in
+                                Button {
+                                    suraNum = item.n
+                                    currentAya = 1
+                                    pageIndex = 0
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Text(arabicNum(item.n))
+                                            .font(.system(size: fs(14), weight: .bold))
+                                            .foregroundColor(item.n == sura.n ? Theme.inkOnGold : mMuted)
+                                            .frame(minWidth: 40)
+                                        Text(state.t("سورة \(suraName(item.n))",
+                                                     "Surah \(suraName(item.n))"))
+                                            .font(.system(size: fs(17),
+                                                          weight: item.n == sura.n ? .bold : .regular))
+                                            .foregroundColor(mText)
+                                            .lineLimit(1).minimumScaleFactor(0.7)
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 12).padding(.vertical, 9)
+                                    .background(item.n == sura.n
+                                        ? AnyShapeStyle(LinearGradient(
+                                            colors: [mAccent.opacity(0.96), Theme.goldDark],
+                                            startPoint: .top, endPoint: .bottom))
+                                        : AnyShapeStyle(mCard))
+                                    .overlay(RoundedRectangle(cornerRadius: 14)
+                                        .stroke(item.n == sura.n ? mAccent : mStroke, lineWidth: 1))
+                                    .cornerRadius(14)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 10)
+                    }
+                    .frame(width: 300)
+                    // الصفحات تُقلب يمينًا ويسارًا
+                    TabView(selection: $pageIndex) {
+                        ForEach(Array(pages.enumerated()), id: \.offset) { p, ayas in
+                            pageView(ayas: ayas, isFirst: p == 0)
+                                .tag(p)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .environment(\.layoutDirection, .rightToLeft)
+                    .onChange(of: pageIndex) { p in
+                        guard pages.indices.contains(p),
+                              let first = pages[p].first else { return }
+                        currentAya = first
+                        saveLast(sura: sura.n, aya: first)
+                    }
+                }
+                HStack(spacing: 8) {
+                    Button {
+                        if pageIndex > 0 { pageIndex -= 1 }
+                    } label: {
+                        chip(state.t("الصفحة السابقة", "Previous page"), gold: false)
+                    }
+                    .buttonStyle(.plain).frame(maxWidth: .infinity)
+                    .opacity(pageIndex > 0 ? 1 : 0.5)
+                    Text(state.t("صفحة \(arabicNum(pageIndex + 1)) من \(arabicNum(pages.count))",
+                                 "Page \(arabicNum(pageIndex + 1)) of \(arabicNum(pages.count))"))
+                        .font(.system(size: fs(15), weight: .bold)).foregroundColor(mMuted)
+                        .frame(width: 190)
+                    Button {
+                        if pageIndex < pages.count - 1 { pageIndex += 1 }
+                    } label: {
+                        chip(state.t("الصفحة التالية", "Next page"), gold: false)
+                    }
+                    .buttonStyle(.plain).frame(maxWidth: .infinity)
+                    .opacity(pageIndex < pages.count - 1 ? 1 : 0.5)
+                }
+                .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 104)
+            }
+            if audio.currentSura == sura.n {
+                HStack(spacing: 14) {
+                    Text(state.t("🎧 \(audio.reciter.nameAr)\(audio.currentAya >= 1 ? " • الآية \(arabicNum(audio.currentAya))" : "")",
+                                 "🎧 \(audio.reciter.nameEn)\(audio.currentAya >= 1 ? " • ayah \(arabicNum(audio.currentAya))" : "")"))
+                        .font(.system(size: fs(15), weight: .bold))
+                        .foregroundColor(Theme.text)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer()
+                    Button { audio.toggle(english: state.english) } label: {
+                        Image(systemName: audio.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                            .font(.system(size: 40)).foregroundColor(Theme.gold)
+                    }
+                    Button { audio.stop(english: state.english) } label: {
+                        Image(systemName: "stop.circle.fill")
+                            .font(.system(size: 34)).foregroundColor(Theme.gold)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(Theme.bar.opacity(0.97))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.gold, lineWidth: 1))
+                .cornerRadius(18)
+                .frame(maxWidth: 720)
+                .padding(.horizontal, 14).padding(.bottom, 176)
+            }
+            if let toast {
+                Text(toast)
+                    .font(.system(size: fs(14))).foregroundColor(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(Color.black.opacity(0.82))
+                    .cornerRadius(20)
+                    .padding(.bottom, 160)
+                    .transition(.opacity)
+            }
+        }
+        .background(mBg)
+        .navigationBarHidden(true)
+        .onAppear {
+            guard !didInitialJump else { return }
+            didInitialJump = true
+            currentAya = clampedAya(sura: sura.n, aya: initialAya)
+            pageIndex = pageOf(aya: currentAya)
+        }
+    }
+
+    private func pageView(ayas: [Int], isFirst: Bool) -> some View {
+        let verses = QuranData.verses[sura.n] ?? []
+        let size = fontSize + 6
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if isFirst {
+                    VStack(spacing: 2) {
+                        Text(state.t("سورة \(suraName(sura.n))",
+                                     "Surah \(suraName(sura.n))"))
+                            .font(.system(size: fs(28), weight: .bold)).foregroundColor(mAccent)
+                        if sura.n != 1 && sura.n != 9 {
+                            Text(QuranData.basmala)
+                                .font(.system(size: size)).foregroundColor(mText)
+                                .multilineTextAlignment(.center)
+                                .padding(.top, 8)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                ForEach(ayas, id: \.self) { aya in
+                    if verses.indices.contains(aya - 1) {
+                        HStack(alignment: .top, spacing: 8) {
+                            Button {
+                                if bookmarkSura == sura.n && bookmarkAya == aya {
+                                    bookmarkSura = 0; bookmarkAya = 0
+                                    showToast(state.t("أُزيلت العلامة المرجعية", "Bookmark removed"))
+                                } else {
+                                    bookmarkSura = sura.n; bookmarkAya = aya
+                                    showToast(state.t("انحفظت العلامة: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))",
+                                                      "Bookmark saved: Surah \(suraName(sura.n)), ayah \(arabicNum(aya))"))
+                                }
+                            } label: {
+                                Text(bookmarkSura == sura.n && bookmarkAya == aya ? "🔖" : "🏷️")
+                                    .font(.system(size: fs(15)))
+                            }
+                            .buttonStyle(.plain)
+                            Text(verseWithMarker(verses[aya - 1], aya: aya,
+                                                 accent: mAccent, size: size))
+                                .font(.system(size: size))
+                                .foregroundColor(mText)
+                                .lineSpacing(size * 0.7)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(audio.currentSura == sura.n
+                                            && audio.currentAya == aya && audio.isPlaying
+                                            ? Theme.soft.opacity(0.55) : Color.clear)
+                                .cornerRadius(12)
+                                .onTapGesture {
+                                    saveLast(sura: sura.n, aya: aya)
+                                    if audio.currentSura == sura.n
+                                        && audio.currentAya == aya && audio.isPlaying {
+                                        audio.toggle(english: state.english)
+                                    } else {
+                                        audio.play(sura: sura.n, fromAya: aya,
+                                                   english: state.english)
+                                    }
+                                }
+                        }
+                        .environment(\.layoutDirection, .rightToLeft)
+                    }
+                }
+            }
+            .padding(.horizontal, 28).padding(.vertical, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(mCard.opacity(0.45))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(mStroke, lineWidth: 1))
+        .cornerRadius(20)
+        .padding(.horizontal, 14).padding(.vertical, 10)
     }
 
     private func goTo(sura n: Int, aya: Int, proxy: ScrollViewProxy) {
