@@ -239,8 +239,12 @@ struct RootView: View {
             .frame(maxWidth: .infinity)
             // حبة الشريط
             GeometryReader { geo in
-                let barW = isPadDevice ? min(geo.size.width, 780) : geo.size.width
-                let itemW = (barW - 24 - 12) / 5
+                // عرض الحبة داخل الحشوة الجانبية (12+12) حتى لا
+                // تتجاوز الشاشة وتنزاح يمينًا فوق البطاقات؛ ومتمركزة
+                // دائمًا بالطول والعرض وعلى الجوال والشاشات الكبيرة.
+                let availW = max(geo.size.width - 24, 0)
+                let barW = isPadDevice ? min(availW, 780) : availW
+                let itemW = max((barW - 12) / 5, 0)
                 ZStack(alignment: .topLeading) {
                     Capsule()
                         .fill(Theme.bar.opacity(0.82))
@@ -278,8 +282,7 @@ struct RootView: View {
                     .padding(.horizontal, 6)
                 }
                 .frame(width: barW, height: 78)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .frame(maxHeight: .infinity, alignment: .bottom)
             }
             .frame(height: 92)
