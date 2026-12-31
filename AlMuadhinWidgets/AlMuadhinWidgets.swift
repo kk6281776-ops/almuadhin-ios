@@ -235,20 +235,12 @@ struct WidgetBackground: ViewModifier {
         }
     }
 }
-/// خلفية الويدجت الشفاف: إزالة الخلفية فعليًا بالطريقة
-/// الرسمية في WidgetKit — حاوية خلفية فارغة تمامًا، لا
-/// لون شفاف. كان `containerBackground(Color.clear)` يرسم
-/// لونًا شفافًا فوق سطح الويدجت الأسود الذي يفرضه النظام
-/// في الشاشة الرئيسية الافتراضية، فظهرت الخلفية سوداء
-/// لا شفافة (ملاحظة عمر). الحاوية الفارغة تعلن «لا خلفية
-/// أصلًا»، ومع `containerBackgroundRemovable(true)` في كل
-/// إعدادات الويدجتات يزيلها النظام فعليًا حيث يدعم الإزالة
-/// (وضع «شفاف/ملوّن» في الشاشة الرئيسية، StandBy، كار
-/// بلاي، شاشة القفل) بلا إطار وبلا أسود. حدّ النظام
-/// الصريح: في مظهر الشاشة الرئيسية الافتراضي (ألوان
-/// كاملة) لا يسمح iOS لأي تطبيق بخلفية ويدجت شفافة تُظهر
-/// الخلفية وراءها لويدجت واحد وحده؛ الشفافية هناك قرار
-/// النظام للمظهر كله، وأقرب طريقة رسمية هي هذه الإزالة.
+/// إزالة الخلفية فعليًا بالطريقة الرسمية في WidgetKit —
+/// حاوية خلفية فارغة تمامًا. هذه لشاشة القفل وكار بلاي
+/// فقط، حيث يزيلها النظام فعليًا (vibrant/StandBy/CarPlay).
+/// في الشاشة الرئيسية الافتراضية (fullColor) فرض النظام
+/// سطحًا أسود/معتمًا فوق الحاوية الفارغة فظهرت سوداء
+/// (ملاحظة عمر)، فلا تُستخدم هناك.
 struct TransparentWidgetBackground: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOSApplicationExtension 17.0, *) {
@@ -258,20 +250,50 @@ struct TransparentWidgetBackground: ViewModifier {
         }
     }
 }
+/// «خلفية شفافة» في الشاشة الرئيسية: أقرب بديل رسمي لا
+/// يظهر أسود صلبًا في المظهر الافتراضي — خامة زجاجية
+/// شفافة فعليًا (ultraThinMaterial) مع تدرج أبيض خفيف
+/// جدًا، بلا إطار وبلا حدود وبلا ظل. ليست شفافية كاملة
+/// تُظهر خلفية الشاشة: iOS لا يسمح بذلك لويدجت واحد في
+/// الافتراضي، والشفافية الحقيقية هناك قرار مظهر النظام
+/// كله (Clear/Tinted). ومع `containerBackgroundRemovable
+/// (true)` في كل الويدجتات يزيل النظام هذه الخلفية في
+/// accented/Clear وStandBy حيث يدعم الإزالة.
+struct GlassWidgetBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOSApplicationExtension 17.0, *) {
+            content.containerBackground(for: .widget) {
+                ZStack {
+                    Rectangle().fill(Material.ultraThinMaterial)
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.22),
+                                 Color.white.opacity(0.08)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing)
+                }
+            }
+        } else {
+            content.background(Material.ultraThinMaterial)
+        }
+    }
+}
 extension View {
     func widgetBackground() -> some View { modifier(WidgetBackground()) }
-    /// خلفية الويدجت حسب خيار «خلفية شفافة» في تحريره:
-    /// شفافة بلا إطار، أو الداكنة كما هي.
+    /// خلفية ويدجت الشاشة الرئيسية حسب خيار «خلفية شفافة»
+    /// في تحريره: زجاجية شفافة بلا إطار ولا أسود صلب، أو
+    /// الداكنة كما هي. (القفل وكار بلاي لهما الإزالة
+    /// الفارغة الرسمية أدناه، لا الزجاج.)
     @ViewBuilder
     func widgetBackground(transparent: Bool) -> some View {
         if transparent {
-            transparentWidgetBackground()
+            modifier(GlassWidgetBackground())
         } else {
             widgetBackground()
         }
     }
     func transparentWidgetBackground() -> some View {
-        // بلا ظل أسود حوله: الشفاف بلا إطار وبلا هالة داكنة.
+        // شاشة القفل وكار بلاي فقط: إزالة فارغة رسمية
+        // يزيلها النظام هناك، بلا إطار وبلا هالة داكنة.
         modifier(TransparentWidgetBackground())
     }
     /// خلفية ويدجت كار بلاي: قابلة للإزالة حتى يعرضها كار بلاي
