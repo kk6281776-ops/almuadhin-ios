@@ -640,6 +640,7 @@ struct AudioMushafView: View {
     }
 
     var body: some View {
+        GeometryReader { geo in
         VStack(spacing: 0) {
             SectionHeader(title: state.t("المصحف الصوتي – \(audio.reciter.nameAr)",
                                          "Audio Mushaf – \(audio.reciter.nameEn)"))
@@ -676,10 +677,11 @@ struct AudioMushafView: View {
                             .padding(24)
                     } else {
                         if isPadDevice {
-                            // الشاشات الكبيرة: السور عمودان
-                            // متساويان يملآن العرض.
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 0),
-                                                GridItem(.flexible(), spacing: 0)],
+                            // الشاشات الكبيرة: السور أعمدة متساوية
+                            // تملأ العرض (ثلاثة بالعرض، اثنان بالطول).
+                            LazyVGrid(columns: Array(
+                                repeating: GridItem(.flexible(), spacing: 0),
+                                count: geo.size.width >= 1050 ? 3 : 2),
                                       spacing: 0) {
                                 ForEach(filtered) { sura in
                                     Button {
@@ -700,6 +702,7 @@ struct AudioMushafView: View {
                 }
                 .padding(.bottom, audio.currentSura >= 1 ? 190 : 110)
             }
+        }
         }
         .background(Theme.bg)
         .navigationBarHidden(true)

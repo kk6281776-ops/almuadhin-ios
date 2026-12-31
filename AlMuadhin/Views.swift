@@ -284,15 +284,30 @@ struct HomeView: View {
                 // العرض (ستة بصف بالعرض، ثلاثة بالطول) بدل
                 // بطاقتين ضخمتين ممتدتين وفراغاتهما الكبيرة.
                 if isPadDevice {
-                    LazyVGrid(columns: Array(
-                        repeating: GridItem(.flexible(), spacing: 10),
-                        count: geo.size.width >= 1050 ? 6 : 3),
-                              spacing: 10) {
-                        ForEach(0..<6, id: \.self) { i in
-                            prayerCard(i: i, times: times, highlighted: i == nextAdhan.index && nextAdhan.date < tomorrowTimes.dates[0])
+                    // صفوف صريحة بعرض محسوب من الشاشة نفسها، لا
+                    // شبكة مرنة: الستة كلها ظاهرة دائمًا بنفس
+                    // الحجم، بالطول صفان من ثلاثة وبالعرض صف
+                    // واحد من ستة، ولا بطاقة تخرج عن الطرف.
+                    let cols = geo.size.width > geo.size.height ? 6
+                        : (geo.size.width >= 640 ? 3 : 2)
+                    let spacing: CGFloat = 10
+                    let cardW = (geo.size.width - 28
+                                 - spacing * CGFloat(cols - 1)) / CGFloat(cols)
+                    VStack(spacing: spacing) {
+                        ForEach(Array(stride(from: 0, to: 6, by: cols)),
+                                id: \.self) { rowStart in
+                            HStack(spacing: spacing) {
+                                ForEach(rowStart..<min(rowStart + cols, 6),
+                                        id: \.self) { i in
+                                    padPrayerCard(i: i, times: times,
+                                                  highlighted: i == nextAdhan.index && nextAdhan.date < tomorrowTimes.dates[0],
+                                                  width: cardW)
+                                }
+                            }
                         }
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 4)
+                    .frame(width: geo.size.width)
+                    .padding(.vertical, 4)
                 } else {
                     ForEach([0, 2, 4], id: \.self) { rowStart in
                         HStack(spacing: 8) {
@@ -411,6 +426,47 @@ struct HomeView: View {
         .overlay(RoundedRectangle(cornerRadius: 18)
             .stroke(highlighted ? Theme.gold.opacity(0.65) : Theme.stroke, lineWidth: 1))
         .cornerRadius(18)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// بطاقة مواقيت الشاشات الكبيرة: عرض وارتفاع ثابتان محسوبان
+    /// من الشاشة، وكل نص بسطر واحد محجوز مكانه بنفس الارتفاع
+    /// في البطاقات الست (الشروق بلا إقامة مكانه محجوز)، فلا
+    /// قصّ ولا اختفاء ولا تفاوت بين البطاقات.
+    private func padPrayerCard(i: Int, times: DayTimes,
+                               highlighted: Bool, width: CGFloat) -> some View {
+        let height = 108 * max(1, min(appFontScale, 1.35))
+        return Button {
+            if let order = PrayerCalc.prayers.firstIndex(of: i) {
+                editingIqamaOrder = order
+            }
+        } label: {
+            VStack(spacing: 3) {
+                Text("\(prayerIcons[i]) \(state.prayerName(i))")
+                    .font(.system(size: fs(16), weight: .bold))
+                    .foregroundColor(highlighted ? Theme.inkOnGold : Theme.text)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                Text(fmtTime(times.dates[i], tz: state.timeZone, english: state.english))
+                    .font(.system(size: fs(20), weight: .bold))
+                    .foregroundColor(highlighted ? Theme.inkOnGold : Theme.text)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Text(iqamaText(i: i, times: times))
+                    .font(.system(size: fs(12)))
+                    .foregroundColor(highlighted ? Theme.inkOnGold.opacity(0.85) : Theme.muted)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(height: fs(12) * 1.35)
+            }
+            .padding(.horizontal, 6)
+            .frame(width: width, height: height)
+            .background(highlighted
+                ? AnyShapeStyle(LinearGradient(colors: [Theme.gold.opacity(0.96), Theme.goldDark],
+                                               startPoint: .top, endPoint: .bottom))
+                : AnyShapeStyle(Theme.card2))
+            .overlay(RoundedRectangle(cornerRadius: 18)
+                .stroke(highlighted ? Theme.gold.opacity(0.65) : Theme.stroke, lineWidth: 1))
+            .cornerRadius(18)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -567,6 +623,7 @@ struct QiblaView: View {
     var body: some View {
         let bearing = PrayerCalc.qiblaBearing(lat: state.lat, lng: state.lng)
         let heading = location.heading ?? 0
+        GeometryReader { geo in
         ScrollView {
             VStack(spacing: 0) {
                 Text(state.t("اتجاه القبلة 🕋", "Qibla direction 🕋"))
@@ -575,36 +632,44 @@ struct QiblaView: View {
                     .padding(.top, 12)
                 Text("📍 \(state.city)")
                     .font(.system(size: fs(16))).foregroundColor(Theme.muted)
+                    .lineLimit(1).minimumScaleFactor(0.65)
                     .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
+                // البوصلة تتناسب مع الشاشة الكبيرة بدل 300 ثابتة
+                // وسط فراغ كبير؛ الآيفون 300 كما هو تمامًا.
+                let d: CGFloat = isPadDevice
+                    ? min(540, max(320, min(geo.size.width, geo.size.height) * 0.54))
+                    : 300
                 VStack(spacing: 10) {
                     ZStack {
                         Circle().stroke(Theme.goldDark, lineWidth: 2)
-                        Circle().stroke(Theme.stroke, lineWidth: 1).padding(18)
+                        Circle().stroke(Theme.stroke, lineWidth: 1).padding(d * 0.06)
                         ForEach(0..<12, id: \.self) { i in
                             Rectangle().fill(Theme.muted)
-                                .frame(width: 2, height: i % 3 == 0 ? 16 : 9)
-                                .offset(y: -132)
+                                .frame(width: 2, height: (i % 3 == 0 ? 16 : 9) * d / 300)
+                                .offset(y: -d * 0.44)
                                 .rotationEffect(.degrees(Double(i) * 30 - heading))
                         }
                         Text(state.t("شمال", "N")).font(.system(size: fs(15), weight: .bold))
                             .foregroundColor(Theme.gold)
-                            .offset(y: -108)
+                            .offset(y: -d * 0.36)
                             .rotationEffect(.degrees(-heading))
                         VStack(spacing: 0) {
                             DrawnIcon(kind: "kaaba", color: Theme.gold)
-                                .frame(width: 54, height: 54)
+                                .frame(width: d * 0.18, height: d * 0.18)
                             Path { p in
                                 p.move(to: CGPoint(x: 14, y: 0)); p.addLine(to: CGPoint(x: 28, y: 0))
                                 p.addLine(to: CGPoint(x: 21, y: 78)); p.closeSubpath()
                             }
                             .fill(Theme.gold)
                             .frame(width: 42, height: 78)
+                            .scaleEffect(d / 300)
+                            .frame(width: 42 * d / 300, height: 78 * d / 300)
                         }
-                        .offset(y: -46)
+                        .offset(y: -d * 0.153)
                         .rotationEffect(.degrees(bearing - heading))
                         Circle().fill(Theme.gold).frame(width: 12, height: 12)
                     }
-                    .frame(width: 300, height: 300)
+                    .frame(width: d, height: d)
                     Text("\(Int(bearing.rounded()))°")
                         .font(.system(size: fs(30), weight: .bold)).foregroundColor(Theme.gold)
                     Text(state.t("اتجاه القبلة من الشمال", "Qibla bearing from north"))
@@ -623,6 +688,7 @@ struct QiblaView: View {
                 .androidCard()
             }
             .padding(.bottom, 110)
+        }
         }
         .background(Theme.bg)
     }
@@ -768,6 +834,7 @@ struct MushafView: View {
 
     var body: some View {
         NavigationStack {
+            GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 0) {
                     Text(state.t("المصحف 📖", "Mushaf 📖"))
@@ -853,7 +920,9 @@ struct MushafView: View {
                             .padding(24)
                     } else {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0),
-                                                 count: isPadDevice ? 2 : 1), spacing: 0) {
+                                                 count: isPadDevice
+                                                    ? (geo.size.width >= 1050 ? 3 : 2) : 1),
+                                  spacing: 0) {
                             ForEach(filteredSuras) { sura in
                                 NavigationLink {
                                     SuraView(sura: sura, initialAya: 1,
@@ -868,6 +937,7 @@ struct MushafView: View {
                     }
                 }
                 .padding(.bottom, 110)
+            }
             }
             .background(mBg)
             .navigationBarHidden(true)
@@ -903,9 +973,13 @@ struct MushafView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(state.t("سورة \(suraName(sura))", "Surah \(suraName(sura))"))
                     .font(.system(size: fs(20), weight: .bold)).foregroundColor(mText)
+                    .lineLimit(isPadDevice ? 1 : nil)
+                    .minimumScaleFactor(isPadDevice ? 0.7 : 1)
                 Text(state.t("\(arabicNum(sura.ayas)) آية • \(sura.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)",
                              "\(arabicNum(sura.ayas)) ayahs • \(sura.type == "Meccan" ? "Meccan" : "Medinan") (per Tanzil data)"))
                     .font(.system(size: fs(14))).foregroundColor(mMuted)
+                    .lineLimit(isPadDevice ? 1 : nil)
+                    .minimumScaleFactor(isPadDevice ? 0.7 : 1)
             }
             Spacer()
             Text((lastSura == sura.n ? "▶ " : "") + (bookmarkSura == sura.n ? "🔖" : ""))
@@ -1797,15 +1871,24 @@ struct SectionsView: View {
         NavigationStack {
             GeometryReader { geo in
                 let items = sectionItems()
-                let columns = padColumns(width: geo.size.width,
-                                         minCard: 250, maxColumns: 4)
+                // أعمدة حسب الاتجاه والعرض الفعلي: بالطول ثلاثة
+                // وبالعرض أربعة، وصفوف صريحة بعرض محسوب من
+                // الشاشة نفسها فلا تخرج بطاقة عن الطرف أبدًا
+                // (بطاقات الفتاوى آخرها داخل الشبكة)، وارتفاع
+                // البطاقة يملأ الشاشة بلا فراغ ميت، ويتمرر
+                // عند كبر الخط أو صغر النافذة.
+                let columns = geo.size.width > geo.size.height
+                    ? (geo.size.width >= 1000 ? 4 : 3)
+                    : (geo.size.width >= 700 ? 3 : 2)
                 let rows = max(1, (items.count + columns - 1) / columns)
-                let headerH: CGFloat = 92
-                let bottomH: CGFloat = 118
+                let headerH: CGFloat = 88
+                let bottomH: CGFloat = 112
                 let spacing: CGFloat = 12
                 let fillH = (geo.size.height - headerH - bottomH
                              - spacing * CGFloat(rows - 1)) / CGFloat(rows)
-                let cardH = min(176, max(118 * max(1, appFontScale), fillH))
+                let cardH = max(96 * max(1, min(appFontScale, 1.3)), fillH)
+                let cardW = (geo.size.width - 32
+                             - spacing * CGFloat(columns - 1)) / CGFloat(columns)
                 ScrollView {
                     VStack(spacing: 0) {
                         Text(state.t("الأقسام", "Sections"))
@@ -1817,15 +1900,31 @@ struct SectionsView: View {
                             .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 18).padding(.bottom, 12)
-                        LazyVGrid(columns: Array(
-                            repeating: GridItem(.flexible(), spacing: spacing),
-                            count: columns), spacing: spacing) {
-                            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                                padSectionCard(item, height: cardH)
+                        VStack(spacing: spacing) {
+                            ForEach(Array(stride(from: 0, to: items.count,
+                                                 by: columns)), id: \.self) { r in
+                                HStack(spacing: spacing) {
+                                    ForEach(r..<min(r + columns, items.count),
+                                            id: \.self) { idx in
+                                        padSectionCard(items[idx],
+                                                       width: cardW, height: cardH)
+                                    }
+                                    // آخر صف ناقص: فراغات بنفس عرض
+                                    // البطاقة حتى تبقى الشبكة مستطيلة
+                                    // والبطاقات بمحاذاتها تمامًا.
+                                    if r + columns > items.count {
+                                        ForEach(0..<(r + columns - items.count),
+                                                id: \.self) { _ in
+                                            Color.clear
+                                                .frame(width: cardW, height: cardH)
+                                        }
+                                    }
+                                }
                             }
                         }
-                        .padding(.horizontal, 16)
+                        .frame(width: geo.size.width)
                     }
+                    .frame(width: geo.size.width)
                     .padding(.bottom, bottomH)
                 }
                 .background(Theme.bg)
@@ -1835,20 +1934,31 @@ struct SectionsView: View {
         }
     }
 
-    private func padSectionCard(_ item: Item, height: CGFloat) -> some View {
+    private func padSectionCard(_ item: Item, width: CGFloat,
+                                height: CGFloat) -> some View {
         NavigationLink { item.dest } label: {
             HStack(spacing: 12) {
                 IconHolder(kind: item.icon, size: 58)
-                Text(item.title)
-                    .font(.system(size: fs(17), weight: .bold)).foregroundColor(Theme.text)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(2).minimumScaleFactor(0.78)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    // العنوان كامل بسطرين محجوزين بنفس الارتفاع
+                    // في كل البطاقات، بلا قصّ ولا تكسير، والأيقونة
+                    // بنفس الحجم والمكان في الجميع.
+                    Text(item.title)
+                        .font(.system(size: fs(16), weight: .bold))
+                        .foregroundColor(Theme.text)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2).minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(height: fs(16) * 2.7, alignment: .leading)
+                    Text(item.subtitle.isEmpty ? " " : item.subtitle)
+                        .font(.system(size: fs(12.5))).foregroundColor(Theme.muted)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .frame(height: fs(12.5) * 1.4, alignment: .leading)
+                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height,
-                   alignment: .leading)
+            .frame(width: width, height: height, alignment: .leading)
             .background(Theme.card2)
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.stroke, lineWidth: 1))
             .cornerRadius(22)
@@ -1888,14 +1998,25 @@ struct SectionsView: View {
         }
     }
 
-    private struct Item { let title: String; let icon: String; let dest: AnyView }
+    private struct Item {
+        let title: String
+        var subtitle: String = ""
+        let icon: String
+        let dest: AnyView
+    }
     private func sectionItems() -> [Item] {
         func cat(_ id: String, _ fallback: String) -> AdhkarCategory {
             AdhkarData.file?.categories.first { $0.id == id }
                 ?? AdhkarCategory(id: id, title: fallback, items: [])
         }
         return [
-            Item(title: state.t("المصحف الصوتي – \(AudioReciter.selected.nameAr)", "Audio Mushaf – \(AudioReciter.selected.nameEn)"),
+            // بالشاشات الكبيرة اسم القارئ سطر ثانٍ تحت العنوان
+            // حتى لا ينقصّ العنوان الطويل؛ الآيفون كما هو.
+            Item(title: isPadDevice
+                    ? state.t("المصحف الصوتي", "Audio Mushaf")
+                    : state.t("المصحف الصوتي – \(AudioReciter.selected.nameAr)", "Audio Mushaf – \(AudioReciter.selected.nameEn)"),
+                 subtitle: isPadDevice
+                    ? state.t(AudioReciter.selected.nameAr, AudioReciter.selected.nameEn) : "",
                  icon: "book", dest: AnyView(AudioMushafView())),
             Item(title: state.t("المفضلة", "Favorites"), icon: "star", dest: AnyView(FavoritesView())),
             Item(title: state.t("أذكار الصباح", "Morning adhkar"), icon: "sunrise",

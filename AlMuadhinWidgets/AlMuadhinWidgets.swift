@@ -220,7 +220,12 @@ struct SmallWidgetView: View {
     let entry: Entry
     var body: some View {
         GeometryReader { geo in
-            let s = min(1.55, max(0.92, min(geo.size.width, geo.size.height) / 140))
+            // الخطوط تتناسب مع حجم الويدجت الفعلي بعد هوامشه:
+            // مجموع النصوص نحو ٩٠٪ من الارتفاع دائمًا، والباقي
+            // يتوزع بمسافات متساوية، فلا نص صغير وسط فراغ
+            // ميت على الشاشات الكبيرة ولا قصّ على الصغيرة.
+            let m = min(geo.size.width, geo.size.height)
+            let s = min(2.1, max(0.85, m / 118))
             let accent = WTheme.accent(entry.snapshot)
             VStack(alignment: .leading, spacing: 3 * s) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -262,7 +267,8 @@ struct SmallWidgetView: View {
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height,
-                   alignment: .leading)
+                   alignment: geo.size.width > geo.size.height * 1.5
+                       ? .center : .leading)
         }
     }
 }
@@ -276,38 +282,64 @@ struct TimesWidgetView: View {
     @Environment(\.widgetFamily) private var family
     var body: some View {
         GeometryReader { geo in
-            let large = family == .systemLarge
-            let s = large
-                ? min(1.45, max(0.95, min(geo.size.width / 330, geo.size.height / 320)))
-                : min(1.35, max(0.92, min(geo.size.width / 330, geo.size.height / 140)))
+            let extraLarge = family == .systemExtraLarge
+            let large = family == .systemLarge || extraLarge
+            let h = geo.size.height
+            // أحجام متناسبة مع ارتفاع الويدجت الفعلي: الترويسة
+            // والتذييل وخط البطاقة كلها من الارتفاع نفسه،
+            // والبطاقات تتمدد بالتساوي لتملأ الباقي كله.
+            let headerFont = large ? min(20, max(13, h * 0.052))
+                                   : min(15, max(11, h * 0.085))
+            let footerFont = large ? min(22, max(14, h * 0.058))
+                                   : min(16, max(12, h * 0.095))
+            let spacing: CGFloat = 6
+            let rows: CGFloat = extraLarge ? 2 : (large ? 5 : 3)
+            let rowH = max(18, (h - headerFont * 1.3
+                                 - (footerFont * 1.3 + 16)
+                                 - spacing * (rows + 1)) / rows)
+            let cardFont = extraLarge ? min(24, max(15, rowH * 0.17))
+                : large ? min(27, max(16, rowH * 0.44))
+                        : min(17, max(12, rowH * 0.60))
             let accent = WTheme.accent(entry.snapshot)
-            VStack(spacing: 6 * s) {
+            VStack(spacing: spacing) {
                 HStack(spacing: 4) {
                     Text("📍 \(entry.snapshot.city)")
-                        .font(.system(size: (large ? 17 : 13) * s, weight: .bold))
+                        .font(.system(size: headerFont, weight: .bold))
                         .foregroundColor(WTheme.text).lineLimit(1)
                         .minimumScaleFactor(0.65)
                     Spacer(minLength: 2)
                     if let w = entry.weather {
                         Text(w.text(english: entry.snapshot.english, withDesc: large))
-                            .font(.system(size: (large ? 15 : 13) * s, weight: .bold))
+                            .font(.system(size: headerFont * 0.9, weight: .bold))
                             .foregroundColor(WTheme.text)
                             .lineLimit(1).minimumScaleFactor(0.55)
                     }
                     Spacer(minLength: 2)
                     Text(wHijri(entry))
-                        .font(.system(size: 12 * s)).foregroundColor(accent)
+                        .font(.system(size: headerFont * 0.78)).foregroundColor(accent)
                         .lineLimit(1).minimumScaleFactor(0.65)
                 }
-                if large {
+                if extraLarge {
+                    // الكبير جدًا (آيباد): الستة كلها شبكة ٣×٢
+                    // ببطاقات كبيرة تملأ الشاشة، وقت وإقامة
+                    // بخط متناسب مع حجم البطاقة.
+                    ForEach([0, 3], id: \.self) { rowStart in
+                        HStack(spacing: spacing) {
+                            ForEach(rowStart..<(rowStart + 3), id: \.self) { i in
+                                bigCard(i, accent, font: cardFont, rowH: rowH)
+                            }
+                        }
+                        .frame(maxHeight: .infinity)
+                    }
+                } else if large {
                     ForEach(PrayerCalc.prayers, id: \.self) { i in
-                        card(i, accent, large: true, scale: s)
+                        card(i, accent, large: true, font: cardFont)
                     }
                 } else {
                     ForEach([0, 2, 4], id: \.self) { i in
-                        HStack(spacing: 6 * s) {
-                            card(i, accent, large: false, scale: s)
-                            card(i + 1, accent, large: false, scale: s)
+                        HStack(spacing: spacing) {
+                            card(i, accent, large: false, font: cardFont)
+                            card(i + 1, accent, large: false, font: cardFont)
                         }
                         .frame(maxHeight: .infinity)
                     }
@@ -321,43 +353,91 @@ struct TimesWidgetView: View {
                     Text(entry.next.date, style: .timer).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
-                .font(.system(size: (large ? 18 : 14) * s, weight: .bold))
+                .font(.system(size: footerFont, weight: .bold))
                 .foregroundColor(WTheme.inkOnGold)
-                .padding(.horizontal, 12 * s).padding(.vertical, 8 * s)
+                .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(accent).cornerRadius(12)
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
     }
+
+    private func iqamaTime(_ i: Int) -> String? {
+        guard let order = PrayerCalc.prayers.firstIndex(of: i) else { return nil }
+        let t = entry.times.dates[i]
+            .addingTimeInterval(Double(entry.snapshot.iqama[order]) * 60)
+        return wTime(t, entry.snapshot)
+    }
+
     @ViewBuilder
-    private func card(_ i: Int, _ accent: Color, large: Bool, scale s: CGFloat) -> some View {
+    private func card(_ i: Int, _ accent: Color, large: Bool,
+                      font: CGFloat) -> some View {
         let isNext = i == entry.next.index
         HStack(spacing: 4) {
             Text("\(prayerEmoji[i]) \(entry.snapshot.english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i])")
                 .fontWeight(isNext ? .bold : .regular)
                 .lineLimit(1).minimumScaleFactor(0.65)
             Spacer(minLength: 2)
+            if large, let iqama = iqamaTime(i) {
+                // الإقامة وسط البطاقة الكبيرة حتى لا يبقى وسطها
+                // فراغًا ميتًا، وبخط أصغر متناسب معها.
+                Text(entry.snapshot.english ? "Iqama \(iqama)" : "الإقامة \(iqama)")
+                    .font(.system(size: font * 0.62))
+                    .foregroundColor(isNext ? accent : WTheme.muted)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 2)
+            }
             if isNext && large {
                 Text(entry.next.isIqama
                      ? (entry.snapshot.english ? "Iqama" : "إقامة")
                      : (entry.snapshot.english ? "Next" : "القادمة"))
-                    .font(.system(size: 12 * s, weight: .bold))
-                    .padding(.horizontal, 8 * s).padding(.vertical, 3 * s)
+                    .font(.system(size: font * 0.55, weight: .bold))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(accent).foregroundColor(WTheme.inkOnGold)
                     .cornerRadius(8)
+                    .lineLimit(1).minimumScaleFactor(0.6)
             }
             Text(wTime(entry.times.dates[i], entry.snapshot)).monospacedDigit()
                 .fontWeight(isNext ? .bold : .regular)
                 .lineLimit(1).minimumScaleFactor(0.65)
         }
-        .font(.system(size: (large ? 19 : 14) * s))
+        .font(.system(size: font))
         .foregroundColor(isNext ? accent : WTheme.text)
-        .padding(.horizontal, 11 * s)
+        .padding(.horizontal, 11)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(isNext ? WTheme.soft : WTheme.card)
         .overlay(RoundedRectangle(cornerRadius: 12)
             .stroke(isNext ? accent : WTheme.stroke, lineWidth: 1))
         .cornerRadius(12)
+    }
+
+    @ViewBuilder
+    private func bigCard(_ i: Int, _ accent: Color, font: CGFloat,
+                         rowH: CGFloat) -> some View {
+        let isNext = i == entry.next.index
+        VStack(spacing: 2) {
+            Text("\(prayerEmoji[i]) \(entry.snapshot.english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i])")
+                .font(.system(size: font, weight: isNext ? .bold : .regular))
+                .lineLimit(1).minimumScaleFactor(0.65)
+            Text(wTime(entry.times.dates[i], entry.snapshot))
+                .font(.system(size: min(42, max(20, rowH * 0.30)),
+                              weight: .bold).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.65)
+            Text(iqamaTime(i).map {
+                    entry.snapshot.english ? "Iqama \($0)" : "الإقامة \($0)"
+                 } ?? "—")
+                .font(.system(size: font * 0.68))
+                .foregroundColor(isNext ? accent : WTheme.muted)
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .frame(height: font * 0.68 * 1.35)
+        }
+        .foregroundColor(isNext ? accent : WTheme.text)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(isNext ? WTheme.soft : WTheme.card)
+        .overlay(RoundedRectangle(cornerRadius: 14)
+            .stroke(isNext ? accent : WTheme.stroke, lineWidth: 1))
+        .cornerRadius(14)
     }
 }
 
@@ -388,7 +468,7 @@ struct TasbihWidgetView: View {
     private var content: some View {
         GeometryReader { geo in
             let s = family == .accessoryCircular ? 1
-                : min(1.55, max(0.92, min(geo.size.width, geo.size.height) / 140))
+                : min(2.2, max(0.85, min(geo.size.width, geo.size.height) / 128))
             let accent = WTheme.accent(entry.snapshot)
             let stage = min(entry.snapshot.tasbihStage, 3)
             let target = stage == 3 ? 1 : 33
@@ -403,7 +483,7 @@ struct TasbihWidgetView: View {
                     .foregroundColor(accent).lineLimit(1)
                     .minimumScaleFactor(family == .accessoryCircular ? 0.55 : 0.65)
                 Text("\(entry.snapshot.tasbihCount)")
-                    .font(.system(size: family == .accessoryCircular ? 28 : 42 * s,
+                    .font(.system(size: family == .accessoryCircular ? 28 : 44 * s,
                                   weight: .bold, design: .rounded))
                     .foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.45)
@@ -457,7 +537,7 @@ struct IstighfarWidgetView: View {
                     Image(systemName: "arrow.counterclockwise")
                         .font(.caption.bold())
                         .foregroundColor(WTheme.inkOnGold)
-                        .frame(width: 26, height: 26)
+                        .frame(width: 30, height: 30)
                         .background(WTheme.accent(entry.snapshot))
                         .clipShape(Circle())
                 }
@@ -470,7 +550,7 @@ struct IstighfarWidgetView: View {
     }
     private var content: some View {
         GeometryReader { geo in
-            let s = min(1.55, max(0.92, min(geo.size.width, geo.size.height) / 140))
+            let s = min(2.2, max(0.85, min(geo.size.width, geo.size.height) / 128))
             let accent = WTheme.accent(entry.snapshot)
             VStack(spacing: 3 * s) {
                 Text("📿").font(.system(size: 20 * s))
@@ -478,7 +558,7 @@ struct IstighfarWidgetView: View {
                     .font(.system(size: 19 * s, weight: .bold)).foregroundColor(accent)
                     .lineLimit(1).minimumScaleFactor(0.65)
                 Text("\(entry.snapshot.istighfarCount)")
-                    .font(.system(size: 42 * s, weight: .bold, design: .rounded))
+                    .font(.system(size: 44 * s, weight: .bold, design: .rounded))
                     .foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.45)
                 Text(entry.snapshot.english ? "tap to count • no limit"
@@ -593,7 +673,7 @@ struct SmallWidget: Widget {
         }
         .configurationDisplayName("الصلاة القادمة – صغير")
         .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة")
-        .supportedFamilies([.systemSmall])
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 struct CarPlayWidget: Widget {
@@ -615,7 +695,7 @@ struct TimesWidget: Widget {
         }
         .configurationDisplayName("مواقيت اليوم")
         .description("مواقيت الصلوات الخمس والعدّاد")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
 struct TasbihWidget: Widget {
@@ -625,7 +705,7 @@ struct TasbihWidget: Widget {
         }
         .configurationDisplayName("المسبحة")
         .description("اضغط الويدجت للتسبيح بدون فتح التطبيق")
-        .supportedFamilies([.systemSmall, .accessoryCircular])
+        .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
     }
 }
 struct TasbihEntryView: View {
@@ -688,7 +768,7 @@ struct IstighfarWidget: Widget {
         }
         .configurationDisplayName("استغفر الله")
         .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
-        .supportedFamilies([.systemSmall])
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 struct IstighfarEntryView: View {

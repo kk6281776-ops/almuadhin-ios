@@ -293,7 +293,12 @@ struct SettingsScreen<Content: View>: View {
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
             ScrollView {
+                // الشاشات الكبيرة: محتوى الشاشة الداخلية بعرض
+                // مقروء متمركز بدل بطاقات ممتدة لآخر الشاشة
+                // وفراغات ميتة وسطها؛ الآيفون كما هو.
                 VStack(spacing: 0) { content }
+                    .frame(maxWidth: isPadDevice ? 1020 : .infinity)
+                    .frame(maxWidth: .infinity)
                     .padding(.bottom, 110)
             }
         }
