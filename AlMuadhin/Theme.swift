@@ -10,6 +10,20 @@ let isPadDevice = UIDevice.current.userInterfaceIdiom == .pad
 var appFontScale: CGFloat = 1
 func fs(_ size: CGFloat) -> CGFloat { size * appFontScale * (isPadDevice ? 1.22 : 1) }
 
+/// خط المصحف القرآني Scheherazade New (SIL، رخصة OFL 1.1،
+/// ملف الرخصة مع التطبيق): مصمم لترميز النص العثماني عندنا
+/// (نص Tanzil كما هو حرفيًا بلا أي تغيير) فيعرض الهمزات
+/// والألفات وعلامات الوقف والرسم العثماني صحيحة، مثل
+/// «وَبِٱلْـَٔاخِرَةِ» و«أُو۟لَٰٓئِكَ» و«ٱلصَّلَوٰةَ»،
+/// بدل خط النظام الذي كان يشوّهها. إن غاب الخط لأي سبب
+/// يرجع لخط النظام حتى لا يختفي النص أبدًا.
+func mushafFont(_ size: CGFloat) -> Font {
+    if UIFont(name: "ScheherazadeNew-Regular", size: size) != nil {
+        return .custom("ScheherazadeNew-Regular", size: size * 1.08)
+    }
+    return .system(size: size)
+}
+
 /// أعمدة شبكة الشاشات الكبيرة حسب العرض الفعلي (طول/عرض/تقسيم):
 /// بطاقات متساوية تملأ العرض بدل بطاقتين ممتدتين وفراغات ميتة.
 func padColumns(width: CGFloat, minCard: CGFloat, maxColumns: Int) -> Int {

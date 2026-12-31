@@ -999,7 +999,7 @@ func verseWithMarker(_ verse: String, aya: Int, accent: Color = Theme.gold,
     var s = AttributedString(verse)
     var marker = AttributedString(" ﴿\(arabicNum(aya))﴾")
     marker.foregroundColor = accent
-    marker.font = .system(size: size * 0.72)
+    marker.font = mushafFont(size * 0.72)
     s += marker
     return s
 }
@@ -1178,7 +1178,7 @@ struct SuraView: View {
                                 .font(.system(size: fs(14))).foregroundColor(mMuted)
                             if sura.n != 1 && sura.n != 9 {
                                 Text(QuranData.basmala)
-                                    .font(.system(size: fontSize)).foregroundColor(mText)
+                                    .font(mushafFont(fontSize)).foregroundColor(mText)
                                     .multilineTextAlignment(.center)
                                     .padding(.top, 10).padding(.bottom, 2)
                             }
@@ -1553,7 +1553,7 @@ struct SuraView: View {
                                 .multilineTextAlignment(.center)
                             if sura.n != 1 && sura.n != 9 {
                                 Text(QuranData.basmala)
-                                    .font(.system(size: size)).foregroundColor(mText)
+                                    .font(mushafFont(size)).foregroundColor(mText)
                                     .multilineTextAlignment(.center)
                                     .padding(.top, 6)
                             }
@@ -1581,9 +1581,9 @@ struct SuraView: View {
                                                             "Bookmark ayah \(arabicNum(aya))"))
                                 Text(verseWithMarker(verses[aya - 1], aya: aya,
                                                      accent: mAccent, size: size))
-                                    .font(.system(size: size))
+                                    .font(mushafFont(size))
                                     .foregroundColor(mText)
-                                    .lineSpacing(size * 0.65)
+                                    .lineSpacing(size * 0.72)
                                     .multilineTextAlignment(.leading)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 8).padding(.vertical, 5)
@@ -1805,9 +1805,9 @@ struct SuraView: View {
                 .buttonStyle(.plain)
             }
             Text(verseWithMarker(verse, aya: aya, accent: mAccent, size: fontSize))
-                .font(.system(size: fontSize))
+                .font(mushafFont(fontSize))
                 .foregroundColor(mText)
-                .lineSpacing(fontSize * 0.7)
+                .lineSpacing(fontSize * 0.75)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 4)
@@ -2208,7 +2208,7 @@ struct AdhkarItemsView: View {
                 Text(cat).font(.system(size: fs(14), weight: .bold)).foregroundColor(Theme.gold)
             }
             Text(itemDisplay(item))
-                .font(.system(size: fs(item.sura > 0 ? 21 : 19)))
+                .font(item.sura > 0 ? mushafFont(fs(21)) : .system(size: fs(19)))
                 .foregroundColor(Theme.text)
                 .lineSpacing(fs(9))
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.43"
-    CURRENT_PROJECT_VERSION: "44"
+    MARKETING_VERSION: "1.44"
+    CURRENT_PROJECT_VERSION: "45"
     TARGETED_DEVICE_FAMILY: "1,2"
 targets:
   AlMuadhin:
@@ -30,6 +30,7 @@ targets:
         UIRequiresFullScreen: false
         NSLocationWhenInUseUsageDescription: لحساب مواقيت الصلاة واتجاه القبلة في موقعك
         UIBackgroundModes: [audio]
+        UIAppFonts: [ScheherazadeNew.ttf]
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: AlMuadhin/AlMuadhin.entitlements

@@ -1133,6 +1133,9 @@ struct AboutView: View {
                     .font(.system(size: fs(17), weight: .bold)).foregroundColor(Theme.gold)
                 Text("نص المصحف: مشروع تنزيل Tanzil (tanzil.net) — CC BY 3.0")
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                Text(state.t("خط المصحف: Scheherazade New من SIL بترخيص OFL 1.1.",
+                             "Mushaf font: Scheherazade New by SIL, OFL 1.1."))
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 Text(state.t("بيانات المدن GeoNames بترخيص CC BY 4.0، وأسماء الدول العربية من Unicode CLDR.",
                              "City data GeoNames CC BY 4.0; Arabic country names from Unicode CLDR."))
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
