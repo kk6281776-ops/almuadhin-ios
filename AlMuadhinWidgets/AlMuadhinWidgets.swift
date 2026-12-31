@@ -166,8 +166,23 @@ struct WidgetBackground: ViewModifier {
         }
     }
 }
+/// خلفية الويدجت الشفاف: لا خلفية ولا إطار ولا حدود حوله
+/// في كل الأحجام (طلب عمر: الشفاف بدون إطار تمامًا).
+struct TransparentWidgetBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOSApplicationExtension 17.0, *) {
+            content.containerBackground(Color.clear, for: .widget)
+        } else {
+            content.background(Color.clear)
+        }
+    }
+}
 extension View {
     func widgetBackground() -> some View { modifier(WidgetBackground()) }
+    func transparentWidgetBackground() -> some View {
+        modifier(TransparentWidgetBackground())
+            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
+    }
     /// خلفية ويدجت كار بلاي: قابلة للإزالة حتى يعرضها كار بلاي
     /// بألوان كاملة وبدون خلفية كما توصي آبل (iOS 17+).
     @ViewBuilder
@@ -220,6 +235,8 @@ let prayerEmoji = ["🌅", "🌤️", "☀️", "🌇", "🌆", "🌙"]
 // والمربع الصغير خطوطه من حجمه الفعلي وتتوزع على ارتفاعه.
 struct SmallWidgetView: View {
     let entry: Entry
+    var transparent = false
+    @Environment(\.widgetRenderingMode) private var renderingMode
     var body: some View {
         GeometryReader { geo in
             if geo.size.width > geo.size.height * 1.35 {
@@ -309,9 +326,11 @@ struct SmallWidgetView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            Rectangle().fill(WTheme.stroke)
-                .frame(width: 1.5)
-                .padding(.vertical, h * 0.04)
+            if !transparent && renderingMode == .fullColor {
+                Rectangle().fill(WTheme.stroke)
+                    .frame(width: 1.5)
+                    .padding(.vertical, h * 0.04)
+            }
             VStack(spacing: h * 0.04) {
                 Text(entry.next.isIqama
                      ? (entry.snapshot.english ? "Iqama" : "الإقامة")
@@ -349,7 +368,14 @@ struct SmallWidgetView: View {
 // بدل بطاقات صغيرة وفراغ ميت كبير في الويدجت الكبير.
 struct TimesWidgetView: View {
     let entry: Entry
+    var transparent = false
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    /// الشفاف (أو وضع شفاف/ملوّن النظام): بلا إطار ولا حدود
+    /// ولا خلفيات بطاقات في كل الأحجام؛ الداكن كما هو.
+    private var frameless: Bool {
+        transparent || renderingMode != .fullColor
+    }
     var body: some View {
         GeometryReader { geo in
             let extraLarge = family == .systemExtraLarge
@@ -426,10 +452,10 @@ struct TimesWidgetView: View {
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .font(.system(size: footerFont, weight: .bold))
-                .foregroundColor(WTheme.inkOnGold)
+                .foregroundColor(frameless ? accent : WTheme.inkOnGold)
                 .padding(.horizontal, 12)
                 .padding(.vertical, max(8, footerFont * 0.36))
-                .background(accent).cornerRadius(12)
+                .background(frameless ? Color.clear : accent).cornerRadius(12)
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
@@ -466,7 +492,8 @@ struct TimesWidgetView: View {
                      : (entry.snapshot.english ? "Next" : "القادمة"))
                     .font(.system(size: font * 0.55, weight: .bold))
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(accent).foregroundColor(WTheme.inkOnGold)
+                    .background(frameless ? Color.clear : accent)
+                    .foregroundColor(frameless ? accent : WTheme.inkOnGold)
                     .cornerRadius(8)
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
@@ -478,9 +505,11 @@ struct TimesWidgetView: View {
         .foregroundColor(isNext ? accent : WTheme.text)
         .padding(.horizontal, max(11, font * 0.5))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(isNext ? WTheme.soft : WTheme.card)
+        .background(frameless ? Color.clear
+                    : (isNext ? WTheme.soft : WTheme.card))
         .overlay(RoundedRectangle(cornerRadius: 12)
-            .stroke(isNext ? accent : WTheme.stroke, lineWidth: 1))
+            .stroke(frameless ? Color.clear
+                    : (isNext ? accent : WTheme.stroke), lineWidth: 1))
         .cornerRadius(12)
     }
 
@@ -507,9 +536,11 @@ struct TimesWidgetView: View {
         .foregroundColor(isNext ? accent : WTheme.text)
         .padding(.horizontal, 8).padding(.vertical, rowH * 0.04)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(isNext ? WTheme.soft : WTheme.card)
+        .background(frameless ? Color.clear
+                    : (isNext ? WTheme.soft : WTheme.card))
         .overlay(RoundedRectangle(cornerRadius: 14)
-            .stroke(isNext ? accent : WTheme.stroke, lineWidth: 1))
+            .stroke(frameless ? Color.clear
+                    : (isNext ? accent : WTheme.stroke), lineWidth: 1))
         .cornerRadius(14)
     }
 }
@@ -792,6 +823,19 @@ struct SmallWidget: Widget {
         .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
+/// الصلاة القادمة – شفاف بدون إطار، بكل أحجام الصغير.
+struct SmallTransparentWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "SmallPrayerTransparent",
+                            provider: Provider()) { entry in
+            SmallWidgetView(entry: entry, transparent: true)
+                .transparentWidgetBackground()
+        }
+        .configurationDisplayName("الصلاة القادمة – شفاف")
+        .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة")
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
+    }
+}
 struct CarPlayWidget: Widget {
     var body: some WidgetConfiguration {
         // دعم كار بلاي الرسمي للويدجتات (iOS 26): عائلة
@@ -811,6 +855,19 @@ struct TimesWidget: Widget {
         }
         .configurationDisplayName("مواقيت اليوم")
         .description("مواقيت الصلوات الخمس والعدّاد")
+        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+    }
+}
+/// مواقيت اليوم – شفاف بدون إطار ولا حدود بطاقات، بكل الأحجام.
+struct TimesTransparentWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "TodayTimesTransparent",
+                            provider: Provider()) { entry in
+            TimesWidgetView(entry: entry, transparent: true)
+                .transparentWidgetBackground()
+        }
+        .configurationDisplayName("مواقيت اليوم – شفاف")
+        .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
@@ -880,6 +937,30 @@ struct LockIstighfarView: View {
         }
     }
 }
+/// المسبحة – شفاف بدون إطار، بكل أحجام الشاشة الرئيسية.
+struct TasbihTransparentWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "TasbihTransparent",
+                            provider: CounterProvider()) { entry in
+            TasbihWidgetView(entry: entry).transparentWidgetBackground()
+        }
+        .configurationDisplayName("المسبحة – شفاف")
+        .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق")
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
+    }
+}
+/// استغفر الله – شفاف بدون إطار، بكل أحجام الشاشة الرئيسية.
+struct IstighfarTransparentWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "IstighfarTransparent",
+                            provider: CounterProvider()) { entry in
+            IstighfarWidgetView(entry: entry).transparentWidgetBackground()
+        }
+        .configurationDisplayName("استغفر الله – شفاف")
+        .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر")
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
+    }
+}
 struct IstighfarWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Istighfar", provider: CounterProvider()) { entry in
@@ -927,10 +1008,14 @@ struct LockEntryView: View {
 struct AlMuadhinWidgetBundle: WidgetBundle {
     var body: some Widget {
         SmallWidget()
+        SmallTransparentWidget()
         CarPlayWidget()
         TimesWidget()
+        TimesTransparentWidget()
         TasbihWidget()
+        TasbihTransparentWidget()
         IstighfarWidget()
+        IstighfarTransparentWidget()
         LockWidget()
     }
 }
