@@ -235,14 +235,26 @@ struct WidgetBackground: ViewModifier {
         }
     }
 }
-/// خلفية الويدجت الشفاف: لا خلفية ولا إطار ولا حدود حوله
-/// في كل الأحجام (طلب عمر: الشفاف بدون إطار تمامًا).
+/// خلفية الويدجت الشفاف: إزالة الخلفية فعليًا بالطريقة
+/// الرسمية في WidgetKit — حاوية خلفية فارغة تمامًا، لا
+/// لون شفاف. كان `containerBackground(Color.clear)` يرسم
+/// لونًا شفافًا فوق سطح الويدجت الأسود الذي يفرضه النظام
+/// في الشاشة الرئيسية الافتراضية، فظهرت الخلفية سوداء
+/// لا شفافة (ملاحظة عمر). الحاوية الفارغة تعلن «لا خلفية
+/// أصلًا»، ومع `containerBackgroundRemovable(true)` في كل
+/// إعدادات الويدجتات يزيلها النظام فعليًا حيث يدعم الإزالة
+/// (وضع «شفاف/ملوّن» في الشاشة الرئيسية، StandBy، كار
+/// بلاي، شاشة القفل) بلا إطار وبلا أسود. حدّ النظام
+/// الصريح: في مظهر الشاشة الرئيسية الافتراضي (ألوان
+/// كاملة) لا يسمح iOS لأي تطبيق بخلفية ويدجت شفافة تُظهر
+/// الخلفية وراءها لويدجت واحد وحده؛ الشفافية هناك قرار
+/// النظام للمظهر كله، وأقرب طريقة رسمية هي هذه الإزالة.
 struct TransparentWidgetBackground: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOSApplicationExtension 17.0, *) {
-            content.containerBackground(Color.clear, for: .widget)
+            content.containerBackground(for: .widget) { }
         } else {
-            content.background(Color.clear)
+            content
         }
     }
 }
@@ -259,8 +271,8 @@ extension View {
         }
     }
     func transparentWidgetBackground() -> some View {
+        // بلا ظل أسود حوله: الشفاف بلا إطار وبلا هالة داكنة.
         modifier(TransparentWidgetBackground())
-            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
     }
     /// خلفية ويدجت كار بلاي: قابلة للإزالة حتى يعرضها كار بلاي
     /// بألوان كاملة وبدون خلفية كما توصي آبل (iOS 17+).
@@ -1194,6 +1206,7 @@ struct SmallWidget: Widget {
         .configurationDisplayName("الصلاة القادمة – صغير")
         .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
+        .containerBackgroundRemovable(true)
     }
 }
 /// الصلاة القادمة – شفاف بدون إطار، بكل أحجام الصغير.
@@ -1208,6 +1221,7 @@ struct SmallTransparentWidget: Widget {
         .configurationDisplayName("الصلاة القادمة – شفاف")
         .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
+        .containerBackgroundRemovable(true)
     }
 }
 // دعم كار بلاي الرسمي للويدجتات (iOS 26): عائلة systemSmall وحدها.
@@ -1222,6 +1236,7 @@ struct CarPlayWidget: Widget {
         .configurationDisplayName("الصلاة القادمة – كار بلاي")
         .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
         .supportedFamilies([.systemSmall])
+        .containerBackgroundRemovable(true)
     }
 }
 struct TimesWidget: Widget {
@@ -1235,6 +1250,7 @@ struct TimesWidget: Widget {
         .configurationDisplayName("مواقيت اليوم")
         .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+        .containerBackgroundRemovable(true)
     }
 }
 /// مواقيت اليوم – شفاف بدون إطار ولا حدود بطاقات، بكل الأحجام.
@@ -1249,6 +1265,7 @@ struct TimesTransparentWidget: Widget {
         .configurationDisplayName("مواقيت اليوم – شفاف")
         .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+        .containerBackgroundRemovable(true)
     }
 }
 struct TasbihWidget: Widget {
@@ -1261,6 +1278,7 @@ struct TasbihWidget: Widget {
         .configurationDisplayName("المسبحة")
         .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
+        .containerBackgroundRemovable(true)
     }
 }
 struct TasbihEntryView: View {
@@ -1272,6 +1290,7 @@ struct TasbihEntryView: View {
             // بعدّاده المشترك (طلب عمر الأخير)، بخط أكبر.
             // ويدجت الاستغفار محذوف من شاشة القفل حتى لا يتكرر.
             LockIstighfarView(entry: entry)
+                .transparentWidgetBackground()
         } else {
             TasbihWidgetView(entry: entry)
                 .widgetBackground(transparent: entry.config.transparentBackground)
@@ -1332,6 +1351,7 @@ struct TasbihTransparentWidget: Widget {
         .configurationDisplayName("المسبحة – شفاف")
         .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
+        .containerBackgroundRemovable(true)
     }
 }
 /// استغفر الله – شفاف بدون إطار، بكل أحجام الشاشة الرئيسية.
@@ -1346,6 +1366,7 @@ struct IstighfarTransparentWidget: Widget {
         .configurationDisplayName("استغفر الله – شفاف")
         .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
+        .containerBackgroundRemovable(true)
     }
 }
 struct IstighfarWidget: Widget {
@@ -1358,6 +1379,7 @@ struct IstighfarWidget: Widget {
         .configurationDisplayName("استغفر الله")
         .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
+        .containerBackgroundRemovable(true)
     }
 }
 struct IstighfarEntryView: View {
@@ -1379,17 +1401,23 @@ struct LockWidget: Widget {
         .configurationDisplayName("الصلاة القادمة – شاشة القفل")
         .description("الصلاة القادمة ووقتها والعدّاد والتاريخ الهجري. اضغط مطولًا لتحرير الخيارات")
         .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryInline])
+        .containerBackgroundRemovable(true)
     }
 }
 struct LockEntryView: View {
     let entry: Entry
     @Environment(\.widgetFamily) private var family
     var body: some View {
-        switch family {
-        case .accessoryRectangular: LockRectView(entry: entry)
-        case .accessoryInline: LockInlineView(entry: entry)
-        default: LockCircleView(entry: entry)
+        Group {
+            switch family {
+            case .accessoryRectangular: LockRectView(entry: entry)
+            case .accessoryInline: LockInlineView(entry: entry)
+            default: LockCircleView(entry: entry)
+            }
         }
+        // شاشة القفل شفافة من النظام؛ الحاوية الفارغة تعلن
+        // رسميًا أنه لا خلفية للويدجت في كل أحجامها.
+        .transparentWidgetBackground()
     }
 }
 
