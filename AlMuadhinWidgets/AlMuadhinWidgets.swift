@@ -26,10 +26,10 @@ struct WidgetConfig {
     var showHint = true
     var showReset = true
     var showSunTimes = true
-    /// خلفية شفافة يختارها المستخدم لكل ويدجت على حدة من
-    /// تحريره (طلب عمر): مفعّلة = بلا خلفية وبلا إطار ولا
-    /// حدود بطاقات، ملغاة = الخلفية الداكنة كما هي. النسخ
-    /// الشفافة أصلًا تبدأ مفعّلة ويقدر يلغيها.
+    /// خلفية النسخ الشفافة أصلًا فقط (ليست خيارًا في تحرير
+    /// الويدجت؛ ألغاه عمر): مفعّلة داخليًا لنسخ «شفاف» وحدها
+    /// فتكون بلا إطار ولا حدود بطاقات، وبقية الويدجتات
+    /// بالخلفية الداكنة كما هي.
     var transparentBackground = false
     /// لون هذا الويدجت وحده؛ «لون التطبيق» هو لون التمييز
     /// المختار في إعدادات التطبيق كما كان.
@@ -250,7 +250,7 @@ struct TransparentWidgetBackground: ViewModifier {
         }
     }
 }
-/// «خلفية شفافة» في الشاشة الرئيسية: أقرب بديل رسمي لا
+/// خلفية نسخ «شفاف» في الشاشة الرئيسية: أقرب بديل رسمي لا
 /// يظهر أسود صلبًا في المظهر الافتراضي — خامة زجاجية
 /// شفافة فعليًا (ultraThinMaterial) مع تدرج أبيض خفيف
 /// جدًا، بلا إطار وبلا حدود وبلا ظل. ليست شفافية كاملة
@@ -279,10 +279,9 @@ struct GlassWidgetBackground: ViewModifier {
 }
 extension View {
     func widgetBackground() -> some View { modifier(WidgetBackground()) }
-    /// خلفية ويدجت الشاشة الرئيسية حسب خيار «خلفية شفافة»
-    /// في تحريره: زجاجية شفافة بلا إطار ولا أسود صلب، أو
-    /// الداكنة كما هي. (القفل وكار بلاي لهما الإزالة
-    /// الفارغة الرسمية أدناه، لا الزجاج.)
+    /// خلفية ويدجت الشاشة الرئيسية: نسخ «شفاف» زجاجية بلا
+    /// إطار ولا أسود صلب، وبقية الويدجتات الداكنة كما هي.
+    /// (القفل له الإزالة الفارغة الرسمية أدناه، لا الزجاج.)
     @ViewBuilder
     func widgetBackground(transparent: Bool) -> some View {
         if transparent {
@@ -292,18 +291,15 @@ extension View {
         }
     }
     func transparentWidgetBackground() -> some View {
-        // شاشة القفل وكار بلاي فقط: إزالة فارغة رسمية
+        // شاشة القفل فقط: إزالة فارغة رسمية
         // يزيلها النظام هناك، بلا إطار وبلا هالة داكنة.
         modifier(TransparentWidgetBackground())
     }
     /// خلفية ويدجت كار بلاي: قابلة للإزالة حتى يعرضها كار بلاي
     /// بألوان كاملة وبدون خلفية كما توصي آبل (iOS 17+).
     @ViewBuilder
-    func carPlayWidgetBackground(transparent: Bool = false) -> some View {
-        if transparent {
-            // خيار عمر: خلفية شفافة بلا إطار حتى في كار بلاي.
-            transparentWidgetBackground()
-        } else if #available(iOSApplicationExtension 17.0, *) {
+    func carPlayWidgetBackground() -> some View {
+        if #available(iOSApplicationExtension 17.0, *) {
             // containerBackground وحده يجعل الخلفية قابلة
             // للإزالة افتراضيًا في كار بلاي/StandBy.
             self.containerBackground(WTheme.bg, for: .widget)
@@ -973,9 +969,8 @@ struct CarPlayWidgetView: View {
 @available(iOSApplicationExtension 17.0, *)
 struct PrayerSmallConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وخلفية شفافة وإظهار المدينة والطقس والتاريخ الهجري والعدّاد")
+    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والعدّاد")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
-    @Parameter(title: "خلفية شفافة", default: false) var transparentBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
@@ -983,7 +978,6 @@ struct PrayerSmallConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = transparentBackground
         c.showCity = showCity; c.showWeather = showWeather
         c.showHijri = showHijri; c.showCountdown = showCountdown
         return c
@@ -993,9 +987,8 @@ struct PrayerSmallConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct CarPlayConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وخلفية شفافة وإظهار المدينة والطقس والعدّاد والشروق والمغرب")
+    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والعدّاد والشروق والمغرب")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
-    @Parameter(title: "خلفية شفافة", default: false) var transparentBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار العدّاد", default: true) var showCountdown: Bool
@@ -1003,7 +996,6 @@ struct CarPlayConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = transparentBackground
         c.showCity = showCity; c.showWeather = showWeather
         c.showCountdown = showCountdown; c.showSunTimes = showSunTimes
         return c
@@ -1013,9 +1005,8 @@ struct CarPlayConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct TimesConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وخلفية شفافة وإظهار المدينة والطقس والتاريخ الهجري والإقامة والعدّاد")
+    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والإقامة والعدّاد")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
-    @Parameter(title: "خلفية شفافة", default: false) var transparentBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
@@ -1024,7 +1015,6 @@ struct TimesConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = transparentBackground
         c.showCity = showCity; c.showWeather = showWeather
         c.showHijri = showHijri; c.showIqama = showIqama
         c.showCountdown = showCountdown
@@ -1035,14 +1025,12 @@ struct TimesConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct TasbihConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وخلفية شفافة وإظهار التلميح")
+    static var description = IntentDescription("لون الويدجت وإظهار التلميح")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
-    @Parameter(title: "خلفية شفافة", default: false) var transparentBackground: Bool
     @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue; c.showHint = showHint
-        c.transparentBackground = transparentBackground
         return c
     }
 }
@@ -1050,30 +1038,26 @@ struct TasbihConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct IstighfarConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وخلفية شفافة وإظهار التلميح وسهم الإعادة")
+    static var description = IntentDescription("لون الويدجت وإظهار التلميح وسهم الإعادة")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
-    @Parameter(title: "خلفية شفافة", default: false) var transparentBackground: Bool
     @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
     @Parameter(title: "إظهار سهم الإعادة", default: true) var showReset: Bool
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = transparentBackground
         c.showHint = showHint; c.showReset = showReset
         return c
     }
 }
 
 
-/// نسخ الويدجتات الشفافة أصلًا: خيار «خلفية شفافة» يبدأ
-/// مفعّلًا فيها ويقدر المستخدم يلغيه من تحرير كل ويدجت،
-/// فترجع الخلفية الداكنة والإطارات كما الداكن.
+/// نسخ الويدجتات الشفافة أصلًا: خلفيتها الشفافة ثابتة
+/// فيها داخليًا، بلا خيار لها في تحرير الويدجت (ألغاه عمر).
 @available(iOSApplicationExtension 17.0, *)
 struct PrayerSmallTransparentConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وخلفية شفافة وإظهار المدينة والطقس والتاريخ الهجري والعدّاد")
+    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والعدّاد")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
-    @Parameter(title: "خلفية شفافة", default: true) var transparentBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
@@ -1081,7 +1065,7 @@ struct PrayerSmallTransparentConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = transparentBackground
+        c.transparentBackground = true
         c.showCity = showCity; c.showWeather = showWeather
         c.showHijri = showHijri; c.showCountdown = showCountdown
         return c
@@ -1091,9 +1075,8 @@ struct PrayerSmallTransparentConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct TimesTransparentConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وخلفية شفافة وإظهار المدينة والطقس والتاريخ الهجري والإقامة والعدّاد")
+    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والإقامة والعدّاد")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
-    @Parameter(title: "خلفية شفافة", default: true) var transparentBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
@@ -1102,7 +1085,7 @@ struct TimesTransparentConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = transparentBackground
+        c.transparentBackground = true
         c.showCity = showCity; c.showWeather = showWeather
         c.showHijri = showHijri; c.showIqama = showIqama
         c.showCountdown = showCountdown
@@ -1113,14 +1096,13 @@ struct TimesTransparentConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct TasbihTransparentConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وخلفية شفافة وإظهار التلميح")
+    static var description = IntentDescription("لون الويدجت وإظهار التلميح")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
-    @Parameter(title: "خلفية شفافة", default: true) var transparentBackground: Bool
     @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue; c.showHint = showHint
-        c.transparentBackground = transparentBackground
+        c.transparentBackground = true
         return c
     }
 }
@@ -1128,15 +1110,14 @@ struct TasbihTransparentConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct IstighfarTransparentConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وخلفية شفافة وإظهار التلميح وسهم الإعادة")
+    static var description = IntentDescription("لون الويدجت وإظهار التلميح وسهم الإعادة")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
-    @Parameter(title: "خلفية شفافة", default: true) var transparentBackground: Bool
     @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
     @Parameter(title: "إظهار سهم الإعادة", default: true) var showReset: Bool
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = transparentBackground
+        c.transparentBackground = true
         c.showHint = showHint; c.showReset = showReset
         return c
     }
@@ -1226,7 +1207,7 @@ struct SmallWidget: Widget {
                 .widgetBackground(transparent: entry.config.transparentBackground)
         }
         .configurationDisplayName("الصلاة القادمة – صغير")
-        .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
+        .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1241,7 +1222,7 @@ struct SmallTransparentWidget: Widget {
                 .widgetBackground(transparent: entry.config.transparentBackground)
         }
         .configurationDisplayName("الصلاة القادمة – شفاف")
-        .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
+        .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1253,10 +1234,10 @@ struct CarPlayWidget: Widget {
                                intent: CarPlayConfigIntent.self,
                                provider: PrayerIntentProvider<CarPlayConfigIntent>()) { entry in
             CarPlayWidgetView(entry: entry)
-                .carPlayWidgetBackground(transparent: entry.config.transparentBackground)
+                .carPlayWidgetBackground()
         }
         .configurationDisplayName("الصلاة القادمة – كار بلاي")
-        .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
+        .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
         .supportedFamilies([.systemSmall])
         .containerBackgroundRemovable(true)
     }
@@ -1270,7 +1251,7 @@ struct TimesWidget: Widget {
                 .widgetBackground(transparent: entry.config.transparentBackground)
         }
         .configurationDisplayName("مواقيت اليوم")
-        .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
+        .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1285,7 +1266,7 @@ struct TimesTransparentWidget: Widget {
                 .widgetBackground(transparent: entry.config.transparentBackground)
         }
         .configurationDisplayName("مواقيت اليوم – شفاف")
-        .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
+        .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1298,7 +1279,7 @@ struct TasbihWidget: Widget {
             TasbihEntryView(entry: entry)
         }
         .configurationDisplayName("المسبحة")
-        .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
+        .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
         .containerBackgroundRemovable(true)
     }
@@ -1371,7 +1352,7 @@ struct TasbihTransparentWidget: Widget {
                 .widgetBackground(transparent: entry.config.transparentBackground)
         }
         .configurationDisplayName("المسبحة – شفاف")
-        .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
+        .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1386,7 +1367,7 @@ struct IstighfarTransparentWidget: Widget {
                 .widgetBackground(transparent: entry.config.transparentBackground)
         }
         .configurationDisplayName("استغفر الله – شفاف")
-        .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
+        .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1399,7 +1380,7 @@ struct IstighfarWidget: Widget {
             IstighfarEntryView(entry: entry)
         }
         .configurationDisplayName("استغفر الله")
-        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الشفافة والخيارات")
+        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
