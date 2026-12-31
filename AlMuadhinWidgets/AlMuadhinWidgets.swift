@@ -9,6 +9,59 @@ struct Entry: TimelineEntry {
     let times: DayTimes
     let hijri: (Int, Int, Int)
     let weather: WeatherInfo?
+    /// خيارات تحرير هذا الويدجت بالضغط المطول (لكل ويدجت
+    /// على حدة، يحفظها النظام لكل نسخة موضوعة).
+    var config = WidgetConfig()
+}
+
+/// خيارات ويدجت واحد من تحريره بالضغط المطول: لونه وخيارات
+/// إظهار/إخفاء عناصره. الافتراضي هو شكل الويدجت الحالي تمامًا.
+struct WidgetConfig {
+    var colorName = "app"
+    var showCity = true
+    var showWeather = true
+    var showHijri = true
+    var showCountdown = true
+    var showIqama = true
+    var showHint = true
+    var showReset = true
+    var showSunTimes = true
+    /// لون هذا الويدجت وحده؛ «لون التطبيق» هو لون التمييز
+    /// المختار في إعدادات التطبيق كما كان.
+    func accent(_ s: WidgetSnapshot) -> Color {
+        switch colorName {
+        case "gold": return WTheme.gold
+        case "white": return WTheme.text
+        case "green": return Color(red: 0.35, green: 0.85, blue: 0.45)
+        case "blue": return Color(red: 0.40, green: 0.70, blue: 1.00)
+        case "pink": return Color(red: 1.00, green: 0.55, blue: 0.70)
+        case "purple": return Color(red: 0.75, green: 0.60, blue: 1.00)
+        case "orange": return Color(red: 1.00, green: 0.65, blue: 0.30)
+        default: return WTheme.accent(s)
+        }
+    }
+    /// لون شاشة القفل: النظام يتحكم بلونها الشفاف، فلا يطبق
+    /// إلا لون اختاره المستخدم صراحة في تحرير الويدجت.
+    func lockColor(_ s: WidgetSnapshot) -> Color? {
+        colorName == "app" ? nil : accent(s)
+    }
+}
+
+/// ألوان تحرير الويدجت بالضغط المطول.
+enum WidgetColorChoice: String, AppEnum {
+    case app, gold, white, green, blue, pink, purple, orange
+    static var typeDisplayRepresentation =
+        TypeDisplayRepresentation(name: "اللون")
+    static var caseDisplayRepresentations: [WidgetColorChoice: DisplayRepresentation] = [
+        .app: "لون التطبيق",
+        .gold: "ذهبي",
+        .white: "أبيض",
+        .green: "أخضر",
+        .blue: "أزرق",
+        .pink: "وردي",
+        .purple: "بنفسجي",
+        .orange: "برتقالي",
+    ]
 }
 
 struct Provider: TimelineProvider {
@@ -27,6 +80,9 @@ struct Provider: TimelineProvider {
         completion(make(Date(), context: makeContext()))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        completion(makeTimeline(config: WidgetConfig()))
+    }
+    func makeTimeline(config: WidgetConfig) -> Timeline<Entry> {
         // لا انتظار شبكة أبدًا قبل إرجاع الخط الزمني: كان جلب
         // الطقس (حتى 10 ثوانٍ) يعلّق إضافة الويدجت، وكانت 72
         // مدخلًا تعيد قراءة التخزين وحساب المواقيت 72 مرة.
@@ -49,9 +105,9 @@ struct Provider: TimelineProvider {
             }
         }
         dates = Array(Set(dates)).sorted()
-        let entries = dates.map { make($0, context: ctx) }
-        completion(Timeline(entries: entries,
-                            policy: .after(now.addingTimeInterval(30 * 60))))
+        let entries = dates.map { make($0, context: ctx, config: config) }
+        let timeline = Timeline(entries: entries,
+                            policy: .after(now.addingTimeInterval(30 * 60)))
         if !WeatherStore.isFresh(lat: ctx.snapshot.lat, lng: ctx.snapshot.lng) {
             let lat = ctx.snapshot.lat, lng = ctx.snapshot.lng
             Task {
@@ -61,6 +117,10 @@ struct Provider: TimelineProvider {
                 }
             }
         }
+        return timeline
+    }
+    func snapshotEntry(config: WidgetConfig) -> Entry {
+        make(Date(), context: makeContext(), config: config)
     }
 
     /// سياق واحد لكل خط زمني: لقطة وطقس مقروءان مرة، ومواقيت
@@ -88,7 +148,8 @@ struct Provider: TimelineProvider {
         return ContextBox(snapshot: s,
                           weather: WeatherStore.displayable(lat: s.lat, lng: s.lng))
     }
-    private func make(_ date: Date, context ctx: ContextBox) -> Entry {
+    private func make(_ date: Date, context ctx: ContextBox,
+                      config: WidgetConfig = WidgetConfig()) -> Entry {
         let s = ctx.snapshot
         let tz = TimeZone(identifier: s.timeZoneID) ?? .current
         let today = ctx.times(on: date)
@@ -107,7 +168,7 @@ struct Provider: TimelineProvider {
         }
         return Entry(date: date, snapshot: s, next: next!, times: today,
                      hijri: Hijri.from(date: date, timeZone: tz, adjust: s.hijriAdjust),
-                     weather: ctx.weather)
+                     weather: ctx.weather, config: config)
     }
 }
 
@@ -122,15 +183,18 @@ struct CounterProvider: TimelineProvider {
         completion(make())
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        completion(Timeline(entries: [make()], policy: .never))
+        completion(makeTimeline(config: WidgetConfig()))
     }
-    private func make() -> Entry {
+    func makeTimeline(config: WidgetConfig) -> Timeline<Entry> {
+        Timeline(entries: [make(config: config)], policy: .never)
+    }
+    func make(config: WidgetConfig = WidgetConfig()) -> Entry {
         let now = Date()
         return Entry(date: now, snapshot: SharedStore.load(),
                      next: NextPrayer(index: 0, date: now, isIqama: false),
                      times: DayTimes(dates: Array(repeating: now, count: 6),
                                      minutes: []),
-                     hijri: (1448, 0, 1), weather: nil)
+                     hijri: (1448, 0, 1), weather: nil, config: config)
     }
 }
 
@@ -250,7 +314,7 @@ struct SmallWidgetView: View {
     private func square(_ size: CGSize) -> some View {
         let m = min(size.width, size.height)
         let s = min(1.9, max(0.85, m / 112))
-        let accent = WTheme.accent(entry.snapshot)
+        let accent = entry.config.accent(entry.snapshot)
         return VStack(alignment: .leading, spacing: 3 * s) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(wWeekday(entry))
@@ -259,9 +323,11 @@ struct SmallWidgetView: View {
                     .font(.system(size: 11.5 * s)).foregroundColor(WTheme.muted)
             }
             .lineLimit(1).minimumScaleFactor(0.7)
-            Text(wHijri(entry))
-                .font(.system(size: 11.5 * s)).foregroundColor(WTheme.muted)
-                .lineLimit(1).minimumScaleFactor(0.7)
+            if entry.config.showHijri {
+                Text(wHijri(entry))
+                    .font(.system(size: 11.5 * s)).foregroundColor(WTheme.muted)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
             Spacer(minLength: 0)
             HStack(spacing: 4) {
                 Text(prayerEmoji[entry.next.index])
@@ -271,18 +337,22 @@ struct SmallWidgetView: View {
                     .foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.65)
             }
-            Text(entry.next.date, style: .timer)
-                .font(.system(size: 23 * s, weight: .bold).monospacedDigit())
-                .foregroundColor(accent)
-                .lineLimit(1).minimumScaleFactor(0.65)
+            if entry.config.showCountdown {
+                Text(entry.next.date, style: .timer)
+                    .font(.system(size: 23 * s, weight: .bold).monospacedDigit())
+                    .foregroundColor(accent)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+            }
             Spacer(minLength: 0)
             HStack(spacing: 4) {
-                Text("📍 \(entry.snapshot.city)")
-                    .font(.system(size: 11.5 * s))
-                    .foregroundColor(WTheme.muted).lineLimit(1)
-                    .minimumScaleFactor(0.65)
+                if entry.config.showCity {
+                    Text("📍 \(entry.snapshot.city)")
+                        .font(.system(size: 11.5 * s))
+                        .foregroundColor(WTheme.muted).lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                }
                 Spacer(minLength: 2)
-                if let w = entry.weather {
+                if entry.config.showWeather, let w = entry.weather {
                     Text(w.text(english: entry.snapshot.english))
                         .font(.system(size: 11.5 * s, weight: .bold))
                         .foregroundColor(WTheme.text)
@@ -297,7 +367,7 @@ struct SmallWidgetView: View {
     /// قادمة بخطوط كبيرة من الارتفاع، يملآن الويدجت بتناسق.
     private func wide(_ size: CGSize) -> some View {
         let h = size.height
-        let accent = WTheme.accent(entry.snapshot)
+        let accent = entry.config.accent(entry.snapshot)
         return HStack(spacing: h * 0.07) {
             VStack(alignment: .leading, spacing: h * 0.035) {
                 HStack(alignment: .firstTextBaseline, spacing: h * 0.03) {
@@ -309,16 +379,20 @@ struct SmallWidgetView: View {
                         .foregroundColor(WTheme.muted)
                 }
                 .lineLimit(1).minimumScaleFactor(0.65)
-                Text(wHijri(entry))
-                    .font(.system(size: h * 0.065))
-                    .foregroundColor(WTheme.muted)
-                    .lineLimit(1).minimumScaleFactor(0.65)
+                if entry.config.showHijri {
+                    Text(wHijri(entry))
+                        .font(.system(size: h * 0.065))
+                        .foregroundColor(WTheme.muted)
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                }
                 Spacer(minLength: 0)
-                Text("📍 \(entry.snapshot.city)")
-                    .font(.system(size: h * 0.07, weight: .bold))
-                    .foregroundColor(WTheme.text)
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                if let w = entry.weather {
+                if entry.config.showCity {
+                    Text("📍 \(entry.snapshot.city)")
+                        .font(.system(size: h * 0.07, weight: .bold))
+                        .foregroundColor(WTheme.text)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
+                if entry.config.showWeather, let w = entry.weather {
                     Text(w.text(english: entry.snapshot.english, withDesc: true))
                         .font(.system(size: h * 0.07, weight: .bold))
                         .foregroundColor(accent)
@@ -351,10 +425,12 @@ struct SmallWidgetView: View {
                                   design: .rounded).monospacedDigit())
                     .foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.6)
-                Text(entry.next.date, style: .timer)
-                    .font(.system(size: h * 0.13, weight: .bold).monospacedDigit())
-                    .foregroundColor(accent)
-                    .lineLimit(1).minimumScaleFactor(0.6)
+                if entry.config.showCountdown {
+                    Text(entry.next.date, style: .timer)
+                        .font(.system(size: h * 0.13, weight: .bold).monospacedDigit())
+                        .foregroundColor(accent)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -398,24 +474,28 @@ struct TimesWidgetView: View {
             let cardFont = extraLarge ? min(34, max(16, rowH * 0.24))
                 : large ? min(30, max(16, rowH * 0.48))
                         : min(18, max(12, rowH * 0.60))
-            let accent = WTheme.accent(entry.snapshot)
+            let accent = entry.config.accent(entry.snapshot)
             VStack(spacing: spacing) {
                 HStack(spacing: 4) {
-                    Text("📍 \(entry.snapshot.city)")
-                        .font(.system(size: headerFont, weight: .bold))
-                        .foregroundColor(WTheme.text).lineLimit(1)
-                        .minimumScaleFactor(0.65)
+                    if entry.config.showCity {
+                        Text("📍 \(entry.snapshot.city)")
+                            .font(.system(size: headerFont, weight: .bold))
+                            .foregroundColor(WTheme.text).lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                    }
                     Spacer(minLength: 2)
-                    if let w = entry.weather {
+                    if entry.config.showWeather, let w = entry.weather {
                         Text(w.text(english: entry.snapshot.english, withDesc: large))
                             .font(.system(size: headerFont * 0.9, weight: .bold))
                             .foregroundColor(WTheme.text)
                             .lineLimit(1).minimumScaleFactor(0.55)
                     }
                     Spacer(minLength: 2)
-                    Text(wHijri(entry))
-                        .font(.system(size: headerFont * 0.78)).foregroundColor(accent)
-                        .lineLimit(1).minimumScaleFactor(0.65)
+                    if entry.config.showHijri {
+                        Text(wHijri(entry))
+                            .font(.system(size: headerFont * 0.78)).foregroundColor(accent)
+                            .lineLimit(1).minimumScaleFactor(0.65)
+                    }
                 }
                 if extraLarge {
                     // الكبير جدًا (آيباد): الستة كلها شبكة ٣×٢
@@ -448,8 +528,10 @@ struct TimesWidgetView: View {
                          : (entry.snapshot.english ? "Adhan \(wName(entry))" : "أذان \(wName(entry))"))
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Spacer()
-                    Text(entry.next.date, style: .timer).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                    if entry.config.showCountdown {
+                        Text(entry.next.date, style: .timer).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
                 }
                 .font(.system(size: footerFont, weight: .bold))
                 .foregroundColor(frameless ? accent : WTheme.inkOnGold)
@@ -477,7 +559,7 @@ struct TimesWidgetView: View {
                 .fontWeight(isNext ? .bold : .regular)
                 .lineLimit(1).minimumScaleFactor(0.65)
             Spacer(minLength: 2)
-            if large, let iqama = iqamaTime(i) {
+            if large, entry.config.showIqama, let iqama = iqamaTime(i) {
                 // الإقامة وسط البطاقة الكبيرة حتى لا يبقى وسطها
                 // فراغًا ميتًا، وبخط أصغر متناسب معها.
                 Text(entry.snapshot.english ? "Iqama \(iqama)" : "الإقامة \(iqama)")
@@ -525,9 +607,9 @@ struct TimesWidgetView: View {
                 .font(.system(size: min(62, max(22, rowH * 0.42)),
                               weight: .bold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.65)
-            Text(iqamaTime(i).map {
+            Text(entry.config.showIqama ? (iqamaTime(i).map {
                     entry.snapshot.english ? "Iqama \($0)" : "الإقامة \($0)"
-                 } ?? "—")
+                 } ?? "—") : " ")
                 .font(.system(size: font * 0.72))
                 .foregroundColor(isNext ? accent : WTheme.muted)
                 .lineLimit(1).minimumScaleFactor(0.65)
@@ -578,7 +660,7 @@ struct TasbihWidgetView: View {
                 ? geo.size.height : min(geo.size.width, geo.size.height)
             let s = family == .accessoryCircular ? 1
                 : min(2.9, max(0.85, basis / 126))
-            let accent = WTheme.accent(entry.snapshot)
+            let accent = entry.config.accent(entry.snapshot)
             let stage = min(entry.snapshot.tasbihStage, 3)
             let target = stage == 3 ? 1 : 33
             VStack(spacing: 3 * s) {
@@ -596,7 +678,7 @@ struct TasbihWidgetView: View {
                                   weight: .bold, design: .rounded))
                     .foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.45)
-                if family != .accessoryCircular {
+                if family != .accessoryCircular, entry.config.showHint {
                     Text(entry.snapshot.english ? "of \(target) • tap to count"
                                                 : "من \(target) • اضغط للتسبيح")
                         .font(.system(size: 12 * s)).foregroundColor(WTheme.muted)
@@ -647,17 +729,19 @@ struct IstighfarWidgetView: View {
                         .buttonStyle(.plain)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
+                    if entry.config.showReset {
                     Button(intent: IstighfarResetIntent()) {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: buttonSize * 0.45, weight: .bold))
                             .foregroundColor(WTheme.inkOnGold)
                             .frame(width: buttonSize, height: buttonSize)
-                            .background(WTheme.accent(entry.snapshot))
+                            .background(entry.config.accent(entry.snapshot))
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .padding(buttonSize * 0.16)
                     .accessibilityLabel(entry.snapshot.english ? "Reset" : "إعادة لصفر")
+                    }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             } else {
@@ -670,7 +754,7 @@ struct IstighfarWidgetView: View {
             let basis = geo.size.width > geo.size.height * 1.35
                 ? geo.size.height : min(geo.size.width, geo.size.height)
             let s = min(2.9, max(0.85, basis / 126))
-            let accent = WTheme.accent(entry.snapshot)
+            let accent = entry.config.accent(entry.snapshot)
             VStack(spacing: 4 * s) {
                 Text("📿").font(.system(size: 20 * s))
                 Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
@@ -680,10 +764,12 @@ struct IstighfarWidgetView: View {
                     .font(.system(size: 44 * s, weight: .bold, design: .rounded))
                     .foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.45)
-                Text(entry.snapshot.english ? "tap to count • no limit"
-                                            : "اضغط للعدّ • بدون حد")
-                    .font(.system(size: 12 * s)).foregroundColor(WTheme.muted)
-                    .lineLimit(1).minimumScaleFactor(0.65)
+                if entry.config.showHint {
+                    Text(entry.snapshot.english ? "tap to count • no limit"
+                                                : "اضغط للعدّ • بدون حد")
+                        .font(.system(size: 12 * s)).foregroundColor(WTheme.muted)
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                }
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .contentShape(Rectangle())
@@ -707,16 +793,21 @@ struct LockRectView: View {
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 HStack(spacing: 6 * s) {
-                    Text(entry.next.date, style: .timer)
-                        .font(.system(size: 16 * s, weight: .bold).monospacedDigit())
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                    Text(wHijri(entry))
-                        .font(.system(size: 13 * s))
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                    if entry.config.showCountdown {
+                        Text(entry.next.date, style: .timer)
+                            .font(.system(size: 16 * s, weight: .bold).monospacedDigit())
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    if entry.config.showHijri {
+                        Text(wHijri(entry))
+                            .font(.system(size: 13 * s))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height,
                    alignment: .leading)
+            .foregroundColor(entry.config.lockColor(entry.snapshot))
         }
     }
 }
@@ -736,13 +827,16 @@ struct LockCircleView: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .foregroundColor(entry.config.lockColor(entry.snapshot))
         }
     }
 }
 struct LockInlineView: View {
     let entry: Entry
     var body: some View {
-        Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot)) • \(wHijri(entry))")
+        Text(entry.config.showHijri
+             ? "\(wName(entry)) \(wTime(entry.next.date, entry.snapshot)) • \(wHijri(entry))"
+             : "\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
             .font(.system(size: 15, weight: .semibold))
             .lineLimit(1).minimumScaleFactor(0.7)
     }
@@ -758,15 +852,17 @@ struct CarPlayWidgetView: View {
     var body: some View {
         GeometryReader { geo in
             let s = min(2.4, max(0.8, min(geo.size.width, geo.size.height) / 158))
-            let accent = WTheme.accent(entry.snapshot)
+            let accent = entry.config.accent(entry.snapshot)
             VStack(alignment: .leading, spacing: 3.5 * s) {
                 HStack(spacing: 4) {
-                    Text("📍 \(entry.snapshot.city)")
-                        .font(.system(size: 13 * s, weight: .bold))
-                        .foregroundColor(WTheme.muted)
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                    if entry.config.showCity {
+                        Text("📍 \(entry.snapshot.city)")
+                            .font(.system(size: 13 * s, weight: .bold))
+                            .foregroundColor(WTheme.muted)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
                     Spacer(minLength: 2)
-                    if let w = entry.weather {
+                    if entry.config.showWeather, let w = entry.weather {
                         Text(w.text(english: entry.snapshot.english))
                             .font(.system(size: 13 * s, weight: .bold))
                             .foregroundColor(WTheme.text)
@@ -790,6 +886,7 @@ struct CarPlayWidgetView: View {
                     .font(.system(size: 36 * s, weight: .bold, design: .rounded))
                     .foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.6)
+                if entry.config.showCountdown {
                 HStack(spacing: 4) {
                     Image(systemName: "timer")
                         .font(.system(size: 14 * s, weight: .bold))
@@ -798,13 +895,16 @@ struct CarPlayWidgetView: View {
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .foregroundColor(accent)
+                }
                 Spacer(minLength: 0)
+                if entry.config.showSunTimes {
                 HStack(spacing: 8) {
                     Text("\(entry.snapshot.english ? "Sunrise" : "الشروق") \(wTime(entry.times.dates[1], entry.snapshot))")
                     Text("\(entry.snapshot.english ? "Maghrib" : "المغرب") \(wTime(entry.times.dates[4], entry.snapshot))")
                 }
                 .font(.system(size: 12.5 * s)).foregroundColor(WTheme.muted)
                 .lineLimit(1).minimumScaleFactor(0.6)
+                }
             }
             .frame(width: geo.size.width, height: geo.size.height,
                    alignment: .leading)
@@ -812,73 +912,296 @@ struct CarPlayWidgetView: View {
     }
 }
 
+
+// MARK: - تحرير الويدجت بالضغط المطول (iOS 17+)
+// كل ويدجت موضوع له لونه وخياراته وحده، يحفظها النظام لكل
+// نسخة. على iOS 16 تبقى الويدجتات بشكلها الافتراضي لأن
+// AppIntentConfiguration غير موجودة هناك.
+
+@available(iOSApplicationExtension 17.0, *)
+struct PrayerSmallConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "تحرير الويدجت"
+    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والعدّاد")
+    @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
+    @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
+    @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
+    @Parameter(title: "إظهار العدّاد", default: true) var showCountdown: Bool
+    var config: WidgetConfig {
+        var c = WidgetConfig()
+        c.colorName = color.rawValue
+        c.showCity = showCity; c.showWeather = showWeather
+        c.showHijri = showHijri; c.showCountdown = showCountdown
+        return c
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct CarPlayConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "تحرير الويدجت"
+    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والعدّاد والشروق والمغرب")
+    @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
+    @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
+    @Parameter(title: "إظهار العدّاد", default: true) var showCountdown: Bool
+    @Parameter(title: "إظهار الشروق والمغرب", default: true) var showSunTimes: Bool
+    var config: WidgetConfig {
+        var c = WidgetConfig()
+        c.colorName = color.rawValue
+        c.showCity = showCity; c.showWeather = showWeather
+        c.showCountdown = showCountdown; c.showSunTimes = showSunTimes
+        return c
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct TimesConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "تحرير الويدجت"
+    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والإقامة والعدّاد")
+    @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
+    @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
+    @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
+    @Parameter(title: "إظهار الإقامة", default: true) var showIqama: Bool
+    @Parameter(title: "إظهار العدّاد", default: true) var showCountdown: Bool
+    var config: WidgetConfig {
+        var c = WidgetConfig()
+        c.colorName = color.rawValue
+        c.showCity = showCity; c.showWeather = showWeather
+        c.showHijri = showHijri; c.showIqama = showIqama
+        c.showCountdown = showCountdown
+        return c
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct TasbihConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "تحرير الويدجت"
+    static var description = IntentDescription("لون الويدجت وإظهار التلميح")
+    @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
+    var config: WidgetConfig {
+        var c = WidgetConfig()
+        c.colorName = color.rawValue; c.showHint = showHint
+        return c
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct IstighfarConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "تحرير الويدجت"
+    static var description = IntentDescription("لون الويدجت وإظهار التلميح وسهم الإعادة")
+    @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
+    @Parameter(title: "إظهار سهم الإعادة", default: true) var showReset: Bool
+    var config: WidgetConfig {
+        var c = WidgetConfig()
+        c.colorName = color.rawValue
+        c.showHint = showHint; c.showReset = showReset
+        return c
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct LockConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "تحرير الويدجت"
+    static var description = IntentDescription("إظهار العدّاد والتاريخ الهجري؛ لون شاشة القفل يتحكم به النظام")
+    @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "إظهار العدّاد", default: true) var showCountdown: Bool
+    @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
+    var config: WidgetConfig {
+        var c = WidgetConfig()
+        c.colorName = color.rawValue
+        c.showCountdown = showCountdown; c.showHijri = showHijri
+        return c
+    }
+}
+
+/// مزوّد ويدجتات المواقيت مع خيارات تحرير كل نسخة.
+@available(iOSApplicationExtension 17.0, *)
+struct PrayerIntentProvider<Intent: WidgetConfigurationIntent>: AppIntentTimelineProvider
+where Intent: ConfigIntent {
+    func placeholder(in context: Context) -> Entry {
+        Provider().placeholder(in: context)
+    }
+    func snapshot(for configuration: Intent,
+                  in context: Context) async -> Entry {
+        Provider().snapshotEntry(config: configuration.config)
+    }
+    func timeline(for configuration: Intent,
+                  in context: Context) async -> Timeline<Entry> {
+        Provider().makeTimeline(config: configuration.config)
+    }
+}
+
+/// مزوّد ويدجتات العدّ مع خيارات تحرير كل نسخة (خفيف كما هو).
+@available(iOSApplicationExtension 17.0, *)
+struct CounterIntentProvider<Intent: WidgetConfigurationIntent>: AppIntentTimelineProvider
+where Intent: ConfigIntent {
+    func placeholder(in context: Context) -> Entry {
+        CounterProvider().make()
+    }
+    func snapshot(for configuration: Intent,
+                  in context: Context) async -> Entry {
+        CounterProvider().make(config: configuration.config)
+    }
+    func timeline(for configuration: Intent,
+                  in context: Context) async -> Timeline<Entry> {
+        CounterProvider().makeTimeline(config: configuration.config)
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+protocol ConfigIntent {
+    var config: WidgetConfig { get }
+}
+@available(iOSApplicationExtension 17.0, *)
+extension PrayerSmallConfigIntent: ConfigIntent {}
+@available(iOSApplicationExtension 17.0, *)
+extension CarPlayConfigIntent: ConfigIntent {}
+@available(iOSApplicationExtension 17.0, *)
+extension TimesConfigIntent: ConfigIntent {}
+@available(iOSApplicationExtension 17.0, *)
+extension TasbihConfigIntent: ConfigIntent {}
+@available(iOSApplicationExtension 17.0, *)
+extension IstighfarConfigIntent: ConfigIntent {}
+@available(iOSApplicationExtension 17.0, *)
+extension LockConfigIntent: ConfigIntent {}
+
+// ويدجت كار بلاي المخصص هو المهيأ للسيارة بخط كبير.
 struct SmallWidget: Widget {
     var body: some WidgetConfiguration {
-        // ويدجت كار بلاي المخصص هو المهيأ للسيارة بخط كبير.
-        StaticConfiguration(kind: "SmallPrayer", provider: Provider()) { entry in
-            SmallWidgetView(entry: entry).widgetBackground()
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "SmallPrayer",
+                                   intent: PrayerSmallConfigIntent.self,
+                                   provider: PrayerIntentProvider<PrayerSmallConfigIntent>()) { entry in
+                SmallWidgetView(entry: entry).widgetBackground()
+            }
+            .configurationDisplayName("الصلاة القادمة – صغير")
+            .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        } else {
+            StaticConfiguration(kind: "SmallPrayer",
+                                provider: Provider()) { entry in
+                SmallWidgetView(entry: entry).widgetBackground()
+            }
+            .configurationDisplayName("الصلاة القادمة – صغير")
+            .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
         }
-        .configurationDisplayName("الصلاة القادمة – صغير")
-        .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة")
-        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 /// الصلاة القادمة – شفاف بدون إطار، بكل أحجام الصغير.
 struct SmallTransparentWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "SmallPrayerTransparent",
-                            provider: Provider()) { entry in
-            SmallWidgetView(entry: entry, transparent: true)
-                .transparentWidgetBackground()
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "SmallPrayerTransparent",
+                                   intent: PrayerSmallConfigIntent.self,
+                                   provider: PrayerIntentProvider<PrayerSmallConfigIntent>()) { entry in
+                SmallWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
+            }
+            .configurationDisplayName("الصلاة القادمة – شفاف")
+            .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        } else {
+            StaticConfiguration(kind: "SmallPrayerTransparent",
+                                provider: Provider()) { entry in
+                SmallWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
+            }
+            .configurationDisplayName("الصلاة القادمة – شفاف")
+            .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
         }
-        .configurationDisplayName("الصلاة القادمة – شفاف")
-        .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة")
-        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
+// دعم كار بلاي الرسمي للويدجتات (iOS 26): عائلة systemSmall وحدها.
 struct CarPlayWidget: Widget {
     var body: some WidgetConfiguration {
-        // دعم كار بلاي الرسمي للويدجتات (iOS 26): عائلة
-        // systemSmall وحدها، بلا entitlement وبلا تطبيق كار بلاي.
-        StaticConfiguration(kind: "CarPlayPrayer", provider: Provider()) { entry in
-            CarPlayWidgetView(entry: entry).carPlayWidgetBackground()
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "CarPlayPrayer",
+                                   intent: CarPlayConfigIntent.self,
+                                   provider: PrayerIntentProvider<CarPlayConfigIntent>()) { entry in
+                CarPlayWidgetView(entry: entry).carPlayWidgetBackground()
+            }
+            .configurationDisplayName("الصلاة القادمة – كار بلاي")
+            .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall])
+        } else {
+            StaticConfiguration(kind: "CarPlayPrayer",
+                                provider: Provider()) { entry in
+                CarPlayWidgetView(entry: entry).carPlayWidgetBackground()
+            }
+            .configurationDisplayName("الصلاة القادمة – كار بلاي")
+            .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall])
         }
-        .configurationDisplayName("الصلاة القادمة – كار بلاي")
-        .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة")
-        .supportedFamilies([.systemSmall])
     }
 }
 struct TimesWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "TodayTimes", provider: Provider()) { entry in
-            TimesWidgetView(entry: entry).widgetBackground()
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "TodayTimes",
+                                   intent: TimesConfigIntent.self,
+                                   provider: PrayerIntentProvider<TimesConfigIntent>()) { entry in
+                TimesWidgetView(entry: entry).widgetBackground()
+            }
+            .configurationDisplayName("مواقيت اليوم")
+            .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+        } else {
+            StaticConfiguration(kind: "TodayTimes",
+                                provider: Provider()) { entry in
+                TimesWidgetView(entry: entry).widgetBackground()
+            }
+            .configurationDisplayName("مواقيت اليوم")
+            .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
         }
-        .configurationDisplayName("مواقيت اليوم")
-        .description("مواقيت الصلوات الخمس والعدّاد")
-        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
 /// مواقيت اليوم – شفاف بدون إطار ولا حدود بطاقات، بكل الأحجام.
 struct TimesTransparentWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "TodayTimesTransparent",
-                            provider: Provider()) { entry in
-            TimesWidgetView(entry: entry, transparent: true)
-                .transparentWidgetBackground()
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "TodayTimesTransparent",
+                                   intent: TimesConfigIntent.self,
+                                   provider: PrayerIntentProvider<TimesConfigIntent>()) { entry in
+                TimesWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
+            }
+            .configurationDisplayName("مواقيت اليوم – شفاف")
+            .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+        } else {
+            StaticConfiguration(kind: "TodayTimesTransparent",
+                                provider: Provider()) { entry in
+                TimesWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
+            }
+            .configurationDisplayName("مواقيت اليوم – شفاف")
+            .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
         }
-        .configurationDisplayName("مواقيت اليوم – شفاف")
-        .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد")
-        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
 struct TasbihWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Tasbih", provider: CounterProvider()) { entry in
-            TasbihEntryView(entry: entry)
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "Tasbih",
+                                   intent: TasbihConfigIntent.self,
+                                   provider: CounterIntentProvider<TasbihConfigIntent>()) { entry in
+                TasbihEntryView(entry: entry)
+            }
+            .configurationDisplayName("المسبحة")
+            .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
+        } else {
+            StaticConfiguration(kind: "Tasbih",
+                                provider: CounterProvider()) { entry in
+                TasbihEntryView(entry: entry)
+            }
+            .configurationDisplayName("المسبحة")
+            .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
         }
-        .configurationDisplayName("المسبحة")
-        .description("اضغط الويدجت للتسبيح بدون فتح التطبيق")
-        .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
     }
 }
 struct TasbihEntryView: View {
@@ -922,7 +1245,7 @@ struct LockIstighfarView: View {
             VStack(spacing: m * 0.02) {
                 Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
                     .font(.system(size: m * 0.23, weight: .bold))
-                    .foregroundColor(WTheme.accent(entry.snapshot))
+                    .foregroundColor(entry.config.accent(entry.snapshot))
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .allowsTightening(true)
                 Text("\(entry.snapshot.istighfarCount)")
@@ -940,35 +1263,69 @@ struct LockIstighfarView: View {
 /// المسبحة – شفاف بدون إطار، بكل أحجام الشاشة الرئيسية.
 struct TasbihTransparentWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "TasbihTransparent",
-                            provider: CounterProvider()) { entry in
-            TasbihWidgetView(entry: entry).transparentWidgetBackground()
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "TasbihTransparent",
+                                   intent: TasbihConfigIntent.self,
+                                   provider: CounterIntentProvider<TasbihConfigIntent>()) { entry in
+                TasbihWidgetView(entry: entry).transparentWidgetBackground()
+            }
+            .configurationDisplayName("المسبحة – شفاف")
+            .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        } else {
+            StaticConfiguration(kind: "TasbihTransparent",
+                                provider: CounterProvider()) { entry in
+                TasbihWidgetView(entry: entry).transparentWidgetBackground()
+            }
+            .configurationDisplayName("المسبحة – شفاف")
+            .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
         }
-        .configurationDisplayName("المسبحة – شفاف")
-        .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق")
-        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 /// استغفر الله – شفاف بدون إطار، بكل أحجام الشاشة الرئيسية.
 struct IstighfarTransparentWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "IstighfarTransparent",
-                            provider: CounterProvider()) { entry in
-            IstighfarWidgetView(entry: entry).transparentWidgetBackground()
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "IstighfarTransparent",
+                                   intent: IstighfarConfigIntent.self,
+                                   provider: CounterIntentProvider<IstighfarConfigIntent>()) { entry in
+                IstighfarWidgetView(entry: entry).transparentWidgetBackground()
+            }
+            .configurationDisplayName("استغفر الله – شفاف")
+            .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        } else {
+            StaticConfiguration(kind: "IstighfarTransparent",
+                                provider: CounterProvider()) { entry in
+                IstighfarWidgetView(entry: entry).transparentWidgetBackground()
+            }
+            .configurationDisplayName("استغفر الله – شفاف")
+            .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
         }
-        .configurationDisplayName("استغفر الله – شفاف")
-        .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر")
-        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 struct IstighfarWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Istighfar", provider: CounterProvider()) { entry in
-            IstighfarEntryView(entry: entry)
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "Istighfar",
+                                   intent: IstighfarConfigIntent.self,
+                                   provider: CounterIntentProvider<IstighfarConfigIntent>()) { entry in
+                IstighfarEntryView(entry: entry)
+            }
+            .configurationDisplayName("استغفر الله")
+            .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        } else {
+            StaticConfiguration(kind: "Istighfar",
+                                provider: CounterProvider()) { entry in
+                IstighfarEntryView(entry: entry)
+            }
+            .configurationDisplayName("استغفر الله")
+            .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
+            .supportedFamilies([.systemSmall, .systemExtraLarge])
         }
-        .configurationDisplayName("استغفر الله")
-        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر")
-        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 struct IstighfarEntryView: View {
@@ -981,12 +1338,24 @@ struct IstighfarEntryView: View {
 }
 struct LockWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "LockPrayer", provider: Provider()) { entry in
-            LockEntryView(entry: entry)
+        if #available(iOSApplicationExtension 17.0, *) {
+            AppIntentConfiguration(kind: "LockPrayer",
+                                   intent: LockConfigIntent.self,
+                                   provider: PrayerIntentProvider<LockConfigIntent>()) { entry in
+                LockEntryView(entry: entry)
+            }
+            .configurationDisplayName("الصلاة القادمة – شاشة القفل")
+            .description("الصلاة القادمة ووقتها والعدّاد والتاريخ الهجري. اضغط مطولًا لتحرير الخيارات")
+            .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryInline])
+        } else {
+            StaticConfiguration(kind: "LockPrayer",
+                                provider: Provider()) { entry in
+                LockEntryView(entry: entry)
+            }
+            .configurationDisplayName("الصلاة القادمة – شاشة القفل")
+            .description("الصلاة القادمة ووقتها والعدّاد والتاريخ الهجري. اضغط مطولًا لتحرير الخيارات")
+            .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryInline])
         }
-        .configurationDisplayName("الصلاة القادمة – شاشة القفل")
-        .description("الصلاة القادمة ووقتها والعدّاد والتاريخ الهجري")
-        .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 struct LockEntryView: View {
@@ -1000,9 +1369,6 @@ struct LockEntryView: View {
         }
     }
 }
-
-
-
 
 @main
 struct AlMuadhinWidgetBundle: WidgetBundle {
