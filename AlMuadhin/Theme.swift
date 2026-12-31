@@ -10,6 +10,13 @@ let isPadDevice = UIDevice.current.userInterfaceIdiom == .pad
 var appFontScale: CGFloat = 1
 func fs(_ size: CGFloat) -> CGFloat { size * appFontScale * (isPadDevice ? 1.22 : 1) }
 
+/// أعمدة شبكة الشاشات الكبيرة حسب العرض الفعلي (طول/عرض/تقسيم):
+/// بطاقات متساوية تملأ العرض بدل بطاقتين ممتدتين وفراغات ميتة.
+func padColumns(width: CGFloat, minCard: CGFloat, maxColumns: Int) -> Int {
+    guard isPadDevice, width > 0 else { return 2 }
+    return min(maxColumns, max(2, Int((width + 12) / (minCard + 12))))
+}
+
 /// لوحة أندرويد 1.46 الحرفية (BgTheme البني الداكن + Accent ذهبي هادئ).
 enum Theme {
     static var bg: Color {

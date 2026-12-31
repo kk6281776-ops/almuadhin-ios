@@ -234,7 +234,7 @@ struct RootView: View {
                 page(3) { SectionsView() }
                 page(4) { SettingsView() }
             }
-            .frame(maxWidth: isPadDevice ? 1080 : .infinity)
+            .frame(maxWidth: isPadDevice ? 1280 : .infinity)
             .frame(maxWidth: .infinity)
             // حبة الشريط
             GeometryReader { geo in

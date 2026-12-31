@@ -4,7 +4,7 @@ import AVFoundation
 import MediaPlayer
 import Combine
 
-/// قارئ المصحف الصوتي: الستة الذين حددهم عمر فقط، كلهم من
+/// قارئ المصحف الصوتي: الذين حددهم عمر فقط، كلهم من
 /// MP3Quran الرسمي، حفص عن عاصم، مصحف كامل 114 سورة، وعندهم توقيتات آيات رسمية
 /// (has_ayah_timings) حتى تشتغل الآية لحالها وتقف عند نهايتها.
 /// تُحقّق من كل واحد فيهم (التوقيتات والبث) قبل إضافته.
@@ -20,6 +20,11 @@ struct AudioReciter: Identifiable {
         AudioReciter(code: "ali-hudhaifi/r1", nameAr: "علي الحذيفي", nameEn: "Ali Al-Hudhaifi"),
         AudioReciter(code: "ali-jaber/r1", nameAr: "علي جابر", nameEn: "Ali Jaber"),
         AudioReciter(code: "yousef-aidarous/r1", nameAr: "يوسف العيدروس", nameEn: "Yousef Al-Aidarous"),
+        // تحقق 2026-12-31 من كتالوج MP3Quran الرسمي v4: كلاهما
+        // حفص عن عاصم، مصحف كامل 114 سورة، has_ayah_timings،
+        // وملف CDN مطابق ببصمته لملف خادمه الرسمي (سورة 1).
+        AudioReciter(code: "yasser-dosari/r1", nameAr: "ياسر الدوسري", nameEn: "Yasser Al-Dosari"),
+        AudioReciter(code: "abdullah-mousa/r1", nameAr: "عبدالله الموسى", nameEn: "Abdullah Al-Mousa"),
     ]
     static var selected: AudioReciter {
         let code = UserDefaults.standard.string(forKey: "audioReciterCode")
@@ -70,6 +75,10 @@ final class AudioMushafPlayer: ObservableObject {
     /// الوقوف يُسمع أول الآية التالية. الهامش يكبر كلما ضاقت
     /// الفجوة، والصوت يخفت في آخره فلا يُقطع آخر الآية فجأة.
     private var singleAyaStop: Double?
+    /// مدة خفوت آخر الآية قبل الوقوف: تغطي هامش الأمان كله
+    /// فلا يُسمع أول حرف من التالية لو بدأت قبل توقيتها،
+    /// ويذوب آخر الآية تدريجيًا بدل قطعه فجأة.
+    private var singleAyaFade: Double = 0.12
     private var playGeneration = 0
     /// خيط خلفي لمراقب الحد ومؤقّت الوقوف: مراقبو الخيط الرئيسي
     /// قد يتأخرون، والوقوف عند آخر الآية لازم يكون فوريًا.
@@ -214,13 +223,36 @@ final class AudioMushafPlayer: ObservableObject {
                 }
                 startAt = hit.start
                 singleAyaStart = hit.start
-                singleAyaEnd = hit.end
-                let nextStart = fetched
-                    .filter { $0.aya > fromAya }
-                    .map(\.start).min()
-                let boundary = min(hit.end, nextStart ?? hit.end)
-                let gap = (nextStart ?? hit.end) - hit.end
-                let margin = gap >= 0.4 ? 0.03 : (gap >= 0.15 ? 0.12 : 0.28)
+                // آية مقسومة على صفين متتاليين في التوقيتات
+                // (إعادة/استئناف نفس الآية): نهايتها نهاية آخر
+                // صف متتالٍ لها، فلا تُقطع في نصفها. صف مكرر
+                // غير متتالٍ داخل آية تالية لا يمدّها أبدًا.
+                var end = hit.end
+                var nextStart: Double? = nil
+                if let firstIdx = fetched.firstIndex(where: { $0.aya == fromAya }) {
+                    var idx = firstIdx
+                    while idx + 1 < fetched.count,
+                          fetched[idx + 1].aya == fromAya {
+                        idx += 1
+                        end = max(end, fetched[idx].end)
+                    }
+                    if idx + 1 < fetched.count {
+                        nextStart = fetched[idx + 1].start
+                    }
+                }
+                singleAyaEnd = end
+                let boundary = min(end, nextStart ?? end)
+                let gap = (nextStart ?? end) - end
+                // يوسف العيدروس: فحص موجة صوته الفعلية (الفاتحة
+                // والنبأ) بيّن أن التالية قد تبدأ قبل توقيتها
+                // بنحو 0.17 ثانية وفجواته الصفرية كثيرة، فهامشه
+                // وخفوته أكبر حتى لا يتداخل أول التالية مع آخر
+                // الآية، والخفوت التدريجي يمنع قطع آخرها فجأة.
+                let isYousef = reciter.code == "yousef-aidarous/r1"
+                let margin: Double = isYousef
+                    ? (gap >= 0.4 ? 0.06 : (gap >= 0.15 ? 0.20 : 0.36))
+                    : (gap >= 0.4 ? 0.03 : (gap >= 0.15 ? 0.14 : 0.30))
+                singleAyaFade = min(isYousef ? 0.46 : 0.38, margin + 0.14)
                 singleAyaStop = max(hit.start + 0.1, boundary - margin)
             } else {
                 // من قائمة المصحف الصوتي: السورة كاملة
@@ -272,6 +304,7 @@ final class AudioMushafPlayer: ObservableObject {
                 guard let self else { return }
                 if status == .readyToPlay {
                     self.isLoading = false
+                    self.applyForwardEndTime()
                     let d = item.duration.seconds
                     if d.isFinite, d > 0 { self.duration = d }
                     self.updateNowPlaying(english: english)
@@ -300,8 +333,18 @@ final class AudioMushafPlayer: ObservableObject {
                     // خفوت قصير قبل الوقوف حتى لا يتسرب أول
                     // الآية التالية مع تأخر تنفيذ الإيقاف
                     let remaining = stop - now
-                    self.player?.volume = remaining < 0.12
-                        ? max(0, Float(remaining / 0.12)) : 1
+                    let fade = max(0.05, self.singleAyaFade)
+                    self.player?.volume = remaining < fade
+                        ? max(0, Float(remaining / fade)) : 1
+                    // حد النهاية على مستوى النظام قد يُصفَّر عند
+                    // تحميل العنصر/القفز؛ أعده ما دام مختلفًا.
+                    if let item = self.player?.currentItem,
+                       !item.forwardPlaybackEndTime.seconds.isFinite
+                        || abs(item.forwardPlaybackEndTime.seconds - stop) > 0.01,
+                       now < stop {
+                        item.forwardPlaybackEndTime =
+                            CMTime(seconds: stop, preferredTimescale: 600)
+                    }
                     if now >= stop {
                         self.finishSingleAya(english: english)
                         return
@@ -632,11 +675,26 @@ struct AudioMushafView: View {
                             .font(.system(size: fs(16))).foregroundColor(Theme.muted)
                             .padding(24)
                     } else {
-                        ForEach(filtered) { sura in
-                            Button {
-                                audio.play(sura: sura.n, english: state.english)
-                            } label: { row(sura) }
-                            .buttonStyle(.plain)
+                        if isPadDevice {
+                            // الشاشات الكبيرة: السور عمودان
+                            // متساويان يملآن العرض.
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 0),
+                                                GridItem(.flexible(), spacing: 0)],
+                                      spacing: 0) {
+                                ForEach(filtered) { sura in
+                                    Button {
+                                        audio.play(sura: sura.n, english: state.english)
+                                    } label: { row(sura) }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        } else {
+                            ForEach(filtered) { sura in
+                                Button {
+                                    audio.play(sura: sura.n, english: state.english)
+                                } label: { row(sura) }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
                 }
@@ -678,6 +736,10 @@ struct AudioMushafView: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
+        .frame(maxWidth: .infinity,
+               minHeight: isPadDevice ? 76 * max(1, appFontScale) : nil,
+               maxHeight: isPadDevice ? 76 * max(1, appFontScale) : nil,
+               alignment: .leading)
         .background(active ? Theme.soft : Theme.card2)
         .overlay(RoundedRectangle(cornerRadius: 16)
             .stroke(active ? Theme.gold : Theme.stroke, lineWidth: 1))

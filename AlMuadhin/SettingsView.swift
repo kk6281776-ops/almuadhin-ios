@@ -88,6 +88,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
+            GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 0) {
                     Text(state.t("الإعدادات", "Settings"))
@@ -96,15 +97,33 @@ struct SettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
 
-                    languageCard
-                    fontCard
-                    accessibilityCard
-
-                    ForEach(options) { option in optionRow(option) }
+                    if isPadDevice && geo.size.width >= 760 {
+                        // الشاشات الكبيرة: البطاقات الثلاث بجانب
+                        // بعض بنفس الارتفاع، والخيارات شبكة
+                        // متساوية تملأ العرض بدل صفوف ممتدة.
+                        HStack(alignment: .top, spacing: 0) {
+                            languageCard
+                            fontCard
+                            accessibilityCard
+                        }
+                        LazyVGrid(columns: Array(
+                            repeating: GridItem(.flexible(), spacing: 0),
+                            count: padColumns(width: geo.size.width,
+                                              minCard: 360, maxColumns: 3)),
+                                  spacing: 0) {
+                            ForEach(options) { option in optionRow(option) }
+                        }
+                    } else {
+                        languageCard
+                        fontCard
+                        accessibilityCard
+                        ForEach(options) { option in optionRow(option) }
+                    }
 
                     CreditView()
                 }
                 .padding(.bottom, 110)
+            }
             }
             .background(Theme.bg)
             .foregroundColor(Theme.text)
@@ -123,7 +142,11 @@ struct SettingsView: View {
                 chip("العربية", selected: !state.english) { state.english = false }
                 chip("English", selected: state.english) { state.english = true }
             }
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity,
+               maxHeight: isPadDevice ? .infinity : nil,
+               alignment: .topLeading)
         .androidCard()
     }
 
@@ -150,7 +173,11 @@ struct SettingsView: View {
             Text(state.t("يطبَّق على نصوص التطبيق كلها ويُحفظ. خط المصحف يُضبط من داخل المصحف بأزرار الخط +/−.",
                          "Applies to all app text and is saved. The mushaf font is set inside the mushaf with its +/− buttons."))
                 .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity,
+               maxHeight: isPadDevice ? .infinity : nil,
+               alignment: .topLeading)
         .androidCard()
     }
 
@@ -175,7 +202,11 @@ struct SettingsView: View {
                              "The volume buttons also stop it."))
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
             }
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity,
+               maxHeight: isPadDevice ? .infinity : nil,
+               alignment: .topLeading)
         .androidCard()
     }
 
@@ -211,15 +242,21 @@ struct SettingsView: View {
                         .font(.system(size: fs(19), weight: .bold))
                         .foregroundColor(Theme.text)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(option.sub)
                         .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Text(state.english ? "›" : "‹")
                     .font(.system(size: fs(26), weight: .bold))
                     .foregroundColor(Theme.gold)
             }
+            .frame(maxWidth: .infinity,
+                   minHeight: isPadDevice ? 104 * max(1, appFontScale) : nil,
+                   maxHeight: isPadDevice ? .infinity : nil,
+                   alignment: .leading)
             .androidCard()
         }
         .buttonStyle(.plain)
@@ -272,11 +309,16 @@ struct SettingsScreen<Content: View>: View {
 struct SettingsCard<Content: View>: View {
     var fill: Color = Theme.card
     var compact: Bool = false
+    var stretch: Bool = false
     @ViewBuilder let content: Content
     var body: some View {
         // compact لشاشة الطقس: بطاقة أصغر وهوامش أوسع حتى تبان
         // خلفية الطقس المتكيفة فوق البطاقات وبينها وحولها.
+        // stretch: بطاقات بجانب بعض بنفس الارتفاع على الشاشات الكبيرة.
         VStack(alignment: .leading, spacing: compact ? 8 : 12) { content }
+            .frame(maxWidth: .infinity,
+                   maxHeight: stretch ? .infinity : nil,
+                   alignment: .topLeading)
             .androidCard(fill: fill,
                          innerH: compact ? 12 : 16,
                          innerV: compact ? 10 : 14,
@@ -360,11 +402,22 @@ struct WeatherSettingsView: View {
         SettingsScreen(title: state.t("الطقس 🌤️", "Weather 🌤️"),
                        background: AnyView(WeatherBackground(weather: weather))) {
             // مساحة علوية تُظهر خلفية الطقس قبل أول بطاقة
-            Color.clear.frame(height: 44)
+            Color.clear.frame(height: isPadDevice ? 18 : 44)
             if let w = weather {
-                currentCard(w)
-                if let hours = w.hours, !hours.isEmpty { hoursCard(hours) }
-                if let days = w.days, !days.isEmpty { daysCard(days) }
+                if isPadDevice {
+                    // الشاشات الكبيرة: الحالة والأيام بجانب بعض
+                    // بنفس الارتفاع، والساعات صف متساوٍ يملأ
+                    // العرض، بدل بطاقات ممتدة وفراغات كبيرة.
+                    HStack(alignment: .top, spacing: 0) {
+                        currentCard(w)
+                        if let days = w.days, !days.isEmpty { daysCard(days) }
+                    }
+                    if let hours = w.hours, !hours.isEmpty { hoursCard(hours) }
+                } else {
+                    currentCard(w)
+                    if let hours = w.hours, !hours.isEmpty { hoursCard(hours) }
+                    if let days = w.days, !days.isEmpty { daysCard(days) }
+                }
                 SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
                     Text(state.t("آخر تحديث: \(timeText(w.fetchedAt)) — الطقس يتعرف على موقع/مدينة الصلاة تلقائيًا.",
                                  "Last updated: \(timeText(w.fetchedAt)) — weather follows your prayer location automatically."))
@@ -391,7 +444,7 @@ struct WeatherSettingsView: View {
                     }
                 }
             }
-            Color.clear.frame(height: 36)
+            Color.clear.frame(height: isPadDevice ? 14 : 36)
         }
         .task { await load(force: false) }
     }
@@ -411,7 +464,8 @@ struct WeatherSettingsView: View {
     }
 
     private func currentCard(_ w: WeatherInfo) -> some View {
-        SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
+        SettingsCard(fill: Theme.card.opacity(0.66), compact: true,
+                     stretch: isPadDevice) {
             HStack(spacing: 12) {
                 Text(WeatherText.emoji(code: w.code, isDay: w.isDay))
                     .font(.system(size: fs(40)))
@@ -462,6 +516,14 @@ struct WeatherSettingsView: View {
             Text(state.t("الساعات القادمة", "Next hours"))
                 .font(.system(size: fs(16), weight: .bold))
                 .foregroundColor(Theme.gold)
+            if isPadDevice {
+                HStack(spacing: 8) {
+                    ForEach(Array(hours.enumerated()), id: \.offset) { _, h in
+                        hourCell(h)
+                    }
+                }
+                .padding(.horizontal, 4).padding(.vertical, 2)
+            } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Array(hours.enumerated()), id: \.offset) { _, h in
@@ -485,11 +547,34 @@ struct WeatherSettingsView: View {
                 }
                 .padding(.horizontal, 4).padding(.vertical, 2)
             }
+            }
         }
     }
 
+    private func hourCell(_ h: WeatherHour) -> some View {
+        VStack(spacing: 4) {
+            Text(hourText(h.date))
+                .font(.system(size: fs(13)))
+                .foregroundColor(Theme.muted)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(WeatherText.emoji(code: h.code, isDay: h.isDay))
+                .font(.system(size: fs(22)))
+            Text("\(Int(h.temp.rounded()))°")
+                .font(.system(size: fs(15), weight: .bold))
+        }
+        .frame(maxWidth: .infinity,
+               minHeight: 96 * max(1, appFontScale),
+               maxHeight: 96 * max(1, appFontScale))
+        .padding(.horizontal, 6).padding(.vertical, 6)
+        .background(Theme.card2.opacity(0.72))
+        .overlay(RoundedRectangle(cornerRadius: 14)
+            .stroke(Theme.stroke, lineWidth: 1))
+        .cornerRadius(14)
+    }
+
     private func daysCard(_ days: [WeatherDay]) -> some View {
-        SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
+        SettingsCard(fill: Theme.card.opacity(0.66), compact: true,
+                     stretch: isPadDevice) {
             Text(state.t("الأيام القادمة", "Next days"))
                 .font(.system(size: fs(16), weight: .bold))
                 .foregroundColor(Theme.gold)
@@ -508,6 +593,7 @@ struct WeatherSettingsView: View {
                         .font(.system(size: fs(14.5), weight: .bold))
                         .foregroundColor(Theme.gold)
                 }
+                .frame(minHeight: isPadDevice ? 42 : nil)
                 if i < days.count - 1 { Divider().background(Theme.stroke) }
             }
         }
@@ -520,6 +606,7 @@ struct WeatherSettingsView: View {
             Text(value).font(.system(size: fs(14.5), weight: .bold))
                 .foregroundColor(Theme.gold)
         }
+        .frame(minHeight: isPadDevice ? 36 : nil)
     }
 
     private func timeText(_ d: Date) -> String {
@@ -1101,31 +1188,59 @@ struct ReciterSettingsView: View {
                 Text(state.t("اختر قارئ المصحف الصوتي والضغط على الآية. كلهم مصحف كامل بالبث من MP3Quran ويحتاج إنترنت، والآية تشتغل لحالها وتقف عند نهايتها.",
                              "Choose the reciter for the audio mushaf and tapping an ayah. All are full mushafs streamed from MP3Quran and need internet; an ayah plays alone and stops at its end."))
                     .font(.system(size: fs(14))).foregroundColor(Theme.muted)
-                ForEach(Array(AudioReciter.all.enumerated()), id: \.element.id) { i, r in
-                    Button {
-                        audio.setReciter(r, english: state.english)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Text("🎧").font(.system(size: fs(17)))
-                            Text(state.t(r.nameAr, r.nameEn))
-                                .font(.system(size: fs(17),
-                                              weight: audio.reciterCode == r.code ? .bold : .regular))
-                                .foregroundColor(audio.reciterCode == r.code ? Theme.gold : Theme.text)
-                            Spacer(minLength: 0)
-                            if audio.reciterCode == r.code {
-                                Text("✓").font(.system(size: fs(20), weight: .bold))
-                                    .foregroundColor(Theme.gold)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                        .padding(.vertical, 4)
+                if isPadDevice {
+                    // الشاشات الكبيرة: القراء شبكة بطاقات
+                    // متساوية تملأ العرض بدل قائمة ممتدة.
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10),
+                                        GridItem(.flexible(), spacing: 10)],
+                              spacing: 10) {
+                        ForEach(AudioReciter.all) { r in reciterRow(r, boxed: true) }
                     }
-                    .buttonStyle(.plain)
-                    if i < AudioReciter.all.count - 1 {
-                        Divider().background(Theme.stroke)
+                } else {
+                    ForEach(Array(AudioReciter.all.enumerated()), id: \.element.id) { i, r in
+                        reciterRow(r, boxed: false)
+                        if i < AudioReciter.all.count - 1 {
+                            Divider().background(Theme.stroke)
+                        }
                     }
                 }
             }
         }
+    }
+
+    private func reciterRow(_ r: AudioReciter, boxed: Bool) -> some View {
+        Button {
+            audio.setReciter(r, english: state.english)
+        } label: {
+            HStack(spacing: 10) {
+                Text("🎧").font(.system(size: fs(17)))
+                Text(state.t(r.nameAr, r.nameEn))
+                    .font(.system(size: fs(17),
+                                  weight: audio.reciterCode == r.code ? .bold : .regular))
+                    .foregroundColor(audio.reciterCode == r.code ? Theme.gold : Theme.text)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+                if audio.reciterCode == r.code {
+                    Text("✓").font(.system(size: fs(20), weight: .bold))
+                        .foregroundColor(Theme.gold)
+                }
+            }
+            .contentShape(Rectangle())
+            .padding(.horizontal, boxed ? 14 : 0)
+            .frame(maxWidth: .infinity,
+                   minHeight: boxed ? 68 * max(1, appFontScale) : nil,
+                   maxHeight: boxed ? 68 * max(1, appFontScale) : nil,
+                   alignment: .leading)
+            .padding(.vertical, boxed ? 0 : 4)
+            .background(boxed
+                ? AnyShapeStyle(audio.reciterCode == r.code ? Theme.soft : Theme.card2)
+                : AnyShapeStyle(Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 16)
+                .stroke(boxed
+                        ? (audio.reciterCode == r.code ? Theme.gold : Theme.stroke)
+                        : Color.clear, lineWidth: 1))
+            .cornerRadius(16)
+        }
+        .buttonStyle(.plain)
     }
 }
