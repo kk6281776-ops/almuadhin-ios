@@ -26,11 +26,12 @@ struct WidgetConfig {
     var showHint = true
     var showReset = true
     var showSunTimes = true
-    /// خلفية النسخ الشفافة أصلًا فقط (ليست خيارًا في تحرير
-    /// الويدجت؛ ألغاه عمر): مفعّلة داخليًا لنسخ «شفاف» وحدها
-    /// فتكون بلا إطار ولا حدود بطاقات، وبقية الويدجتات
-    /// بالخلفية الداكنة كما هي.
-    var transparentBackground = false
+    /// «خلفية زجاجية» من تحرير الويدجت بالضغط المطول
+    /// (طلب عمر): يختارها المستخدم لكل ويدجت على حدة أو
+    /// يلغيها؛ مفعّلة = خامة زجاجية بلا إطار ولا حدود
+    /// بطاقات ولا أسود صلب، ملغاة = الداكنة كما هي.
+    /// نسخ «شفاف» أصلًا يبدأ خيارها مفعّلًا.
+    var glassBackground = false
     /// لون هذا الويدجت وحده؛ «لون التطبيق» هو لون التمييز
     /// المختار في إعدادات التطبيق كما كان.
     func accent(_ s: WidgetSnapshot) -> Color {
@@ -250,7 +251,7 @@ struct TransparentWidgetBackground: ViewModifier {
         }
     }
 }
-/// خلفية نسخ «شفاف» في الشاشة الرئيسية: أقرب بديل رسمي لا
+/// الخلفية الزجاجية في الشاشة الرئيسية: أقرب بديل رسمي لا
 /// يظهر أسود صلبًا في المظهر الافتراضي — خامة زجاجية
 /// شفافة فعليًا (ultraThinMaterial) مع تدرج أبيض خفيف
 /// جدًا، بلا إطار وبلا حدود وبلا ظل. ليست شفافية كاملة
@@ -279,12 +280,13 @@ struct GlassWidgetBackground: ViewModifier {
 }
 extension View {
     func widgetBackground() -> some View { modifier(WidgetBackground()) }
-    /// خلفية ويدجت الشاشة الرئيسية: نسخ «شفاف» زجاجية بلا
-    /// إطار ولا أسود صلب، وبقية الويدجتات الداكنة كما هي.
-    /// (القفل له الإزالة الفارغة الرسمية أدناه، لا الزجاج.)
+    /// خلفية ويدجت الشاشة الرئيسية: «خلفية زجاجية» عند
+    /// تفعيلها في تحرير الويدجت، بلا إطار ولا أسود صلب،
+    /// وملغاةً الداكنة كما هي. (القفل له الإزالة الفارغة
+    /// الرسمية أدناه، لا الزجاج.)
     @ViewBuilder
-    func widgetBackground(transparent: Bool) -> some View {
-        if transparent {
+    func widgetBackground(glass: Bool) -> some View {
+        if glass {
             modifier(GlassWidgetBackground())
         } else {
             widgetBackground()
@@ -298,8 +300,10 @@ extension View {
     /// خلفية ويدجت كار بلاي: قابلة للإزالة حتى يعرضها كار بلاي
     /// بألوان كاملة وبدون خلفية كما توصي آبل (iOS 17+).
     @ViewBuilder
-    func carPlayWidgetBackground() -> some View {
-        if #available(iOSApplicationExtension 17.0, *) {
+    func carPlayWidgetBackground(glass: Bool = false) -> some View {
+        if glass {
+            modifier(GlassWidgetBackground())
+        } else if #available(iOSApplicationExtension 17.0, *) {
             // containerBackground وحده يجعل الخلفية قابلة
             // للإزالة افتراضيًا في كار بلاي/StandBy.
             self.containerBackground(WTheme.bg, for: .widget)
@@ -969,8 +973,9 @@ struct CarPlayWidgetView: View {
 @available(iOSApplicationExtension 17.0, *)
 struct PrayerSmallConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والعدّاد")
+    static var description = IntentDescription("لون الويدجت والخلفية الزجاجية وإظهار المدينة والطقس والتاريخ الهجري والعدّاد")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "خلفية زجاجية", default: false) var glassBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
@@ -978,6 +983,7 @@ struct PrayerSmallConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
+        c.glassBackground = glassBackground
         c.showCity = showCity; c.showWeather = showWeather
         c.showHijri = showHijri; c.showCountdown = showCountdown
         return c
@@ -987,8 +993,9 @@ struct PrayerSmallConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct CarPlayConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والعدّاد والشروق والمغرب")
+    static var description = IntentDescription("لون الويدجت والخلفية الزجاجية وإظهار المدينة والطقس والعدّاد والشروق والمغرب")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "خلفية زجاجية", default: false) var glassBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار العدّاد", default: true) var showCountdown: Bool
@@ -996,6 +1003,7 @@ struct CarPlayConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
+        c.glassBackground = glassBackground
         c.showCity = showCity; c.showWeather = showWeather
         c.showCountdown = showCountdown; c.showSunTimes = showSunTimes
         return c
@@ -1005,8 +1013,9 @@ struct CarPlayConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct TimesConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والإقامة والعدّاد")
+    static var description = IntentDescription("لون الويدجت والخلفية الزجاجية وإظهار المدينة والطقس والتاريخ الهجري والإقامة والعدّاد")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "خلفية زجاجية", default: false) var glassBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
@@ -1015,6 +1024,7 @@ struct TimesConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
+        c.glassBackground = glassBackground
         c.showCity = showCity; c.showWeather = showWeather
         c.showHijri = showHijri; c.showIqama = showIqama
         c.showCountdown = showCountdown
@@ -1025,12 +1035,14 @@ struct TimesConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct TasbihConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وإظهار التلميح")
+    static var description = IntentDescription("لون الويدجت والخلفية الزجاجية وإظهار التلميح")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "خلفية زجاجية", default: false) var glassBackground: Bool
     @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue; c.showHint = showHint
+        c.glassBackground = glassBackground
         return c
     }
 }
@@ -1038,26 +1050,29 @@ struct TasbihConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct IstighfarConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وإظهار التلميح وسهم الإعادة")
+    static var description = IntentDescription("لون الويدجت والخلفية الزجاجية وإظهار التلميح وسهم الإعادة")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "خلفية زجاجية", default: false) var glassBackground: Bool
     @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
     @Parameter(title: "إظهار سهم الإعادة", default: true) var showReset: Bool
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
+        c.glassBackground = glassBackground
         c.showHint = showHint; c.showReset = showReset
         return c
     }
 }
 
 
-/// نسخ الويدجتات الشفافة أصلًا: خلفيتها الشفافة ثابتة
-/// فيها داخليًا، بلا خيار لها في تحرير الويدجت (ألغاه عمر).
+/// نسخ الويدجتات الشفافة أصلًا: خيار «خلفية زجاجية» فيها
+/// يبدأ مفعّلًا في تحرير الويدجت، ويقدر المستخدم يلغيه.
 @available(iOSApplicationExtension 17.0, *)
 struct PrayerSmallTransparentConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والعدّاد")
+    static var description = IntentDescription("لون الويدجت والخلفية الزجاجية وإظهار المدينة والطقس والتاريخ الهجري والعدّاد")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "خلفية زجاجية", default: true) var glassBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
@@ -1065,7 +1080,7 @@ struct PrayerSmallTransparentConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = true
+        c.glassBackground = glassBackground
         c.showCity = showCity; c.showWeather = showWeather
         c.showHijri = showHijri; c.showCountdown = showCountdown
         return c
@@ -1075,8 +1090,9 @@ struct PrayerSmallTransparentConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct TimesTransparentConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وإظهار المدينة والطقس والتاريخ الهجري والإقامة والعدّاد")
+    static var description = IntentDescription("لون الويدجت والخلفية الزجاجية وإظهار المدينة والطقس والتاريخ الهجري والإقامة والعدّاد")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "خلفية زجاجية", default: true) var glassBackground: Bool
     @Parameter(title: "إظهار المدينة", default: true) var showCity: Bool
     @Parameter(title: "إظهار الطقس", default: true) var showWeather: Bool
     @Parameter(title: "إظهار التاريخ الهجري", default: true) var showHijri: Bool
@@ -1085,7 +1101,7 @@ struct TimesTransparentConfigIntent: WidgetConfigurationIntent {
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = true
+        c.glassBackground = glassBackground
         c.showCity = showCity; c.showWeather = showWeather
         c.showHijri = showHijri; c.showIqama = showIqama
         c.showCountdown = showCountdown
@@ -1096,13 +1112,14 @@ struct TimesTransparentConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct TasbihTransparentConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وإظهار التلميح")
+    static var description = IntentDescription("لون الويدجت والخلفية الزجاجية وإظهار التلميح")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "خلفية زجاجية", default: true) var glassBackground: Bool
     @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue; c.showHint = showHint
-        c.transparentBackground = true
+        c.glassBackground = glassBackground
         return c
     }
 }
@@ -1110,14 +1127,15 @@ struct TasbihTransparentConfigIntent: WidgetConfigurationIntent {
 @available(iOSApplicationExtension 17.0, *)
 struct IstighfarTransparentConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "تحرير الويدجت"
-    static var description = IntentDescription("لون الويدجت وإظهار التلميح وسهم الإعادة")
+    static var description = IntentDescription("لون الويدجت والخلفية الزجاجية وإظهار التلميح وسهم الإعادة")
     @Parameter(title: "اللون", default: .app) var color: WidgetColorChoice
+    @Parameter(title: "خلفية زجاجية", default: true) var glassBackground: Bool
     @Parameter(title: "إظهار التلميح", default: true) var showHint: Bool
     @Parameter(title: "إظهار سهم الإعادة", default: true) var showReset: Bool
     var config: WidgetConfig {
         var c = WidgetConfig()
         c.colorName = color.rawValue
-        c.transparentBackground = true
+        c.glassBackground = glassBackground
         c.showHint = showHint; c.showReset = showReset
         return c
     }
@@ -1203,11 +1221,11 @@ struct SmallWidget: Widget {
         AppIntentConfiguration(kind: "SmallPrayer",
                                intent: PrayerSmallConfigIntent.self,
                                provider: PrayerIntentProvider<PrayerSmallConfigIntent>()) { entry in
-            SmallWidgetView(entry: entry, transparent: entry.config.transparentBackground)
-                .widgetBackground(transparent: entry.config.transparentBackground)
+            SmallWidgetView(entry: entry, transparent: entry.config.glassBackground)
+                .widgetBackground(glass: entry.config.glassBackground)
         }
         .configurationDisplayName("الصلاة القادمة – صغير")
-        .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+        .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1218,11 +1236,11 @@ struct SmallTransparentWidget: Widget {
         AppIntentConfiguration(kind: "SmallPrayerTransparent",
                                intent: PrayerSmallTransparentConfigIntent.self,
                                provider: PrayerIntentProvider<PrayerSmallTransparentConfigIntent>()) { entry in
-            SmallWidgetView(entry: entry, transparent: entry.config.transparentBackground)
-                .widgetBackground(transparent: entry.config.transparentBackground)
+            SmallWidgetView(entry: entry, transparent: entry.config.glassBackground)
+                .widgetBackground(glass: entry.config.glassBackground)
         }
         .configurationDisplayName("الصلاة القادمة – شفاف")
-        .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+        .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1234,10 +1252,10 @@ struct CarPlayWidget: Widget {
                                intent: CarPlayConfigIntent.self,
                                provider: PrayerIntentProvider<CarPlayConfigIntent>()) { entry in
             CarPlayWidgetView(entry: entry)
-                .carPlayWidgetBackground()
+                .carPlayWidgetBackground(glass: entry.config.glassBackground)
         }
         .configurationDisplayName("الصلاة القادمة – كار بلاي")
-        .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+        .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall])
         .containerBackgroundRemovable(true)
     }
@@ -1247,11 +1265,11 @@ struct TimesWidget: Widget {
         AppIntentConfiguration(kind: "TodayTimes",
                                intent: TimesConfigIntent.self,
                                provider: PrayerIntentProvider<TimesConfigIntent>()) { entry in
-            TimesWidgetView(entry: entry, transparent: entry.config.transparentBackground)
-                .widgetBackground(transparent: entry.config.transparentBackground)
+            TimesWidgetView(entry: entry, transparent: entry.config.glassBackground)
+                .widgetBackground(glass: entry.config.glassBackground)
         }
         .configurationDisplayName("مواقيت اليوم")
-        .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
+        .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1262,11 +1280,11 @@ struct TimesTransparentWidget: Widget {
         AppIntentConfiguration(kind: "TodayTimesTransparent",
                                intent: TimesTransparentConfigIntent.self,
                                provider: PrayerIntentProvider<TimesTransparentConfigIntent>()) { entry in
-            TimesWidgetView(entry: entry, transparent: entry.config.transparentBackground)
-                .widgetBackground(transparent: entry.config.transparentBackground)
+            TimesWidgetView(entry: entry, transparent: entry.config.glassBackground)
+                .widgetBackground(glass: entry.config.glassBackground)
         }
         .configurationDisplayName("مواقيت اليوم – شفاف")
-        .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
+        .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1279,7 +1297,7 @@ struct TasbihWidget: Widget {
             TasbihEntryView(entry: entry)
         }
         .configurationDisplayName("المسبحة")
-        .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
+        .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
         .containerBackgroundRemovable(true)
     }
@@ -1296,7 +1314,7 @@ struct TasbihEntryView: View {
                 .transparentWidgetBackground()
         } else {
             TasbihWidgetView(entry: entry)
-                .widgetBackground(transparent: entry.config.transparentBackground)
+                .widgetBackground(glass: entry.config.glassBackground)
         }
     }
 }
@@ -1349,10 +1367,10 @@ struct TasbihTransparentWidget: Widget {
                                intent: TasbihTransparentConfigIntent.self,
                                provider: CounterIntentProvider<TasbihTransparentConfigIntent>()) { entry in
             TasbihWidgetView(entry: entry)
-                .widgetBackground(transparent: entry.config.transparentBackground)
+                .widgetBackground(glass: entry.config.glassBackground)
         }
         .configurationDisplayName("المسبحة – شفاف")
-        .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
+        .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1364,10 +1382,10 @@ struct IstighfarTransparentWidget: Widget {
                                intent: IstighfarTransparentConfigIntent.self,
                                provider: CounterIntentProvider<IstighfarTransparentConfigIntent>()) { entry in
             IstighfarWidgetView(entry: entry)
-                .widgetBackground(transparent: entry.config.transparentBackground)
+                .widgetBackground(glass: entry.config.glassBackground)
         }
         .configurationDisplayName("استغفر الله – شفاف")
-        .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
+        .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1380,7 +1398,7 @@ struct IstighfarWidget: Widget {
             IstighfarEntryView(entry: entry)
         }
         .configurationDisplayName("استغفر الله")
-        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
+        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1391,7 +1409,7 @@ struct IstighfarEntryView: View {
         // الشاشة الرئيسية فقط؛ شاشة القفل فيها المسبحة (استغفار)
         // حتى لا يتكرر الاستغفار في المنتقي.
         IstighfarWidgetView(entry: entry)
-            .widgetBackground(transparent: entry.config.transparentBackground)
+            .widgetBackground(glass: entry.config.glassBackground)
     }
 }
 struct LockWidget: Widget {
