@@ -68,7 +68,7 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                message: state.t("• دعم الآيباد والتابلت: شكل كبير يناسب الشاشة، والمصحف صفحات مثل الورقي\n• إصلاحات", "• iPad and tablet support: a large layout that fits the screen, with paper-like Mushaf pages\n• Fixes"),
+                message: state.t("• دعم الآيباد", "• iPad support"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",
