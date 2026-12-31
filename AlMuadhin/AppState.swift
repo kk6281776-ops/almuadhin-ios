@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 import WidgetKit
 
 /// إعدادات المستخدم — نفس خيارات أندرويد 1.46 قدر ما يسمح iOS.
@@ -124,10 +125,10 @@ final class AppState: ObservableObject {
         showGregorian = d.object(forKey: "showGregorian") as? Bool ?? true
         fullAdhan = d.bool(forKey: "fullAdhan")
         voice = d.string(forKey: "voice") ?? "salman"
-        adhanSound = d.object(forKey: "adhanSound") as? Bool ?? true
-        fajrAlarmEnabled = d.object(forKey: "fajrAlarm") as? Bool ?? true
+        adhanSound = d.object(forKey: "adhanSound") as? Bool ?? !isPadDevice
+        fajrAlarmEnabled = d.object(forKey: "fajrAlarm") as? Bool ?? false
         fajrAlarmMinutes = d.object(forKey: "fajrAlarmMin") as? Int ?? 5
-        silentReminderEnabled = d.object(forKey: "silentReminder") as? Bool ?? true
+        silentReminderEnabled = d.object(forKey: "silentReminder") as? Bool ?? !isPadDevice
         // نقل عدّاد التسبيح القديم للتخزين المشترك مرة واحدة حتى يعدّ الويدجت مع التطبيق
         let shared = SharedStore.defaults
         if shared.object(forKey: "tasbihCount") == nil, d.object(forKey: "tasbihCount") != nil {
