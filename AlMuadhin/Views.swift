@@ -236,7 +236,7 @@ struct HomeView: View {
                 // بطاقة وقت الضحى
                 if state.showDuha {
                 HStack(spacing: 12) {
-                    IconHolder(kind: "sun", size: isPadDevice ? 64 : 56)
+                    IconHolder(kind: "sun", size: 52)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(state.t("وقت الضحى", "Duha time"))
                             .font(.system(size: fs(20), weight: .bold)).foregroundColor(Theme.text)
@@ -247,7 +247,7 @@ struct HomeView: View {
                     }
                     Spacer()
                 }
-                .frame(minHeight: isPadDevice ? 92 : nil)
+                .frame(minHeight: isPadDevice ? 76 : nil)
                 .androidCard()
                 }
 
@@ -280,13 +280,13 @@ struct HomeView: View {
                     .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 2)
 
                 // شبكة المواقيت: آيفون عمودان كما أندرويد،
-                // والشاشات الكبيرة ثلاثة أعمدة متساوية تملأ
-                // العرض بدل بطاقتين ممتدتين بالعرض كله.
+                // والشاشات الكبيرة بطاقات صغيرة متساوية تملأ
+                // العرض (ستة بصف بالعرض، ثلاثة بالطول) بدل
+                // بطاقتين ضخمتين ممتدتين وفراغاتهما الكبيرة.
                 if isPadDevice {
                     LazyVGrid(columns: Array(
                         repeating: GridItem(.flexible(), spacing: 10),
-                        count: padColumns(width: geo.size.width,
-                                          minCard: 240, maxColumns: 3)),
+                        count: geo.size.width >= 1050 ? 6 : 3),
                               spacing: 10) {
                         ForEach(0..<6, id: \.self) { i in
                             prayerCard(i: i, times: times, highlighted: i == nextAdhan.index && nextAdhan.date < tomorrowTimes.dates[0])
@@ -358,7 +358,7 @@ struct HomeView: View {
     }
     private func homeMiniCard(icon: String, title: String, sub: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            IconHolder(kind: icon, size: isPadDevice ? 56 : 48)
+            IconHolder(kind: icon, size: 48)
             Text(title).font(.system(size: fs(18), weight: .bold)).foregroundColor(Theme.gold)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -369,7 +369,7 @@ struct HomeView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity,
-               minHeight: isPadDevice ? 138 * max(1, appFontScale) : nil,
+               minHeight: isPadDevice ? 112 * max(1, appFontScale) : nil,
                maxHeight: isPadDevice ? .infinity : nil,
                alignment: .topLeading)
         .padding(.horizontal, 12).padding(.vertical, 14)
@@ -386,22 +386,24 @@ struct HomeView: View {
         } label: {
         VStack(spacing: 2) {
             Text("\(prayerIcons[i]) \(state.prayerName(i))")
-                .font(.system(size: fs(19), weight: .bold))
+                .font(.system(size: fs(isPadDevice ? 15.5 : 19), weight: .bold))
                 .foregroundColor(highlighted ? Theme.inkOnGold : Theme.text)
+                .lineLimit(1).minimumScaleFactor(0.7)
             Text(fmtTime(times.dates[i], tz: state.timeZone, english: state.english))
-                .font(.system(size: fs(22), weight: .bold))
+                .font(.system(size: fs(isPadDevice ? 18 : 22), weight: .bold))
                 .foregroundColor(highlighted ? Theme.inkOnGold : Theme.text)
                 .lineLimit(1).minimumScaleFactor(0.6)
             Text(iqamaText(i: i, times: times))
-                .font(.system(size: fs(13)))
+                .font(.system(size: fs(isPadDevice ? 11.5 : 13)))
                 .foregroundColor(highlighted ? Theme.inkOnGold.opacity(0.85) : Theme.muted)
-                .frame(minHeight: 32, alignment: .top)
+                .frame(minHeight: isPadDevice ? 24 : 32, alignment: .top)
                 .multilineTextAlignment(.center)
+                .lineLimit(2).minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity,
-               minHeight: isPadDevice ? 126 * max(1, appFontScale) : nil,
-               maxHeight: isPadDevice ? .infinity : nil)
-        .padding(.horizontal, 6).padding(.vertical, 12)
+               minHeight: isPadDevice ? 92 * max(1, appFontScale) : nil,
+               maxHeight: isPadDevice ? 92 * max(1, appFontScale) : nil)
+        .padding(.horizontal, 6).padding(.vertical, isPadDevice ? 8 : 12)
         .background(highlighted
             ? AnyShapeStyle(LinearGradient(colors: [Theme.gold.opacity(0.96), Theme.goldDark],
                                            startPoint: .top, endPoint: .bottom))

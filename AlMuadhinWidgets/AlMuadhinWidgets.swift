@@ -12,33 +12,102 @@ struct Entry: TimelineEntry {
 }
 
 struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> Entry { make(Date()) }
+    /// معاينة ثابتة خفيفة: بلا قراءة تخزين وبلا حساب، حتى لا
+    /// تعلّق إضافة الويدجت على الشاشات الكبيرة.
+    func placeholder(in context: Context) -> Entry {
+        let now = Date()
+        return Entry(date: now, snapshot: WidgetSnapshot(),
+                     next: NextPrayer(index: 2, date: now.addingTimeInterval(3600),
+                                      isIqama: false),
+                     times: DayTimes(dates: Array(repeating: now, count: 6),
+                                     minutes: []),
+                     hijri: (1448, 0, 1), weather: nil)
+    }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        completion(make(Date()))
+        completion(make(Date(), context: makeContext()))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        // الطقس الصغير: جلب عند تحديث الويدجت إن قدم الكاش
-        // (30 دقيقة)، والفشل صامت ويُعرض الكاش أو يختفي.
-        let s = SharedStore.load()
-        Task {
-            await WeatherStore.refreshIfNeeded(lat: s.lat, lng: s.lng)
-            let now = Date()
-            var entries: [Entry] = []
-            // كل 5 دقائق لست ساعات حتى يتحرك العدّاد، ثم تحديث
-            for i in 0..<72 {
-                entries.append(make(now.addingTimeInterval(Double(i) * 300)))
+        // لا انتظار شبكة أبدًا قبل إرجاع الخط الزمني: كان جلب
+        // الطقس (حتى 10 ثوانٍ) يعلّق إضافة الويدجت، وكانت 72
+        // مدخلًا تعيد قراءة التخزين وحساب المواقيت 72 مرة.
+        // الآن: قراءة واحدة، حساب مواقيت اليوم/الغد مرة،
+        // ومداخل عند حدود الصلاة/الإقامة فقط، والعدّاد نفسه
+        // يتحرك بنص المؤقّت. الطقس من الكاش، وتحديثه في
+        // الخلفية ثم إعادة تحميل إن نجح فعلًا (بلا حلقة فشل).
+        let ctx = makeContext()
+        let now = Date()
+        var dates: [Date] = [now]
+        let horizon = now.addingTimeInterval(3 * 3600)
+        for dayOffset in [0, 86400] {
+            let times = ctx.times(on: now.addingTimeInterval(Double(dayOffset)))
+            for (order, idx) in PrayerCalc.prayers.enumerated() {
+                let adhan = times.dates[idx]
+                let iqama = adhan.addingTimeInterval(
+                    Double(ctx.snapshot.iqama[order]) * 60)
+                if adhan > now && adhan <= horizon { dates.append(adhan) }
+                if iqama > now && iqama <= horizon { dates.append(iqama) }
             }
-            completion(Timeline(entries: entries, policy: .atEnd))
+        }
+        dates = Array(Set(dates)).sorted()
+        let entries = dates.map { make($0, context: ctx) }
+        completion(Timeline(entries: entries,
+                            policy: .after(now.addingTimeInterval(30 * 60))))
+        if !WeatherStore.isFresh(lat: ctx.snapshot.lat, lng: ctx.snapshot.lng) {
+            let lat = ctx.snapshot.lat, lng = ctx.snapshot.lng
+            Task {
+                await WeatherStore.refreshIfNeeded(lat: lat, lng: lng)
+                if WeatherStore.isFresh(lat: lat, lng: lng) {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+            }
         }
     }
-    private func make(_ date: Date) -> Entry {
+
+    /// سياق واحد لكل خط زمني: لقطة وطقس مقروءان مرة، ومواقيت
+    /// كل يوم محسوبة مرة ومخزّنة، بدل إعادة كل شيء لكل مدخل.
+    private final class ContextBox {
+        let snapshot: WidgetSnapshot
+        let weather: WeatherInfo?
+        private var cache: [Date: DayTimes] = [:]
+        init(snapshot: WidgetSnapshot, weather: WeatherInfo?) {
+            self.snapshot = snapshot
+            self.weather = weather
+        }
+        func times(on day: Date) -> DayTimes {
+            let tz = TimeZone(identifier: snapshot.timeZoneID) ?? .current
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = tz
+            let key = cal.startOfDay(for: day)
+            if let hit = cache[key] { return hit }
+            let computed = DayTimes.compute(snapshot: snapshot, on: day)
+            cache[key] = computed
+            return computed
+        }
+    }
+    private func makeContext() -> ContextBox {
         let s = SharedStore.load()
+        return ContextBox(snapshot: s,
+                          weather: WeatherStore.displayable(lat: s.lat, lng: s.lng))
+    }
+    private func make(_ date: Date, context ctx: ContextBox) -> Entry {
+        let s = ctx.snapshot
         let tz = TimeZone(identifier: s.timeZoneID) ?? .current
-        return Entry(date: date, snapshot: s,
-                     next: NextPrayer.current(snapshot: s, now: date),
-                     times: DayTimes.compute(snapshot: s, on: date),
+        let today = ctx.times(on: date)
+        var next: NextPrayer? = nil
+        for (order, idx) in PrayerCalc.prayers.enumerated() {
+            let t = today.dates[idx]
+            let iqamaDate = t.addingTimeInterval(Double(s.iqama[order]) * 60)
+            if date < t { next = NextPrayer(index: idx, date: t, isIqama: false); break }
+            if date < iqamaDate {
+                next = NextPrayer(index: idx, date: iqamaDate, isIqama: true); break
+            }
+        }
+        if next == nil {
+            let tomorrow = ctx.times(on: date.addingTimeInterval(86400))
+            next = NextPrayer(index: 0, date: tomorrow.dates[0], isIqama: false)
+        }
+        return Entry(date: date, snapshot: s, next: next!, times: today,
                      hijri: Hijri.from(date: date, timeZone: tz, adjust: s.hijriAdjust),
-                     weather: WeatherStore.displayable(lat: s.lat, lng: s.lng))
+                     weather: ctx.weather)
     }
 }
 
@@ -145,124 +214,150 @@ func wGregorian(_ e: Entry) -> String {
 let prayerEmoji = ["🌅", "🌤️", "☀️", "🌇", "🌆", "🌙"]
 
 // الويدجت الصغير: يوم وميلادي بجانبه/هجري/صلاة جاية ووقت وأيقونة/عدّاد/مدينة
+// الخطوط والمسافات تتناسب مع حجم الويدجت الفعلي (آيباد أكبر
+// من آيفون) وتتوزع على الارتفاع كله بدل فراغ ميت أسفله.
 struct SmallWidgetView: View {
     let entry: Entry
     var body: some View {
-        let accent = WTheme.accent(entry.snapshot)
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(wWeekday(entry)).font(.caption.bold()).foregroundColor(accent)
-                Text(wGregorian(entry)).font(.caption2).foregroundColor(WTheme.muted)
-            }
-            .lineLimit(1).minimumScaleFactor(0.7)
-            Text(wHijri(entry)).font(.caption2).foregroundColor(WTheme.muted)
-            HStack(spacing: 4) {
-                Text(prayerEmoji[entry.next.index])
-                Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
-                    .font(.subheadline.bold()).foregroundColor(WTheme.text)
+        GeometryReader { geo in
+            let s = min(1.55, max(0.92, min(geo.size.width, geo.size.height) / 140))
+            let accent = WTheme.accent(entry.snapshot)
+            VStack(alignment: .leading, spacing: 3 * s) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(wWeekday(entry))
+                        .font(.system(size: 14 * s, weight: .bold)).foregroundColor(accent)
+                    Text(wGregorian(entry))
+                        .font(.system(size: 11.5 * s)).foregroundColor(WTheme.muted)
+                }
+                .lineLimit(1).minimumScaleFactor(0.7)
+                Text(wHijri(entry))
+                    .font(.system(size: 11.5 * s)).foregroundColor(WTheme.muted)
                     .lineLimit(1).minimumScaleFactor(0.7)
-            }
-            Text(entry.next.date, style: .timer)
-                .font(.headline.bold().monospacedDigit()).foregroundColor(accent)
-            HStack(spacing: 4) {
-                Text("📍 \(entry.snapshot.city)").font(.caption2)
-                    .foregroundColor(WTheme.muted).lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer(minLength: 2)
-                if let w = entry.weather {
-                    Text(w.text(english: entry.snapshot.english))
-                        .font(.caption2.bold()).foregroundColor(WTheme.text)
-                        .lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+                HStack(spacing: 4) {
+                    Text(prayerEmoji[entry.next.index])
+                        .font(.system(size: 17 * s))
+                    Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
+                        .font(.system(size: 17 * s, weight: .bold))
+                        .foregroundColor(WTheme.text)
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                }
+                Text(entry.next.date, style: .timer)
+                    .font(.system(size: 23 * s, weight: .bold).monospacedDigit())
+                    .foregroundColor(accent)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                Spacer(minLength: 0)
+                HStack(spacing: 4) {
+                    Text("📍 \(entry.snapshot.city)")
+                        .font(.system(size: 11.5 * s))
+                        .foregroundColor(WTheme.muted).lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                    Spacer(minLength: 2)
+                    if let w = entry.weather {
+                        Text(w.text(english: entry.snapshot.english))
+                            .font(.system(size: 11.5 * s, weight: .bold))
+                            .foregroundColor(WTheme.text)
+                            .lineLimit(1).minimumScaleFactor(0.55)
+                    }
                 }
             }
+            .frame(width: geo.size.width, height: geo.size.height,
+                   alignment: .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-// ويدجت مواقيت اليوم: بطاقات كما أندرويد، والقادمة بالذهبي،
-// مضغوطة حتى لا تُقص في أي حجم (الوسط عمودان، الكبير عمود واحد)
+// ويدجت مواقيت اليوم: بطاقات كما أندرويد، والقادمة بالذهبي.
+// البطاقات تتمدد بالتساوي لتملأ ارتفاع الويدجت كله في كل
+// حجم (متوسط/كبير، آيفون/آيباد) والخطوط تتناسب مع الحجم،
+// بدل بطاقات صغيرة وفراغ ميت كبير في الويدجت الكبير.
 struct TimesWidgetView: View {
     let entry: Entry
     @Environment(\.widgetFamily) private var family
     var body: some View {
-        let accent = WTheme.accent(entry.snapshot)
-        let large = family == .systemLarge
-        VStack(spacing: large ? 5 : 4) {
-            HStack(spacing: 4) {
-                Text("📍 \(entry.snapshot.city)")
-                    .font(large ? .headline : .caption.bold())
-                    .foregroundColor(WTheme.text).lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer(minLength: 2)
-                if let w = entry.weather {
-                    // الكبير بالوصف، والمتوسط أيقونة ودرجة فقط حتى لا يزدحم
-                    Text(w.text(english: entry.snapshot.english, withDesc: large))
-                        .font(large ? .subheadline.bold() : .caption.bold())
-                        .foregroundColor(WTheme.text)
-                        .lineLimit(1).minimumScaleFactor(0.6)
+        GeometryReader { geo in
+            let large = family == .systemLarge
+            let s = large
+                ? min(1.45, max(0.95, min(geo.size.width / 330, geo.size.height / 320)))
+                : min(1.35, max(0.92, min(geo.size.width / 330, geo.size.height / 140)))
+            let accent = WTheme.accent(entry.snapshot)
+            VStack(spacing: 6 * s) {
+                HStack(spacing: 4) {
+                    Text("📍 \(entry.snapshot.city)")
+                        .font(.system(size: (large ? 17 : 13) * s, weight: .bold))
+                        .foregroundColor(WTheme.text).lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                    Spacer(minLength: 2)
+                    if let w = entry.weather {
+                        Text(w.text(english: entry.snapshot.english, withDesc: large))
+                            .font(.system(size: (large ? 15 : 13) * s, weight: .bold))
+                            .foregroundColor(WTheme.text)
+                            .lineLimit(1).minimumScaleFactor(0.55)
+                    }
+                    Spacer(minLength: 2)
+                    Text(wHijri(entry))
+                        .font(.system(size: 12 * s)).foregroundColor(accent)
+                        .lineLimit(1).minimumScaleFactor(0.65)
                 }
-                Spacer(minLength: 2)
-                Text(wHijri(entry)).font(.caption2).foregroundColor(accent)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-            }
-            if large {
-                ForEach(PrayerCalc.prayers, id: \.self) { i in
-                    card(i, accent, large: true)
-                }
-            } else {
-                ForEach([0, 2, 4], id: \.self) { i in
-                    HStack(spacing: 6) {
-                        card(i, accent, large: false)
-                        card(i + 1, accent, large: false)
+                if large {
+                    ForEach(PrayerCalc.prayers, id: \.self) { i in
+                        card(i, accent, large: true, scale: s)
+                    }
+                } else {
+                    ForEach([0, 2, 4], id: \.self) { i in
+                        HStack(spacing: 6 * s) {
+                            card(i, accent, large: false, scale: s)
+                            card(i + 1, accent, large: false, scale: s)
+                        }
+                        .frame(maxHeight: .infinity)
                     }
                 }
+                HStack {
+                    Text(entry.next.isIqama
+                         ? (entry.snapshot.english ? "Iqama \(wName(entry))" : "إقامة \(wName(entry))")
+                         : (entry.snapshot.english ? "Adhan \(wName(entry))" : "أذان \(wName(entry))"))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer()
+                    Text(entry.next.date, style: .timer).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .font(.system(size: (large ? 18 : 14) * s, weight: .bold))
+                .foregroundColor(WTheme.inkOnGold)
+                .padding(.horizontal, 12 * s).padding(.vertical, 8 * s)
+                .background(accent).cornerRadius(12)
             }
-            HStack {
-                Text(entry.next.isIqama
-                     ? (entry.snapshot.english ? "Iqama \(wName(entry))" : "إقامة \(wName(entry))")
-                     : (entry.snapshot.english ? "Adhan \(wName(entry))" : "أذان \(wName(entry))"))
-                    .lineLimit(1)
-                Spacer()
-                Text(entry.next.date, style: .timer).monospacedDigit()
-            }
-            .font(large ? .headline : .caption.bold())
-            .foregroundColor(WTheme.inkOnGold)
-            .padding(.horizontal, 10).padding(.vertical, large ? 6 : 3)
-            .background(accent).cornerRadius(12)
+            .frame(width: geo.size.width, height: geo.size.height)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     @ViewBuilder
-    private func card(_ i: Int, _ accent: Color, large: Bool) -> some View {
+    private func card(_ i: Int, _ accent: Color, large: Bool, scale s: CGFloat) -> some View {
         let isNext = i == entry.next.index
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             Text("\(prayerEmoji[i]) \(entry.snapshot.english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i])")
                 .fontWeight(isNext ? .bold : .regular)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .lineLimit(1).minimumScaleFactor(0.65)
             Spacer(minLength: 2)
             if isNext && large {
                 Text(entry.next.isIqama
                      ? (entry.snapshot.english ? "Iqama" : "إقامة")
                      : (entry.snapshot.english ? "Next" : "القادمة"))
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .font(.system(size: 12 * s, weight: .bold))
+                    .padding(.horizontal, 8 * s).padding(.vertical, 3 * s)
                     .background(accent).foregroundColor(WTheme.inkOnGold)
                     .cornerRadius(8)
             }
             Text(wTime(entry.times.dates[i], entry.snapshot)).monospacedDigit()
                 .fontWeight(isNext ? .bold : .regular)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .lineLimit(1).minimumScaleFactor(0.65)
         }
-        .font(large ? .headline : .caption)
+        .font(.system(size: (large ? 19 : 14) * s))
         .foregroundColor(isNext ? accent : WTheme.text)
-        .padding(.horizontal, large ? 10 : 7)
-        .padding(.vertical, large ? 5 : 4)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 11 * s)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(isNext ? WTheme.soft : WTheme.card)
-        .overlay(RoundedRectangle(cornerRadius: 10)
+        .overlay(RoundedRectangle(cornerRadius: 12)
             .stroke(isNext ? accent : WTheme.stroke, lineWidth: 1))
-        .cornerRadius(10)
+        .cornerRadius(12)
     }
 }
 
@@ -291,31 +386,37 @@ struct TasbihWidgetView: View {
         }
     }
     private var content: some View {
-        let accent = WTheme.accent(entry.snapshot)
-        let stage = min(entry.snapshot.tasbihStage, 3)
-        let target = stage == 3 ? 1 : 33
-        return VStack(spacing: 2) {
-            if family != .accessoryCircular {
-                Text("📿").font(.headline)
+        GeometryReader { geo in
+            let s = family == .accessoryCircular ? 1
+                : min(1.55, max(0.92, min(geo.size.width, geo.size.height) / 140))
+            let accent = WTheme.accent(entry.snapshot)
+            let stage = min(entry.snapshot.tasbihStage, 3)
+            let target = stage == 3 ? 1 : 33
+            VStack(spacing: 3 * s) {
+                if family != .accessoryCircular {
+                    Text("📿").font(.system(size: 20 * s))
+                }
+                Text(phrases[stage])
+                    .font(family == .accessoryCircular
+                          ? .system(size: 14, weight: .bold)
+                          : .system(size: 19 * s, weight: .bold))
+                    .foregroundColor(accent).lineLimit(1)
+                    .minimumScaleFactor(family == .accessoryCircular ? 0.55 : 0.65)
+                Text("\(entry.snapshot.tasbihCount)")
+                    .font(.system(size: family == .accessoryCircular ? 28 : 42 * s,
+                                  weight: .bold, design: .rounded))
+                    .foregroundColor(WTheme.text)
+                    .lineLimit(1).minimumScaleFactor(0.45)
+                if family != .accessoryCircular {
+                    Text(entry.snapshot.english ? "of \(target) • tap to count"
+                                                : "من \(target) • اضغط للتسبيح")
+                        .font(.system(size: 12 * s)).foregroundColor(WTheme.muted)
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                }
             }
-            Text(phrases[stage])
-                .font(family == .accessoryCircular
-                      ? .system(size: 14, weight: .bold) : .headline)
-                .foregroundColor(accent).lineLimit(1)
-                .minimumScaleFactor(family == .accessoryCircular ? 0.55 : 0.7)
-            Text("\(entry.snapshot.tasbihCount)")
-                .font(.system(size: family == .accessoryCircular ? 28 : 34,
-                              weight: .bold, design: .rounded))
-                .foregroundColor(WTheme.text)
-                .lineLimit(1).minimumScaleFactor(0.5)
-            if family != .accessoryCircular {
-                Text(entry.snapshot.english ? "of \(target) • tap to count"
-                                            : "من \(target) • اضغط للتسبيح")
-                    .font(.caption2).foregroundColor(WTheme.muted)
-            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
     }
 }
 
@@ -368,23 +469,26 @@ struct IstighfarWidgetView: View {
         }
     }
     private var content: some View {
-        let accent = WTheme.accent(entry.snapshot)
-        return VStack(spacing: 2) {
-            Text("📿").font(.headline)
-            Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
-                .font(.headline).foregroundColor(accent)
-                .lineLimit(1).minimumScaleFactor(0.7)
-            Text("\(entry.snapshot.istighfarCount)")
-                .font(.system(size: 34, weight: .bold, design: .rounded))
-                .foregroundColor(WTheme.text)
-                .lineLimit(1).minimumScaleFactor(0.5)
-            Text(entry.snapshot.english ? "tap to count • no limit"
-                                        : "اضغط للعدّ • بدون حد")
-                .font(.caption2).foregroundColor(WTheme.muted)
-                .lineLimit(1).minimumScaleFactor(0.7)
+        GeometryReader { geo in
+            let s = min(1.55, max(0.92, min(geo.size.width, geo.size.height) / 140))
+            let accent = WTheme.accent(entry.snapshot)
+            VStack(spacing: 3 * s) {
+                Text("📿").font(.system(size: 20 * s))
+                Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
+                    .font(.system(size: 19 * s, weight: .bold)).foregroundColor(accent)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                Text("\(entry.snapshot.istighfarCount)")
+                    .font(.system(size: 42 * s, weight: .bold, design: .rounded))
+                    .foregroundColor(WTheme.text)
+                    .lineLimit(1).minimumScaleFactor(0.45)
+                Text(entry.snapshot.english ? "tap to count • no limit"
+                                            : "اضغط للعدّ • بدون حد")
+                    .font(.system(size: 12 * s)).foregroundColor(WTheme.muted)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
     }
 }
 
