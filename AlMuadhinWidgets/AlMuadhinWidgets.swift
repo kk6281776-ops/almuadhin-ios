@@ -829,33 +829,59 @@ struct IstighfarWidgetView: View {
     }
 }
 
-// ويدجتات شاشة القفل: صلاة جاية/وقت/عدّاد/هجري، بخطوط
-// تتناسب مع حجم العائلة الفعلي وتملأ مساحتها بتناسق.
+// ويدجتات شاشة القفل: أيقونة التطبيق نفسها تظهر فيها
+// (طلب عمر) بنفس طريقة الويدجت، صغيرة مدوّرة الزوايا
+// بجانب النصوص دون مزاحمتها أو قصّها، مع صلاة جاية/وقت/
+// عدّاد/هجري بخطوط تتناسب مع حجم العائلة الفعلي.
+struct LockAppIcon: View {
+    let size: CGFloat
+    var body: some View {
+        let image = Image("AppIconMark")
+            .resizable()
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.24,
+                                        style: .continuous))
+            .accessibilityHidden(true)
+        // شاشة القفل تلوّن الويدجتات عادة بلون واحد؛ من
+        // iOS 18 نطلب إبقاء أيقونة التطبيق بألوانها كاملة
+        // حتى تظهر كما هي، وقبلها يعرضها النظام ملوّنة.
+        if #available(iOSApplicationExtension 18.0, *) {
+            image.widgetAccentedRenderingMode(.fullColor)
+        } else {
+            image
+        }
+    }
+}
 struct LockRectView: View {
     let entry: Entry
     var body: some View {
         GeometryReader { geo in
             let s = min(1.7, max(0.85, geo.size.height / 72))
-            VStack(alignment: .leading, spacing: 3 * s) {
-                HStack(spacing: 4 * s) {
-                    Image(systemName: entry.next.index >= 4 ? "moon.fill" : "sun.max.fill")
-                        .font(.system(size: 16 * s, weight: .bold))
-                    Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
-                        .font(.system(size: 17 * s, weight: .bold))
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                }
-                HStack(spacing: 6 * s) {
-                    if entry.config.showCountdown {
-                        Text(entry.next.date, style: .timer)
-                            .font(.system(size: 16 * s, weight: .bold).monospacedDigit())
-                            .lineLimit(1).minimumScaleFactor(0.7)
+            HStack(spacing: 7 * s) {
+                LockAppIcon(size: min(42 * s, geo.size.height * 0.58))
+                VStack(alignment: .leading, spacing: 3 * s) {
+                    HStack(spacing: 4 * s) {
+                        Image(systemName: entry.next.index >= 4 ? "moon.fill" : "sun.max.fill")
+                            .font(.system(size: 15 * s, weight: .bold))
+                        Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
+                            .font(.system(size: 16.5 * s, weight: .bold))
+                            .lineLimit(1).minimumScaleFactor(0.65)
                     }
-                    if entry.config.showHijri {
-                        Text(wHijri(entry))
-                            .font(.system(size: 13 * s))
-                            .lineLimit(1).minimumScaleFactor(0.7)
+                    HStack(spacing: 6 * s) {
+                        if entry.config.showCountdown {
+                            Text(entry.next.date, style: .timer)
+                                .font(.system(size: 15.5 * s, weight: .bold).monospacedDigit())
+                                .lineLimit(1).minimumScaleFactor(0.65)
+                        }
+                        if entry.config.showHijri {
+                            Text(wHijri(entry))
+                                .font(.system(size: 12.5 * s))
+                                .lineLimit(1).minimumScaleFactor(0.65)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(width: geo.size.width, height: geo.size.height,
                    alignment: .leading)
@@ -869,13 +895,12 @@ struct LockCircleView: View {
         GeometryReader { geo in
             let m = min(geo.size.width, geo.size.height)
             VStack(spacing: m * 0.02) {
-                Image(systemName: entry.next.index >= 4 ? "moon.fill" : "sun.max.fill")
-                    .font(.system(size: m * 0.24, weight: .bold))
+                LockAppIcon(size: m * 0.30)
                 Text(wTime(entry.next.date, entry.snapshot))
-                    .font(.system(size: m * 0.25, weight: .bold).monospacedDigit())
+                    .font(.system(size: m * 0.23, weight: .bold).monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(wName(entry))
-                    .font(.system(size: m * 0.20, weight: .semibold))
+                    .font(.system(size: m * 0.19, weight: .semibold))
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -886,11 +911,14 @@ struct LockCircleView: View {
 struct LockInlineView: View {
     let entry: Entry
     var body: some View {
-        Text(entry.config.showHijri
-             ? "\(wName(entry)) \(wTime(entry.next.date, entry.snapshot)) • \(wHijri(entry))"
-             : "\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
-            .font(.system(size: 15, weight: .semibold))
-            .lineLimit(1).minimumScaleFactor(0.7)
+        HStack(spacing: 4) {
+            LockAppIcon(size: 15)
+            Text(entry.config.showHijri
+                 ? "\(wName(entry)) \(wTime(entry.next.date, entry.snapshot)) • \(wHijri(entry))"
+                 : "\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
     }
 }
 
@@ -1342,14 +1370,17 @@ struct LockIstighfarView: View {
         // للأرقام الكبيرة حتى لا يُقص شيء.
         GeometryReader { geo in
             let m = min(geo.size.width, geo.size.height)
-            VStack(spacing: m * 0.02) {
+            VStack(spacing: m * 0.015) {
+                // أيقونة التطبيق صغيرة أعلى العدّاد (طلب عمر)
+                // دون مزاحمة النص أو العدد.
+                LockAppIcon(size: m * 0.17)
                 Text(entry.snapshot.english ? "Astaghfirullah" : "استغفر الله")
-                    .font(.system(size: m * 0.23, weight: .bold))
+                    .font(.system(size: m * 0.20, weight: .bold))
                     .foregroundColor(entry.config.accent(entry.snapshot))
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .allowsTightening(true)
                 Text("\(entry.snapshot.istighfarCount)")
-                    .font(.system(size: m * 0.52, weight: .bold, design: .rounded))
+                    .font(.system(size: m * 0.44, weight: .bold, design: .rounded))
                     .foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.3)
                     .allowsTightening(true)
