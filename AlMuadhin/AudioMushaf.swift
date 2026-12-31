@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import AVFoundation
 import MediaPlayer
 import Combine
@@ -70,6 +71,73 @@ final class AudioMushafPlayer: ObservableObject {
     /// الفجوة، والصوت يخفت في آخره فلا يُقطع آخر الآية فجأة.
     private var singleAyaStop: Double?
     private var playGeneration = 0
+    /// خيط خلفي لمراقب الحد ومؤقّت الوقوف: مراقبو الخيط الرئيسي
+    /// قد يتأخرون، والوقوف عند آخر الآية لازم يكون فوريًا.
+    private let observerQueue = DispatchQueue(label: "almuadhin.audio.stop")
+    private var stopWork: DispatchWorkItem?
+    private var backgroundObserver: NSObjectProtocol?
+    private var lastEnglish = false
+
+    init() {
+        // الآية المضغوطة لا تشتغل بالخلفية أبدًا: الخروج من
+        // التطبيق يوقفها فورًا. السورة الكاملة من قائمة السور
+        // وحدها تكمل في الخلفية كما هي.
+        backgroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.pauseSingleAyaForBackground() }
+        }
+    }
+
+    private func pauseSingleAyaForBackground() {
+        guard singleAyaStop != nil, isPlaying else { return }
+        stopWork?.cancel(); stopWork = nil
+        player?.pause()
+        isPlaying = false
+        updateNowPlaying(english: lastEnglish)
+    }
+
+    /// حد نهاية تشغيل على مستوى النظام نفسه: المشغّل يقف عند
+    /// وقت الوقوف ولو تأخر أي مراقب، فلا يُسمع حرف من التالية.
+    private func applyForwardEndTime() {
+        if let stop = singleAyaStop {
+            // لا يُضبط والموضع بعده أصلًا (إعادة آية منتهية)
+            if let player, player.currentTime().seconds < stop {
+                player.currentItem?.forwardPlaybackEndTime =
+                    CMTime(seconds: stop, preferredTimescale: 600)
+            }
+        } else {
+            player?.currentItem?.forwardPlaybackEndTime = .invalid
+        }
+    }
+
+    /// مؤقّت احتياطي على خيط خلفي يفحص وقت الوسائط الفعلي،
+    /// فلا يقطع الآية لو توقف البث لحظة للتحميل.
+    private func scheduleStopTimer(english: Bool) {
+        stopWork?.cancel(); stopWork = nil
+        guard let player, let stop = singleAyaStop, isPlaying else { return }
+        let generation = playGeneration
+        let remaining = max(0.01, stop - player.currentTime().seconds)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if player.currentTime().seconds >= stop - 0.03 {
+                player.volume = 0
+                player.pause()
+                Task { @MainActor in
+                    guard generation == self.playGeneration,
+                          self.singleAyaStop == stop else { return }
+                    self.finishSingleAya(english: english)
+                }
+            } else {
+                Task { @MainActor in
+                    guard generation == self.playGeneration else { return }
+                    self.scheduleStopTimer(english: english)
+                }
+            }
+        }
+        stopWork = work
+        observerQueue.asyncAfter(deadline: .now() + remaining, execute: work)
+    }
     private var statusCancellable: AnyCancellable?
     private var endObserver: NSObjectProtocol?
     private var remoteReady = false
@@ -106,6 +174,7 @@ final class AudioMushafPlayer: ObservableObject {
     /// ولا انتقال تلقائي لسورة تالية عند الانتهاء.
     func play(sura: Int, fromAya: Int? = nil, english: Bool) {
         guard (1...114).contains(sura) else { return }
+        lastEnglish = english
         if sura == currentSura, player != nil, fromAya == nil {
             toggle(english: english)
             return
@@ -118,6 +187,12 @@ final class AudioMushafPlayer: ObservableObject {
             let base = serverBase
             let fetched = await fetchTimings(sura: sura)
             guard generation == playGeneration else { return }
+            if fromAya != nil,
+               UIApplication.shared.applicationState != .active {
+                // خرج من التطبيق قبل بدء الآية: لا تشتغل بالخلفية
+                isLoading = false
+                return
+            }
             guard let url = URL(string: base + String(format: "%03d.mp3", sura)) else {
                 isLoading = false
                 errorText = english
@@ -145,7 +220,7 @@ final class AudioMushafPlayer: ObservableObject {
                     .map(\.start).min()
                 let boundary = min(hit.end, nextStart ?? hit.end)
                 let gap = (nextStart ?? hit.end) - hit.end
-                let margin = gap >= 0.4 ? 0.05 : (gap >= 0.15 ? 0.18 : 0.32)
+                let margin = gap >= 0.4 ? 0.03 : (gap >= 0.15 ? 0.12 : 0.28)
                 singleAyaStop = max(hit.start + 0.1, boundary - margin)
             } else {
                 // من قائمة المصحف الصوتي: السورة كاملة
@@ -161,18 +236,20 @@ final class AudioMushafPlayer: ObservableObject {
                                   toleranceBefore: .zero, toleranceAfter: .zero)
                 guard generation == playGeneration else { return }
                 installBoundaryObserver(english: english)
+                applyForwardEndTime()
                 player.volume = 1
                 player.play()
                 isPlaying = true
+                scheduleStopTimer(english: english)
                 updateNowPlaying(english: english)
                 return
             }
-            start(url: url, sura: sura, english: english, startAt: startAt)
+            start(url: url, sura: sura, english: english, startAt: startAt, generation: generation)
             currentAya = fromAya ?? 0
         }
     }
 
-    private func start(url: URL, sura: Int, english: Bool, startAt: Double = 0) {
+    private func start(url: URL, sura: Int, english: Bool, startAt: Double = 0, generation: Int) {
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default)
@@ -207,7 +284,7 @@ final class AudioMushafPlayer: ObservableObject {
                 }
             }
         timeObserver = newPlayer.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.02, preferredTimescale: 600),
+            forInterval: CMTime(seconds: 0.01, preferredTimescale: 600),
             queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -223,8 +300,8 @@ final class AudioMushafPlayer: ObservableObject {
                     // خفوت قصير قبل الوقوف حتى لا يتسرب أول
                     // الآية التالية مع تأخر تنفيذ الإيقاف
                     let remaining = stop - now
-                    self.player?.volume = remaining < 0.18
-                        ? max(0, Float(remaining / 0.18)) : 1
+                    self.player?.volume = remaining < 0.12
+                        ? max(0, Float(remaining / 0.12)) : 1
                     if now >= stop {
                         self.finishSingleAya(english: english)
                         return
@@ -242,6 +319,11 @@ final class AudioMushafPlayer: ObservableObject {
             forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                if self.singleAyaEnd != nil {
+                    // وصل حد نهاية الآية الواحدة: وقوف عندها فقط
+                    self.finishSingleAya(english: english)
+                    return
+                }
                 // ينتهي ولا يبدأ شيء وحده؛ التالي بضغط المستخدم
                 self.isPlaying = false
                 self.position = 0
@@ -254,18 +336,42 @@ final class AudioMushafPlayer: ObservableObject {
         }
         setupRemoteCommands(english: english)
         installBoundaryObserver(english: english)
+        applyForwardEndTime()
         if startAt > 0 {
-            newPlayer.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
+            // لا يبدأ الصوت إلا بعد اكتمال القفز لبداية الآية،
+            // فلا يُسمع شيء من قبلها
             position = startAt
+            isPlaying = true
+            newPlayer.seek(to: CMTime(seconds: startAt, preferredTimescale: 600),
+                           toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, generation == self.playGeneration,
+                          self.player === newPlayer else { return }
+                    if self.singleAyaStop != nil,
+                       UIApplication.shared.applicationState != .active {
+                        self.isPlaying = false
+                        return
+                    }
+                    newPlayer.volume = 1
+                    newPlayer.play()
+                    self.isPlaying = true
+                    self.scheduleStopTimer(english: english)
+                    self.updateNowPlaying(english: english)
+                }
+            }
+        } else {
+            newPlayer.play()
+            isPlaying = true
+            scheduleStopTimer(english: english)
         }
-        newPlayer.play()
-        isPlaying = true
         updateNowPlaying(english: english)
     }
 
     func toggle(english: Bool) {
         guard let player else { return }
+        lastEnglish = english
         if isPlaying {
+            stopWork?.cancel(); stopWork = nil
             player.pause()
             isPlaying = false
         } else {
@@ -273,21 +379,42 @@ final class AudioMushafPlayer: ObservableObject {
             if let start = singleAyaStart, let end = singleAyaEnd,
                position >= end - 0.05 {
                 // انتهت الآية ووقفت: التشغيل يعيدها من أولها
-                // ولا يكمل للآية التالية
-                player.seek(to: CMTime(seconds: start, preferredTimescale: 600),
-                            toleranceBefore: .zero, toleranceAfter: .zero,
-                            completionHandler: { _ in })
+                // ولا يكمل للآية التالية، ولا يبدأ قبل اكتمال القفز
                 position = start
+                let generation = playGeneration
+                player.seek(to: CMTime(seconds: start, preferredTimescale: 600),
+                            toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+                    Task { @MainActor in
+                        guard let self, generation == self.playGeneration,
+                              self.player === player else { return }
+                        if self.singleAyaStop != nil,
+                           UIApplication.shared.applicationState != .active {
+                            self.isPlaying = false
+                            return
+                        }
+                        self.applyForwardEndTime()
+                        player.volume = 1
+                        player.play()
+                        self.isPlaying = true
+                        self.scheduleStopTimer(english: english)
+                        self.updateNowPlaying(english: english)
+                    }
+                }
+                isPlaying = true
+            } else {
+                applyForwardEndTime()
+                player.volume = 1
+                player.play()
+                isPlaying = true
+                scheduleStopTimer(english: english)
             }
-            player.volume = 1
-            player.play()
-            isPlaying = true
         }
         updateNowPlaying(english: english)
     }
 
     func stop(english: Bool) {
         playGeneration += 1
+        stopWork?.cancel(); stopWork = nil
         player?.pause()
         player = nil
         stopObservers()
@@ -323,6 +450,8 @@ final class AudioMushafPlayer: ObservableObject {
         player.volume = 1
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
         position = target
+        applyForwardEndTime()
+        if isPlaying { scheduleStopTimer(english: lastEnglish) }
     }
 
     /// وقوف دقيق عند وقت الوقوف (قبل نهاية الآية بهامش أمان)،
@@ -334,11 +463,16 @@ final class AudioMushafPlayer: ObservableObject {
         }
         boundaryObserver = nil
         guard let player, let stop = singleAyaStop else { return }
+        let generation = playGeneration
         boundaryObserver = player.addBoundaryTimeObserver(
             forTimes: [NSValue(time: CMTime(seconds: stop, preferredTimescale: 600))],
-            queue: .main) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.isPlaying,
+            queue: observerQueue) { [weak self, weak player] in
+            // الإيقاف نفسه فورًا على هذا الخيط، وحالة الواجهة بعده
+            guard let player else { return }
+            player.volume = 0
+            player.pause()
+            Task { @MainActor in
+                guard let self, generation == self.playGeneration,
                       self.singleAyaStop == stop else { return }
                 self.finishSingleAya(english: english)
             }
@@ -347,6 +481,7 @@ final class AudioMushafPlayer: ObservableObject {
 
     private func finishSingleAya(english: Bool) {
         guard let end = singleAyaEnd else { return }
+        stopWork?.cancel(); stopWork = nil
         player?.volume = 0
         player?.pause()
         isPlaying = false
@@ -415,11 +550,18 @@ final class AudioMushafPlayer: ObservableObject {
             return .success
         }
         center.nextTrackCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.next(english: english) }
+            Task { @MainActor in
+                // آية واحدة مضغوطة: لا انتقال من شاشة القفل
+                guard let self, self.singleAyaStop == nil else { return }
+                self.next(english: english)
+            }
             return .success
         }
         center.previousTrackCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.previous(english: english) }
+            Task { @MainActor in
+                guard let self, self.singleAyaStop == nil else { return }
+                self.previous(english: english)
+            }
             return .success
         }
     }
