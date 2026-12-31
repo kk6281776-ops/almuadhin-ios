@@ -915,8 +915,8 @@ struct CarPlayWidgetView: View {
 
 // MARK: - تحرير الويدجت بالضغط المطول (iOS 17+)
 // كل ويدجت موضوع له لونه وخياراته وحده، يحفظها النظام لكل
-// نسخة. على iOS 16 تبقى الويدجتات بشكلها الافتراضي لأن
-// AppIntentConfiguration غير موجودة هناك.
+// نسخة. أقل نظام صار iOS 17 لأن AppIntentConfiguration
+// (تحرير الويدجت) غير موجودة في iOS 16.
 
 @available(iOSApplicationExtension 17.0, *)
 struct PrayerSmallConfigIntent: WidgetConfigurationIntent {
@@ -1071,137 +1071,77 @@ extension LockConfigIntent: ConfigIntent {}
 // ويدجت كار بلاي المخصص هو المهيأ للسيارة بخط كبير.
 struct SmallWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "SmallPrayer",
-                                   intent: PrayerSmallConfigIntent.self,
-                                   provider: PrayerIntentProvider<PrayerSmallConfigIntent>()) { entry in
-                SmallWidgetView(entry: entry).widgetBackground()
-            }
-            .configurationDisplayName("الصلاة القادمة – صغير")
-            .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
-        } else {
-            StaticConfiguration(kind: "SmallPrayer",
-                                provider: Provider()) { entry in
-                SmallWidgetView(entry: entry).widgetBackground()
-            }
-            .configurationDisplayName("الصلاة القادمة – صغير")
-            .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        AppIntentConfiguration(kind: "SmallPrayer",
+                               intent: PrayerSmallConfigIntent.self,
+                               provider: PrayerIntentProvider<PrayerSmallConfigIntent>()) { entry in
+            SmallWidgetView(entry: entry).widgetBackground()
         }
+        .configurationDisplayName("الصلاة القادمة – صغير")
+        .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 /// الصلاة القادمة – شفاف بدون إطار، بكل أحجام الصغير.
 struct SmallTransparentWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "SmallPrayerTransparent",
-                                   intent: PrayerSmallConfigIntent.self,
-                                   provider: PrayerIntentProvider<PrayerSmallConfigIntent>()) { entry in
-                SmallWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
-            }
-            .configurationDisplayName("الصلاة القادمة – شفاف")
-            .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
-        } else {
-            StaticConfiguration(kind: "SmallPrayerTransparent",
-                                provider: Provider()) { entry in
-                SmallWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
-            }
-            .configurationDisplayName("الصلاة القادمة – شفاف")
-            .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        AppIntentConfiguration(kind: "SmallPrayerTransparent",
+                               intent: PrayerSmallConfigIntent.self,
+                               provider: PrayerIntentProvider<PrayerSmallConfigIntent>()) { entry in
+            SmallWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
         }
+        .configurationDisplayName("الصلاة القادمة – شفاف")
+        .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 // دعم كار بلاي الرسمي للويدجتات (iOS 26): عائلة systemSmall وحدها.
 struct CarPlayWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "CarPlayPrayer",
-                                   intent: CarPlayConfigIntent.self,
-                                   provider: PrayerIntentProvider<CarPlayConfigIntent>()) { entry in
-                CarPlayWidgetView(entry: entry).carPlayWidgetBackground()
-            }
-            .configurationDisplayName("الصلاة القادمة – كار بلاي")
-            .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall])
-        } else {
-            StaticConfiguration(kind: "CarPlayPrayer",
-                                provider: Provider()) { entry in
-                CarPlayWidgetView(entry: entry).carPlayWidgetBackground()
-            }
-            .configurationDisplayName("الصلاة القادمة – كار بلاي")
-            .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall])
+        AppIntentConfiguration(kind: "CarPlayPrayer",
+                               intent: CarPlayConfigIntent.self,
+                               provider: PrayerIntentProvider<CarPlayConfigIntent>()) { entry in
+            CarPlayWidgetView(entry: entry).carPlayWidgetBackground()
         }
+        .configurationDisplayName("الصلاة القادمة – كار بلاي")
+        .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخيارات")
+        .supportedFamilies([.systemSmall])
     }
 }
 struct TimesWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "TodayTimes",
-                                   intent: TimesConfigIntent.self,
-                                   provider: PrayerIntentProvider<TimesConfigIntent>()) { entry in
-                TimesWidgetView(entry: entry).widgetBackground()
-            }
-            .configurationDisplayName("مواقيت اليوم")
-            .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
-        } else {
-            StaticConfiguration(kind: "TodayTimes",
-                                provider: Provider()) { entry in
-                TimesWidgetView(entry: entry).widgetBackground()
-            }
-            .configurationDisplayName("مواقيت اليوم")
-            .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+        AppIntentConfiguration(kind: "TodayTimes",
+                               intent: TimesConfigIntent.self,
+                               provider: PrayerIntentProvider<TimesConfigIntent>()) { entry in
+            TimesWidgetView(entry: entry).widgetBackground()
         }
+        .configurationDisplayName("مواقيت اليوم")
+        .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
+        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
 /// مواقيت اليوم – شفاف بدون إطار ولا حدود بطاقات، بكل الأحجام.
 struct TimesTransparentWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "TodayTimesTransparent",
-                                   intent: TimesConfigIntent.self,
-                                   provider: PrayerIntentProvider<TimesConfigIntent>()) { entry in
-                TimesWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
-            }
-            .configurationDisplayName("مواقيت اليوم – شفاف")
-            .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
-        } else {
-            StaticConfiguration(kind: "TodayTimesTransparent",
-                                provider: Provider()) { entry in
-                TimesWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
-            }
-            .configurationDisplayName("مواقيت اليوم – شفاف")
-            .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+        AppIntentConfiguration(kind: "TodayTimesTransparent",
+                               intent: TimesConfigIntent.self,
+                               provider: PrayerIntentProvider<TimesConfigIntent>()) { entry in
+            TimesWidgetView(entry: entry, transparent: true).transparentWidgetBackground()
         }
+        .configurationDisplayName("مواقيت اليوم – شفاف")
+        .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخيارات")
+        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
 struct TasbihWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "Tasbih",
-                                   intent: TasbihConfigIntent.self,
-                                   provider: CounterIntentProvider<TasbihConfigIntent>()) { entry in
-                TasbihEntryView(entry: entry)
-            }
-            .configurationDisplayName("المسبحة")
-            .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
-        } else {
-            StaticConfiguration(kind: "Tasbih",
-                                provider: CounterProvider()) { entry in
-                TasbihEntryView(entry: entry)
-            }
-            .configurationDisplayName("المسبحة")
-            .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
+        AppIntentConfiguration(kind: "Tasbih",
+                               intent: TasbihConfigIntent.self,
+                               provider: CounterIntentProvider<TasbihConfigIntent>()) { entry in
+            TasbihEntryView(entry: entry)
         }
+        .configurationDisplayName("المسبحة")
+        .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
+        .supportedFamilies([.systemSmall, .systemExtraLarge, .accessoryCircular])
     }
 }
 struct TasbihEntryView: View {
@@ -1263,69 +1203,39 @@ struct LockIstighfarView: View {
 /// المسبحة – شفاف بدون إطار، بكل أحجام الشاشة الرئيسية.
 struct TasbihTransparentWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "TasbihTransparent",
-                                   intent: TasbihConfigIntent.self,
-                                   provider: CounterIntentProvider<TasbihConfigIntent>()) { entry in
-                TasbihWidgetView(entry: entry).transparentWidgetBackground()
-            }
-            .configurationDisplayName("المسبحة – شفاف")
-            .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
-        } else {
-            StaticConfiguration(kind: "TasbihTransparent",
-                                provider: CounterProvider()) { entry in
-                TasbihWidgetView(entry: entry).transparentWidgetBackground()
-            }
-            .configurationDisplayName("المسبحة – شفاف")
-            .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        AppIntentConfiguration(kind: "TasbihTransparent",
+                               intent: TasbihConfigIntent.self,
+                               provider: CounterIntentProvider<TasbihConfigIntent>()) { entry in
+            TasbihWidgetView(entry: entry).transparentWidgetBackground()
         }
+        .configurationDisplayName("المسبحة – شفاف")
+        .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخيارات")
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 /// استغفر الله – شفاف بدون إطار، بكل أحجام الشاشة الرئيسية.
 struct IstighfarTransparentWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "IstighfarTransparent",
-                                   intent: IstighfarConfigIntent.self,
-                                   provider: CounterIntentProvider<IstighfarConfigIntent>()) { entry in
-                IstighfarWidgetView(entry: entry).transparentWidgetBackground()
-            }
-            .configurationDisplayName("استغفر الله – شفاف")
-            .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
-        } else {
-            StaticConfiguration(kind: "IstighfarTransparent",
-                                provider: CounterProvider()) { entry in
-                IstighfarWidgetView(entry: entry).transparentWidgetBackground()
-            }
-            .configurationDisplayName("استغفر الله – شفاف")
-            .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        AppIntentConfiguration(kind: "IstighfarTransparent",
+                               intent: IstighfarConfigIntent.self,
+                               provider: CounterIntentProvider<IstighfarConfigIntent>()) { entry in
+            IstighfarWidgetView(entry: entry).transparentWidgetBackground()
         }
+        .configurationDisplayName("استغفر الله – شفاف")
+        .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 struct IstighfarWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "Istighfar",
-                                   intent: IstighfarConfigIntent.self,
-                                   provider: CounterIntentProvider<IstighfarConfigIntent>()) { entry in
-                IstighfarEntryView(entry: entry)
-            }
-            .configurationDisplayName("استغفر الله")
-            .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
-        } else {
-            StaticConfiguration(kind: "Istighfar",
-                                provider: CounterProvider()) { entry in
-                IstighfarEntryView(entry: entry)
-            }
-            .configurationDisplayName("استغفر الله")
-            .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
-            .supportedFamilies([.systemSmall, .systemExtraLarge])
+        AppIntentConfiguration(kind: "Istighfar",
+                               intent: IstighfarConfigIntent.self,
+                               provider: CounterIntentProvider<IstighfarConfigIntent>()) { entry in
+            IstighfarEntryView(entry: entry)
         }
+        .configurationDisplayName("استغفر الله")
+        .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخيارات")
+        .supportedFamilies([.systemSmall, .systemExtraLarge])
     }
 }
 struct IstighfarEntryView: View {
@@ -1338,24 +1248,14 @@ struct IstighfarEntryView: View {
 }
 struct LockWidget: Widget {
     var body: some WidgetConfiguration {
-        if #available(iOSApplicationExtension 17.0, *) {
-            AppIntentConfiguration(kind: "LockPrayer",
-                                   intent: LockConfigIntent.self,
-                                   provider: PrayerIntentProvider<LockConfigIntent>()) { entry in
-                LockEntryView(entry: entry)
-            }
-            .configurationDisplayName("الصلاة القادمة – شاشة القفل")
-            .description("الصلاة القادمة ووقتها والعدّاد والتاريخ الهجري. اضغط مطولًا لتحرير الخيارات")
-            .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryInline])
-        } else {
-            StaticConfiguration(kind: "LockPrayer",
-                                provider: Provider()) { entry in
-                LockEntryView(entry: entry)
-            }
-            .configurationDisplayName("الصلاة القادمة – شاشة القفل")
-            .description("الصلاة القادمة ووقتها والعدّاد والتاريخ الهجري. اضغط مطولًا لتحرير الخيارات")
-            .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryInline])
+        AppIntentConfiguration(kind: "LockPrayer",
+                               intent: LockConfigIntent.self,
+                               provider: PrayerIntentProvider<LockConfigIntent>()) { entry in
+            LockEntryView(entry: entry)
         }
+        .configurationDisplayName("الصلاة القادمة – شاشة القفل")
+        .description("الصلاة القادمة ووقتها والعدّاد والتاريخ الهجري. اضغط مطولًا لتحرير الخيارات")
+        .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 struct LockEntryView: View {
