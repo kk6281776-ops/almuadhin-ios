@@ -611,9 +611,16 @@ final class AudioMushafPlayer: ObservableObject {
 }
 
 /// شاشة المصحف الصوتي: 114 سورة بالبحث ومشغّل ثابت أسفلها.
+/// الآيباد كما هو تمامًا. الجوال: بطاقات سور صغيرة متناسقة
+/// بشبكة (عمودان بالطول والعرض) تظهر سورًا أكثر، والقراء
+/// الثمانية ٤×٢ بالطول، وبالعرض لوحة جانبية فيها العنوان
+/// والقراء والبحث والمشغّل وقائمة السور بجانبها بكامل
+/// ارتفاعها. شريط التشغيل مدمج بـ safeAreaInset فلا يغطي
+/// القائمة ولا يقصّ آخرها، وكل النصوص كاملة.
 struct AudioMushafView: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var audio = AudioMushafPlayer.shared
+    @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var scrubbing = false
     @State private var scrubValue: Double = 0
@@ -641,6 +648,314 @@ struct AudioMushafView: View {
 
     var body: some View {
         GeometryReader { geo in
+            if isPadDevice {
+                padBody(geo)
+            } else if geo.size.width > geo.size.height {
+                phoneLandscape(geo.size)
+            } else {
+                phonePortrait(geo.size)
+            }
+        }
+        .background(Theme.bg)
+        .navigationBarHidden(true)
+        .onAppear { QuranData.loadIfNeeded() }
+    }
+
+    // MARK: - الجوال بالطول
+
+    private func phonePortrait(_ size: CGSize) -> some View {
+        VStack(spacing: 0) {
+            SectionHeader(title: state.t("المصحف الصوتي – \(audio.reciter.nameAr)",
+                                         "Audio Mushaf – \(audio.reciter.nameEn)"))
+            phoneSubtitle
+            phoneReciters(columns: 4, height: 46)
+            phoneSearch
+            phoneError
+            ScrollView {
+                phoneSuraGrid(columns: 2)
+            }
+            .safeAreaInset(edge: .bottom) { phonePlayerInset }
+        }
+    }
+
+    // MARK: - الجوال بالعرض: لوحة جانبية + قائمة بكامل الارتفاع
+
+    private func phoneLandscape(_ size: CGSize) -> some View {
+        let panelW = min(320, max(260, size.width * 0.42))
+        let gridW = size.width - panelW
+        return HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Button { dismiss() } label: {
+                        Text(state.t("→ رجوع", "Back"))
+                            .font(.system(size: fs(14))).foregroundColor(Theme.text)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(Theme.soft)
+                            .overlay(RoundedRectangle(cornerRadius: 12)
+                                .stroke(Theme.stroke, lineWidth: 1))
+                            .cornerRadius(12)
+                    }
+                    .buttonStyle(.plain)
+                    Text(state.t("المصحف الصوتي – \(audio.reciter.nameAr)",
+                                 "Audio Mushaf – \(audio.reciter.nameEn)"))
+                        .font(.system(size: fs(17), weight: .bold))
+                        .foregroundColor(Theme.gold)
+                        .lineLimit(2).minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                phoneSubtitle
+                ScrollView {
+                    VStack(spacing: 0) {
+                        phoneReciters(columns: 2, height: 38)
+                        phoneSearch
+                        phoneError
+                    }
+                }
+                if audio.currentSura >= 1 {
+                    phonePlayerBar
+                }
+                // مساحة الشريط السفلي العائم حتى لا يغطي المشغّل
+                Color.clear.frame(height: 100)
+            }
+            .frame(width: panelW)
+            .background(Theme.bar)
+            Rectangle().fill(Theme.stroke).frame(width: 1)
+            ScrollView {
+                phoneSuraGrid(columns: gridW >= 560 ? 3 : 2)
+            }
+            .safeAreaInset(edge: .bottom) {
+                Color.clear.frame(height: 100)
+            }
+        }
+    }
+
+    private var phoneSubtitle: some View {
+        Text(state.t("المصحف كاملًا بالبث من MP3Quran • يحتاج إنترنت • يكمل في الخلفية",
+                     "Full mushaf streamed from MP3Quran • needs internet • plays in background"))
+            .font(.system(size: fs(12))).foregroundColor(Theme.muted)
+            .multilineTextAlignment(.center)
+            .lineLimit(2).minimumScaleFactor(0.8)
+            .padding(.horizontal, 12).padding(.vertical, 5)
+    }
+
+    /// القراء الثمانية كلهم ببطاقات متساوية الحجم تمامًا؛
+    /// الاختيار نفسه المحفوظ في الإعدادات والمصحف، وتغييره
+    /// يوقف التشغيل الحالي.
+    private func phoneReciters(columns: Int, height: CGFloat) -> some View {
+        let h = height * min(max(appFontScale, 1), 1.3)
+        return LazyVGrid(columns: Array(
+            repeating: GridItem(.flexible(), spacing: 8),
+            count: columns), spacing: 8) {
+            ForEach(AudioReciter.all) { r in
+                let selected = audio.reciterCode == r.code
+                Button {
+                    audio.setReciter(r, english: state.english)
+                } label: {
+                    Text(state.t(r.nameAr, r.nameEn))
+                        .font(.system(size: fs(13), weight: .bold))
+                        .foregroundColor(selected ? Theme.inkOnGold : Theme.text)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: h)
+                        .padding(.horizontal, 4)
+                        .background(selected ? Theme.gold : Theme.card2)
+                        .overlay(RoundedRectangle(cornerRadius: 12)
+                            .stroke(selected ? Theme.gold : Theme.stroke,
+                                    lineWidth: 1))
+                        .cornerRadius(12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 8)
+    }
+
+    private var phoneSearch: some View {
+        TextField(state.t("ابحث باسم السورة أو رقمها…",
+                          "Search surah name or number…"), text: $query)
+            .font(.system(size: fs(15))).foregroundColor(Theme.text)
+            .submitLabel(.search)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Theme.card2)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.stroke, lineWidth: 1))
+            .cornerRadius(12)
+            .padding(.horizontal, 12).padding(.bottom, 6)
+    }
+
+    @ViewBuilder
+    private var phoneError: some View {
+        if let error = audio.errorText {
+            Text(error)
+                .font(.system(size: fs(13))).foregroundColor(Theme.gold)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14).padding(.vertical, 5)
+        }
+    }
+
+    /// شبكة بطاقات سور صغيرة متساوية: رقم وعدد آيات وتشغيل
+    /// في سطر، واسم السورة كاملًا تحته.
+    private func phoneSuraGrid(columns: Int) -> some View {
+        VStack(spacing: 0) {
+            if QuranData.suras.isEmpty {
+                Text(state.t("جارٍ التحميل…", "Loading…"))
+                    .font(.system(size: fs(16))).foregroundColor(Theme.muted)
+                    .padding(24)
+            } else if filtered.isEmpty {
+                Text(state.t("لا توجد سورة بهذا الاسم أو الرقم",
+                             "No surah with this name or number"))
+                    .font(.system(size: fs(16))).foregroundColor(Theme.muted)
+                    .padding(24)
+            } else {
+                LazyVGrid(columns: Array(
+                    repeating: GridItem(.flexible(), spacing: 8),
+                    count: columns), spacing: 8) {
+                    ForEach(filtered) { sura in
+                        Button {
+                            audio.play(sura: sura.n, english: state.english)
+                        } label: { phoneCard(sura) }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 4)
+            }
+        }
+    }
+
+    private func phoneCard(_ sura: Sura) -> some View {
+        let active = audio.currentSura == sura.n
+        let h = 64 * min(max(appFontScale, 1), 1.3)
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(arabicNum(sura.n))
+                    .font(.system(size: fs(13), weight: .bold))
+                    .foregroundColor(Theme.inkOnGold)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(minWidth: 34)
+                    .padding(.horizontal, 5).padding(.vertical, 3)
+                    .background(Theme.gold)
+                    .cornerRadius(9)
+                Text(state.t("\(arabicNum(sura.ayas)) آية", "\(arabicNum(sura.ayas)) ayahs"))
+                    .font(.system(size: fs(11.5))).foregroundColor(Theme.muted)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 2)
+                if active && audio.isLoading {
+                    ProgressView().tint(Theme.gold)
+                        .frame(width: 22, height: 22)
+                } else {
+                    Image(systemName: active && audio.isPlaying
+                          ? "pause.circle.fill" : "play.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundColor(Theme.gold)
+                }
+            }
+            Text(state.t("سورة \(name(sura))", "Surah \(name(sura))"))
+                .font(.system(size: fs(16), weight: .bold))
+                .foregroundColor(active ? Theme.gold : Theme.text)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 9).padding(.vertical, 7)
+        .frame(maxWidth: .infinity)
+        .frame(height: h, alignment: .leading)
+        .background(active ? Theme.soft : Theme.card2)
+        .overlay(RoundedRectangle(cornerRadius: 14)
+            .stroke(active ? Theme.gold : Theme.stroke, lineWidth: 1))
+        .cornerRadius(14)
+        .contentShape(Rectangle())
+    }
+
+    /// أسفل القائمة بالطول: المشغّل المدمج فوق الشريط السفلي
+    /// العائم، والقائمة تنزاح له بـ safeAreaInset فلا يغطيها
+    /// ولا يقصّ آخر سورة فيها.
+    private var phonePlayerInset: some View {
+        VStack(spacing: 0) {
+            if audio.currentSura >= 1 {
+                phonePlayerBar
+            }
+            Color.clear.frame(height: 100)
+        }
+    }
+
+    /// شريط تشغيل مدمج للجوال: أزرار وعنوان وقارئ في سطر،
+    /// وشريط تقدم وأوقات في سطر، بلا حشوة سفلية ضخمة.
+    private var phonePlayerBar: some View {
+        let title: String = {
+            guard QuranData.suras.indices.contains(audio.currentSura - 1) else { return "" }
+            let s = QuranData.suras[audio.currentSura - 1]
+            return state.t("سورة \(name(s))", "Surah \(name(s))")
+        }()
+        return VStack(spacing: 4) {
+            HStack(spacing: 8) {
+                Button { audio.previous(english: state.english) } label: {
+                    Image(systemName: "backward.end.fill")
+                        .font(.system(size: 20)).foregroundColor(Theme.text)
+                }
+                .disabled(audio.currentSura <= 1)
+                .accessibilityLabel(state.t("السابق", "Previous"))
+                Button { audio.toggle(english: state.english) } label: {
+                    if audio.isLoading {
+                        ProgressView().tint(Theme.gold).frame(width: 40, height: 40)
+                    } else {
+                        Image(systemName: audio.isPlaying
+                              ? "pause.circle.fill" : "play.circle.fill")
+                            .font(.system(size: 40)).foregroundColor(Theme.gold)
+                    }
+                }
+                .accessibilityLabel(audio.isPlaying
+                    ? state.t("إيقاف مؤقت", "Pause") : state.t("تشغيل", "Play"))
+                Button { audio.next(english: state.english) } label: {
+                    Image(systemName: "forward.end.fill")
+                        .font(.system(size: 20)).foregroundColor(Theme.text)
+                }
+                .disabled(audio.currentSura >= 114)
+                .accessibilityLabel(state.t("التالي", "Next"))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("🎧 \(title)")
+                        .font(.system(size: fs(14.5), weight: .bold))
+                        .foregroundColor(Theme.text)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Text(state.t(audio.reciter.nameAr, audio.reciter.nameEn))
+                        .font(.system(size: fs(11.5))).foregroundColor(Theme.muted)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 2)
+                Button {
+                    audio.stop(english: state.english)
+                } label: {
+                    Image(systemName: "stop.circle.fill")
+                        .font(.system(size: 24)).foregroundColor(Theme.gold)
+                }
+                .accessibilityLabel(state.t("إيقاف", "Stop"))
+            }
+            HStack(spacing: 6) {
+                Text(clock(scrubbing ? scrubValue : audio.position))
+                    .font(.system(size: fs(11)).monospacedDigit())
+                    .foregroundColor(Theme.muted)
+                Slider(value: Binding(
+                    get: { scrubbing ? scrubValue : audio.position },
+                    set: { scrubValue = $0 }),
+                       in: 0...max(1, audio.duration)) { editing in
+                    scrubbing = editing
+                    if !editing { audio.seek(to: scrubValue) }
+                }
+                .tint(Theme.gold)
+                .disabled(audio.duration <= 0)
+                Text(clock(audio.duration))
+                    .font(.system(size: fs(11)).monospacedDigit())
+                    .foregroundColor(Theme.muted)
+            }
+        }
+        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 8)
+        .background(Theme.bar.opacity(0.97))
+        .overlay(Rectangle().frame(height: 1).foregroundColor(Theme.stroke),
+                 alignment: .top)
+    }
+
+    // MARK: - الآيباد (كما هو بدون تغيير)
+
+    private func padBody(_ geo: GeometryProxy) -> some View {
         VStack(spacing: 0) {
             SectionHeader(title: state.t("المصحف الصوتي – \(audio.reciter.nameAr)",
                                          "Audio Mushaf – \(audio.reciter.nameEn)"))
@@ -731,13 +1046,9 @@ struct AudioMushafView: View {
                 .padding(.bottom, audio.currentSura >= 1 ? 190 : 110)
             }
         }
-        }
-        .background(Theme.bg)
-        .navigationBarHidden(true)
         .overlay(alignment: .bottom) {
             if audio.currentSura >= 1 { playerBar }
         }
-        .onAppear { QuranData.loadIfNeeded() }
     }
 
     private func row(_ sura: Sura) -> some View {
