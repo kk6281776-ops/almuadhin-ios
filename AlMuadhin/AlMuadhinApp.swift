@@ -68,7 +68,7 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                message: state.t("• إصلاحات", "• Fixes"),
+                message: state.t("• دعم الآيباد والتابلت: شكل كبير يناسب الشاشة، والمصحف صفحات مثل الورقي\n• إصلاحات", "• iPad and tablet support: a large layout that fits the screen, with paper-like Mushaf pages\n• Fixes"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",
@@ -234,9 +234,12 @@ struct RootView: View {
                 page(3) { SectionsView() }
                 page(4) { SettingsView() }
             }
+            .frame(maxWidth: isPadDevice ? 1080 : .infinity)
+            .frame(maxWidth: .infinity)
             // حبة الشريط
             GeometryReader { geo in
-                let itemW = (geo.size.width - 24 - 12) / 5
+                let barW = isPadDevice ? min(geo.size.width, 780) : geo.size.width
+                let itemW = (barW - 24 - 12) / 5
                 ZStack(alignment: .topLeading) {
                     Capsule()
                         .fill(Theme.bar.opacity(0.82))
@@ -273,8 +276,9 @@ struct RootView: View {
                     }
                     .padding(.horizontal, 6)
                 }
-                .frame(height: 78)
+                .frame(width: barW, height: 78)
                 .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity)
                 .frame(maxHeight: .infinity, alignment: .bottom)
             }
             .frame(height: 92)
