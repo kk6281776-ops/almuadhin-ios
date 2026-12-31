@@ -2012,14 +2012,6 @@ struct SectionsView: View {
                 ?? AdhkarCategory(id: id, title: fallback, items: [])
         }
         return [
-            // بالشاشات الكبيرة اسم القارئ سطر ثانٍ تحت العنوان
-            // حتى لا ينقصّ العنوان الطويل؛ الآيفون كما هو.
-            Item(title: isPadDevice
-                    ? state.t("المصحف الصوتي", "Audio Mushaf")
-                    : state.t("المصحف الصوتي – \(AudioReciter.selected.nameAr)", "Audio Mushaf – \(AudioReciter.selected.nameEn)"),
-                 subtitle: isPadDevice
-                    ? state.t(AudioReciter.selected.nameAr, AudioReciter.selected.nameEn) : "",
-                 icon: "book", dest: AnyView(AudioMushafView())),
             Item(title: state.t("المفضلة", "Favorites"), icon: "star", dest: AnyView(FavoritesView())),
             Item(title: state.t("أذكار الصباح", "Morning adhkar"), icon: "sunrise",
                  dest: AnyView(AdhkarListView(category: cat("sabah", "أذكار الصباح")))),
@@ -2054,6 +2046,15 @@ struct SectionsView: View {
                  subtitle: isPadDevice
                     ? state.t("من الدرر السنية", "From Dorar") : "",
                  icon: "check", dest: AnyView(HadithCheckView())),
+            // المصحف الصوتي آخر الأقسام تحت، بطلب عمر.
+            // بالشاشات الكبيرة اسم القارئ سطر ثانٍ تحت العنوان
+            // حتى لا ينقصّ العنوان الطويل؛ الآيفون كما هو.
+            Item(title: isPadDevice
+                    ? state.t("المصحف الصوتي", "Audio Mushaf")
+                    : state.t("المصحف الصوتي – \(AudioReciter.selected.nameAr)", "Audio Mushaf – \(AudioReciter.selected.nameEn)"),
+                 subtitle: isPadDevice
+                    ? state.t(AudioReciter.selected.nameAr, AudioReciter.selected.nameEn) : "",
+                 icon: "book", dest: AnyView(AudioMushafView())),
         ]
     }
 

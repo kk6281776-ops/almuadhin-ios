@@ -649,6 +649,34 @@ struct AudioMushafView: View {
                 .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 16).padding(.vertical, 8)
+            // اختيار القارئ أولًا (القراء الثمانية كلهم)،
+            // ثم السورة؛ الاختيار نفسه المحفوظ في الإعدادات
+            // والمصحف، وتغييره يوقف التشغيل الحالي.
+            LazyVGrid(columns: Array(
+                repeating: GridItem(.flexible(), spacing: 8),
+                count: isPadDevice ? 4 : 2), spacing: 8) {
+                ForEach(AudioReciter.all) { r in
+                    let selected = audio.reciterCode == r.code
+                    Button {
+                        audio.setReciter(r, english: state.english)
+                    } label: {
+                        Text(state.t(r.nameAr, r.nameEn))
+                            .font(.system(size: fs(15), weight: .bold))
+                            .foregroundColor(selected ? Theme.inkOnGold : Theme.text)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10).padding(.horizontal, 6)
+                            .background(selected ? Theme.gold : Theme.card2)
+                            .overlay(RoundedRectangle(cornerRadius: 14)
+                                .stroke(selected ? Theme.gold : Theme.stroke,
+                                        lineWidth: 1))
+                            .cornerRadius(14)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14).padding(.bottom, 8)
             TextField(state.t("ابحث باسم السورة أو رقمها…",
                               "Search surah name or number…"), text: $query)
                 .font(.system(size: fs(16))).foregroundColor(Theme.text)
