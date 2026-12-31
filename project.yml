@@ -6,9 +6,9 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.38"
-    CURRENT_PROJECT_VERSION: "39"
-    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.39"
+    CURRENT_PROJECT_VERSION: "40"
+    TARGETED_DEVICE_FAMILY: "1,2"
 targets:
   AlMuadhin:
     type: application
@@ -26,6 +26,8 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIRequiresFullScreen: false
         NSLocationWhenInUseUsageDescription: لحساب مواقيت الصلاة واتجاه القبلة في موقعك
         UIBackgroundModes: [audio]
         ITSAppUsesNonExemptEncryption: false
