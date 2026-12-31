@@ -196,7 +196,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                         requests.append((fire, make(
                             id: "silent-off-\(dayID)-\(order)", date: fire,
                             title: state.t("تذكير 🔔", "Reminder 🔔"),
-                            body: state.t("لا تنسى تحط الجوال عام",
+                            body: state.t("لا تنسى ترجع الجوال عام",
                                           "Don't forget to unsilence your phone"),
                             sound: "default", prayerIndex: idx, kind: "silentOff")))
                     }

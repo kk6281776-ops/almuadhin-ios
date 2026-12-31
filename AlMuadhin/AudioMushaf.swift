@@ -969,7 +969,7 @@ struct AudioMushafView: View {
             // والمصحف، وتغييره يوقف التشغيل الحالي.
             LazyVGrid(columns: Array(
                 repeating: GridItem(.flexible(), spacing: 8),
-                count: isPadDevice ? 4 : 2), spacing: 8) {
+                count: geo.size.width >= 760 ? 4 : 2), spacing: 8) {
                 ForEach(AudioReciter.all) { r in
                     let selected = audio.reciterCode == r.code
                     Button {
@@ -978,9 +978,11 @@ struct AudioMushafView: View {
                         Text(state.t(r.nameAr, r.nameEn))
                             .font(.system(size: fs(15), weight: .bold))
                             .foregroundColor(selected ? Theme.inkOnGold : Theme.text)
-                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2, reservesSpace: true)
+                            .minimumScaleFactor(0.65)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10).padding(.horizontal, 6)
+                            .padding(.vertical, 8).padding(.horizontal, 6)
                             .background(selected ? Theme.gold : Theme.card2)
                             .overlay(RoundedRectangle(cornerRadius: 14)
                                 .stroke(selected ? Theme.gold : Theme.stroke,
@@ -1024,7 +1026,8 @@ struct AudioMushafView: View {
                             // تملأ العرض (ثلاثة بالعرض، اثنان بالطول).
                             LazyVGrid(columns: Array(
                                 repeating: GridItem(.flexible(), spacing: 0),
-                                count: geo.size.width >= 1050 ? 3 : 2),
+                                count: geo.size.width >= 1050 ? 3
+                                    : geo.size.width >= 640 ? 2 : 1),
                                       spacing: 0) {
                                 ForEach(filtered) { sura in
                                     Button {
@@ -1065,8 +1068,13 @@ struct AudioMushafView: View {
                 Text(state.t("سورة \(name(sura))", "Surah \(name(sura))"))
                     .font(.system(size: fs(19), weight: .bold))
                     .foregroundColor(active ? Theme.gold : Theme.text)
+                    .lineLimit(isPadDevice ? 2 : nil)
+                    .minimumScaleFactor(isPadDevice ? 0.65 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(state.t("\(arabicNum(sura.ayas)) آية", "\(arabicNum(sura.ayas)) ayahs"))
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                    .lineLimit(isPadDevice ? 1 : nil)
+                    .minimumScaleFactor(isPadDevice ? 0.65 : 1)
             }
             Spacer()
             if active && audio.isLoading {
@@ -1079,8 +1087,8 @@ struct AudioMushafView: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
         .frame(maxWidth: .infinity,
-               minHeight: isPadDevice ? 76 * max(1, appFontScale) : nil,
-               maxHeight: isPadDevice ? 76 * max(1, appFontScale) : nil,
+               minHeight: isPadDevice ? 88 * max(1, min(appFontScale, 1.3)) : nil,
+               maxHeight: isPadDevice ? 88 * max(1, min(appFontScale, 1.3)) : nil,
                alignment: .leading)
         .background(active ? Theme.soft : Theme.card2)
         .overlay(RoundedRectangle(cornerRadius: 16)
@@ -1100,7 +1108,8 @@ struct AudioMushafView: View {
                 Text("🎧 \(title) • \(state.t(audio.reciter.nameAr, audio.reciter.nameEn))")
                     .font(.system(size: fs(16), weight: .bold))
                     .foregroundColor(Theme.text)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .lineLimit(2).minimumScaleFactor(0.65)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button {
                     audio.stop(english: state.english)

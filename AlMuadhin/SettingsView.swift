@@ -288,7 +288,10 @@ struct SettingsScreen<Content: View>: View {
                 Text(title)
                     .font(.system(size: fs(24), weight: .bold))
                     .foregroundColor(Theme.text)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(isPadDevice ? 2 : 1)
+                    .minimumScaleFactor(isPadDevice ? 0.6 : 0.7)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
@@ -876,7 +879,7 @@ struct SilentReminderSettingsView: View {
                         .font(.system(size: fs(17), weight: .bold))
                 }
                 Divider().background(Theme.stroke)
-                Text(state.t("بعد الأذان بنص دقيقة يجيك إشعار بدون صوت: «لا تنسى تحط الجوال صامت»، وبعد الأذان بنص ساعة إشعار بصوت عادي: «لا تنسى تحط الجوال عام». لكل صلاة من الصلوات الخمس.",
+                Text(state.t("بعد الأذان بنص دقيقة يجيك إشعار بدون صوت: «لا تنسى تحط الجوال صامت»، وبعد الأذان بنص ساعة إشعار بصوت عادي: «لا تنسى ترجع الجوال عام». لكل صلاة من الصلوات الخمس.",
                              "Half a minute after the adhan, a silent notification: \u{201C}Don't forget to silence your phone\u{201D}; half an hour after the adhan, a normal-sound notification: \u{201C}Don't forget to unsilence your phone\u{201D}. For each of the five prayers."))
                     .font(.system(size: fs(14))).foregroundColor(Theme.muted)
                 Text(state.t("آيفون ما يقبل الصامت التلقائي، فهذا تذكير بس وما يغيّر صوت جوالك بنفسه.",

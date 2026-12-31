@@ -288,8 +288,8 @@ struct HomeView: View {
                     // شبكة مرنة: الستة كلها ظاهرة دائمًا بنفس
                     // الحجم، بالطول صفان من ثلاثة وبالعرض صف
                     // واحد من ستة، ولا بطاقة تخرج عن الطرف.
-                    let cols = geo.size.width > geo.size.height ? 6
-                        : (geo.size.width >= 640 ? 3 : 2)
+                    let cols = geo.size.width >= 1000 ? 6
+                        : geo.size.width >= 640 ? 3 : 2
                     let spacing: CGFloat = 10
                     let cardW = (geo.size.width - 28
                                  - spacing * CGFloat(cols - 1)) / CGFloat(cols)
@@ -922,7 +922,8 @@ struct MushafView: View {
                     } else {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0),
                                                  count: isPadDevice
-                                                    ? (geo.size.width >= 1050 ? 3 : 2) : 1),
+                                                    ? (geo.size.width >= 1050 ? 3
+                                                       : geo.size.width >= 640 ? 2 : 1) : 1),
                                   spacing: 0) {
                             ForEach(filteredSuras) { sura in
                                 NavigationLink {
@@ -974,13 +975,15 @@ struct MushafView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(state.t("سورة \(suraName(sura))", "Surah \(suraName(sura))"))
                     .font(.system(size: fs(20), weight: .bold)).foregroundColor(mText)
-                    .lineLimit(isPadDevice ? 1 : nil)
-                    .minimumScaleFactor(isPadDevice ? 0.7 : 1)
+                    .lineLimit(isPadDevice ? 2 : nil)
+                    .minimumScaleFactor(isPadDevice ? 0.65 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(state.t("\(arabicNum(sura.ayas)) آية • \(sura.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)",
                              "\(arabicNum(sura.ayas)) ayahs • \(sura.type == "Meccan" ? "Meccan" : "Medinan") (per Tanzil data)"))
                     .font(.system(size: fs(14))).foregroundColor(mMuted)
-                    .lineLimit(isPadDevice ? 1 : nil)
-                    .minimumScaleFactor(isPadDevice ? 0.7 : 1)
+                    .lineLimit(isPadDevice ? 2 : nil)
+                    .minimumScaleFactor(isPadDevice ? 0.65 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Text((lastSura == sura.n ? "▶ " : "") + (bookmarkSura == sura.n ? "🔖" : ""))
@@ -1866,29 +1869,35 @@ struct SectionsView: View {
     }
 
     /// آيباد/شاشة كبيرة طولًا وعرضًا: شبكة بطاقات كلها بنفس
-    /// الحجم والشكل، أيقونة بنفس الحجم والمكان، ونص بسطرين
-    /// كحد أقصى بلا قصّ، وارتفاع البطاقة يتمدد ليملأ الشاشة
-    /// بدل الفراغ الميت أسفلها (بحدود لا تشوّه الشكل).
+    /// الحجم والشكل، أيقونة بنفس الحجم والمكان، والاسم كامل
+    /// بثلاثة أسطر محجوزة بلا قصّ، وارتفاع البطاقة يتمدد
+    /// ليملأ الشاشة بدل الفراغ الميت أسفلها.
     private var padBody: some View {
         NavigationStack {
             GeometryReader { geo in
                 let items = sectionItems()
-                // أعمدة حسب الاتجاه والعرض الفعلي: بالطول ثلاثة
-                // وبالعرض أربعة، وصفوف صريحة بعرض محسوب من
-                // الشاشة نفسها فلا تخرج بطاقة عن الطرف أبدًا
-                // (بطاقات الفتاوى آخرها داخل الشبكة)، وارتفاع
-                // البطاقة يملأ الشاشة بلا فراغ ميت، ويتمرر
-                // عند كبر الخط أو صغر النافذة.
-                let columns = geo.size.width > geo.size.height
-                    ? (geo.size.width >= 1000 ? 4 : 3)
-                    : (geo.size.width >= 700 ? 3 : 2)
+                // صفوف صريحة بعرض محسوب من الشاشة نفسها فلا
+                // تخرج بطاقة عن الطرف أبدًا (بطاقات الفتاوى
+                // آخرها داخل الشبكة)، وارتفاع البطاقة يملأ
+                // الشاشة بلا فراغ ميت، ويتمرر عند كبر الخط
+                // أو صغر النافذة. الأعمدة بالعرض الفعلي وحده (طول/عرض/تقسيم
+                // شاشة): لا بطاقة أضيق من أن تحمل أطول اسم
+                // كاملًا، ولا عمودان ممتدان على شاشة عريضة.
+                let columns = geo.size.width >= 1240 ? 5
+                    : geo.size.width >= 1000 ? 4
+                    : geo.size.width >= 700 ? 3
+                    : geo.size.width >= 460 ? 2 : 1
                 let rows = max(1, (items.count + columns - 1) / columns)
-                let headerH: CGFloat = 88
-                let bottomH: CGFloat = 112
+                let headerH = fs(28) * 1.45 + fs(13) * 1.5 + 24
+                let bottomH: CGFloat = 104
                 let spacing: CGFloat = 12
                 let fillH = (geo.size.height - headerH - bottomH
                              - spacing * CGFloat(rows - 1)) / CGFloat(rows)
-                let cardH = max(96 * max(1, min(appFontScale, 1.3)), fillH)
+                // أدنى ارتفاع يحمل العنوان بثلاثة أسطر محجوزة
+                // والسطر الثاني كاملين مهما كبر خط التطبيق؛
+                // فوقه تتمدد البطاقات بالتساوي لتملأ الشاشة.
+                let minCardH = fs(13.5) * 4.55 + fs(11.5) * 1.55 + 8
+                let cardH = max(minCardH, fillH)
                 let cardW = (geo.size.width - 32
                              - spacing * CGFloat(columns - 1)) / CGFloat(columns)
                 ScrollView {
@@ -1924,6 +1933,7 @@ struct SectionsView: View {
                                 }
                             }
                         }
+                        .padding(.horizontal, 16)
                         .frame(width: geo.size.width)
                     }
                     .frame(width: geo.size.width)
@@ -1938,28 +1948,35 @@ struct SectionsView: View {
 
     private func padSectionCard(_ item: Item, width: CGFloat,
                                 height: CGFloat) -> some View {
-        NavigationLink { item.dest } label: {
-            HStack(spacing: 12) {
-                IconHolder(kind: item.icon, size: 58)
+        // عرض النص محسوب صراحة من عرض البطاقة بعد الأيقونة
+        // والحشوة، فلا ينضغط العنوان ولا يُقصّ من أي جهة.
+        let textW = max(60, width - 54 - 10 - 28)
+        return NavigationLink { item.dest } label: {
+            HStack(spacing: 10) {
+                IconHolder(kind: item.icon, size: 54)
                 VStack(alignment: .leading, spacing: 2) {
-                    // العنوان كامل بسطرين محجوزين بنفس الارتفاع
-                    // في كل البطاقات، بلا قصّ ولا تكسير، والأيقونة
-                    // بنفس الحجم والمكان في الجميع.
+                    // العنوان كامل دائمًا: ثلاثة أسطر محجوزة
+                    // بنفس الارتفاع في كل البطاقات (فتاوى ابن
+                    // عثيمين، فتاوى عثمان الخميس، التأكد من صحة
+                    // الحديث، أسماء الله الحسنى)، والخط يصغر
+                    // عند الحاجة بدل القصّ، بلا إطار ارتفاع
+                    // ثابت يقصّ الأسطر العربية من فوق وتحت.
                     Text(item.title)
-                        .font(.system(size: fs(16), weight: .bold))
+                        .font(.system(size: fs(13.5), weight: .bold))
                         .foregroundColor(Theme.text)
                         .multilineTextAlignment(.leading)
-                        .lineLimit(2).minimumScaleFactor(0.8)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(height: fs(16) * 2.7, alignment: .leading)
+                        .lineLimit(3, reservesSpace: true)
+                        .minimumScaleFactor(0.65)
+                        .frame(width: textW, alignment: .leading)
                     Text(item.subtitle.isEmpty ? " " : item.subtitle)
-                        .font(.system(size: fs(12.5))).foregroundColor(Theme.muted)
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                        .frame(height: fs(12.5) * 1.4, alignment: .leading)
+                        .font(.system(size: fs(11.5))).foregroundColor(Theme.muted)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(1, reservesSpace: true)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: textW, alignment: .leading)
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             .frame(width: width, height: height, alignment: .leading)
             .background(Theme.card2)
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.stroke, lineWidth: 1))
@@ -2095,9 +2112,12 @@ struct SectionHeader: View {
             .buttonStyle(.plain)
             Text(title)
                 .font(.system(size: fs(24), weight: .bold)).foregroundColor(Theme.gold)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .multilineTextAlignment(.center)
+                .lineLimit(isPadDevice ? 2 : 1)
+                .minimumScaleFactor(isPadDevice ? 0.6 : 0.7)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
-            Spacer().frame(width: 86)
+            Spacer().frame(width: isPadDevice ? 40 : 86)
         }
         .padding(10)
         .background(Theme.bar)
@@ -2284,11 +2304,16 @@ struct NamesView: View {
                         Text("لا نتائج").font(.system(size: fs(16))).foregroundColor(Theme.muted)
                             .padding(.top, 10)
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                    LazyVGrid(columns: [GridItem(.adaptive(
+                        minimum: isPadDevice ? 150 : 100), spacing: 8)], spacing: 8) {
                         ForEach(Array(shown), id: \.offset) { i, name in
                             VStack(spacing: 2) {
                                 Text(name).font(.system(size: fs(19), weight: .bold))
                                     .foregroundColor(Theme.gold)
+                                    .multilineTextAlignment(.center)
+                                    .lineLimit(isPadDevice ? 2 : nil)
+                                    .minimumScaleFactor(isPadDevice ? 0.7 : 1)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Text(arabicNum(i + 1)).font(.system(size: fs(13)))
                                     .foregroundColor(Theme.muted)
                             }
@@ -2560,7 +2585,10 @@ struct CalendarView: View {
                         if let occ = cell.occasion {
                             Text(occ).font(.system(size: fs(11)))
                                 .foregroundColor(cell.isToday ? Theme.inkOnGold : Theme.gold)
-                                .lineLimit(1).minimumScaleFactor(0.6)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(isPadDevice ? 2 : 1)
+                                .minimumScaleFactor(isPadDevice ? 0.55 : 0.6)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 5)
