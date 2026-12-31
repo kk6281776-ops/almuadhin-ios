@@ -836,21 +836,22 @@ struct IstighfarWidgetView: View {
 struct LockAppIcon: View {
     let size: CGFloat
     var body: some View {
-        let image = Image("AppIconMark")
-            .resizable()
-            .scaledToFill()
-            .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.24,
-                                        style: .continuous))
-            .accessibilityHidden(true)
         // شاشة القفل تلوّن الويدجتات عادة بلون واحد؛ من
         // iOS 18 نطلب إبقاء أيقونة التطبيق بألوانها كاملة
         // حتى تظهر كما هي، وقبلها يعرضها النظام ملوّنة.
-        if #available(iOSApplicationExtension 18.0, *) {
-            image.widgetAccentedRenderingMode(.fullColor)
-        } else {
-            image
+        Group {
+            if #available(iOSApplicationExtension 18.0, *) {
+                Image("AppIconMark").resizable()
+                    .widgetAccentedRenderingMode(.fullColor)
+            } else {
+                Image("AppIconMark").resizable()
+            }
         }
+        .scaledToFill()
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24,
+                                    style: .continuous))
+        .accessibilityHidden(true)
     }
 }
 struct LockRectView: View {
