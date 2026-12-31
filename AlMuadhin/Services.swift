@@ -171,7 +171,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                 // («لا تنسى تحط الجوال...»)، أما النص فيظهر تحته
                 // كاملًا. بعد الأذان بنصف دقيقة
                 // «لا تنسى تحط الجوال صامت» بدون صوت حتى لا يزعج
-                // في المسجد، وبعد الأذان بنصف ساعة «لا تنسى تحط
+                // في المسجد، وبعد الأذان بنصف ساعة «لا تنسى ترجع
                 // الجوال عام» بصوت الإشعار العادي. كلاهما
                 // timeSensitive حتى لا يحجبه التركيز/الصامت.
                 // وإن فات وقته بقليل أثناء إعادة جدولة (فتح التطبيق
@@ -215,20 +215,22 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
             }
         }
         let chosen = Array(requests.sorted { $0.date < $1.date }.prefix(64))
-        // احذف إشعارات الصلوات المعلّقة أولًا وانتظر اكتمال الحذف
-        // قبل الإضافة، ولا تمسّ إشعارات الرسائل القديمة (remote-*).
+        // لا تحذف معرّفات الإشعارات الجديدة نفسها: إضافة طلب
+        // بمعرّف معلّق تستبدل محتواه (فيصل النص الجديد بدل
+        // القديم المجدول قبل التحديث)، والحذف غير المتزامن
+        // بالمعرّف نفسه قد يمسح الطلب الجديد. احذف فقط
+        // المعلّقة التي لم تعد ضمن الجدولة، ولا تمسّ remote-*.
+        let chosenIDs = Set(chosen.map { $0.request.identifier })
         center.getPendingNotificationRequests { pending in
-            let oldIDs = pending.map(\.identifier).filter {
-                $0.hasPrefix("adhan-") || $0.hasPrefix("iqama-")
+            let staleIDs = pending.map(\.identifier).filter {
+                ($0.hasPrefix("adhan-") || $0.hasPrefix("iqama-")
                     || $0.hasPrefix("silent-on-") || $0.hasPrefix("silent-off-")
-                    || $0.hasPrefix("fajr-")
+                    || $0.hasPrefix("fajr-")) && !chosenIDs.contains($0)
             }
-            center.removePendingNotificationRequests(withIdentifiers: oldIDs)
-            // removePending غير متزامنة؛ مهلة قصيرة ثم إضافة حتى
-            // لا يمسح الحذفُ الإشعاراتِ الجديدة بنفس المعرّفات.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                chosen.forEach { center.add($0.request) }
+            if !staleIDs.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: staleIDs)
             }
+            chosen.forEach { center.add($0.request) }
         }
     }
 
