@@ -68,8 +68,7 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                message: state.t("• التأكد من صحة الحديث",
-                                 "• Hadith authenticity check"),
+                message: state.t("• إصلاحات", "• Fixes"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",
