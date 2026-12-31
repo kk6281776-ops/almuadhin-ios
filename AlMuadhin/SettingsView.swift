@@ -1118,6 +1118,8 @@ struct FeedbackView: View {
 
 struct AboutView: View {
     @EnvironmentObject var state: AppState
+    @Environment(\.openURL) private var openURL
+    @State private var showKFGQPCNotice = false
     private var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     }
@@ -1131,16 +1133,26 @@ struct AboutView: View {
             SettingsCard {
                 Text(state.t("المصادر", "Sources"))
                     .font(.system(size: fs(17), weight: .bold)).foregroundColor(Theme.gold)
-                Text("نص المصحف: مشروع تنزيل Tanzil (tanzil.net) — CC BY 3.0")
-                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
-                Text(state.t("خط المصحف: Scheherazade New من SIL بترخيص OFL 1.1.",
-                             "Mushaf font: Scheherazade New by SIL, OFL 1.1."))
-                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                // إسناد نص المصحف وخطّه لمجمع الملك فهد كما
+                // أندرويد تمامًا: سطر قابل للضغط يعرض إشعار
+                // المصدر والرخصة الكامل (KFGQPC-NOTICE.txt)
+                // مع زر موقع المجمع.
+                Button { showKFGQPCNotice = true } label: {
+                    Text(state.t("نص المصحف وخطّه: مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)",
+                                 "Quran text and font: King Fahd Glorious Quran Printing Complex (qurancomplex.gov.sa)"))
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
                 Text(state.t("بيانات المدن GeoNames بترخيص CC BY 4.0، وأسماء الدول العربية من Unicode CLDR.",
                              "City data GeoNames CC BY 4.0; Arabic country names from Unicode CLDR."))
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 Text(state.t("الفتاوى تُعرض مباشرة من المواقع الرسمية مع رابط الأصل، ولا تُنسخ داخل التطبيق.",
                              "Fatwas are displayed directly from official sites with original links."))
+                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                Text(state.t("التأكد من صحة الحديث: يُجلب مباشرة من hdith.com وأصل الأحكام من الدرر السنية dorar.net، ولا تُحفظ النتائج داخل التطبيق.",
+                             "Hadith authenticity check: fetched live from hdith.com; verdicts originate from Dorar (dorar.net) and results are not stored in the app."))
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
             }
             SettingsCard {
@@ -1151,6 +1163,46 @@ struct AboutView: View {
                     .font(.system(size: fs(13))).foregroundColor(Theme.muted)
             }
         }
+        .sheet(isPresented: $showKFGQPCNotice) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(state.t("مصدر نص المصحف وخطّه",
+                             "Quran text and font source"))
+                    .font(.system(size: fs(20), weight: .bold))
+                    .foregroundColor(Theme.gold)
+                ScrollView {
+                    Text(Self.kfgqpcNotice)
+                        .font(.system(size: fs(14)))
+                        .foregroundColor(Theme.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                AndroidButton(title: state.t("موقع مجمع الملك فهد 🌐",
+                                             "KFGQPC website 🌐")) {
+                    if let u = URL(string: "https://qurancomplex.gov.sa") {
+                        openURL(u)
+                    }
+                }
+                AndroidButton(title: state.t("حسنًا", "OK")) {
+                    showKFGQPCNotice = false
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity,
+                   alignment: .topLeading)
+            .background(Theme.bg)
+            .environment(\.layoutDirection,
+                         state.english ? .leftToRight : .rightToLeft)
+        }
+    }
+
+    /// إشعار مصدر نص المصحف وخطّه ورخصتهما كما هو في
+    /// KFGQPC-NOTICE.txt المضمّن (نفس ملف أندرويد/هواوي).
+    private static var kfgqpcNotice: String {
+        if let url = Bundle.main.url(forResource: "KFGQPC-NOTICE",
+                                     withExtension: "txt"),
+           let text = try? String(contentsOf: url, encoding: .utf8) {
+            return text
+        }
+        return "تعذّرت قراءة إشعار الحقوق"
     }
 }
 

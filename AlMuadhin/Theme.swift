@@ -10,16 +10,22 @@ let isPadDevice = UIDevice.current.userInterfaceIdiom == .pad
 var appFontScale: CGFloat = 1
 func fs(_ size: CGFloat) -> CGFloat { size * appFontScale * (isPadDevice ? 1.22 : 1) }
 
-/// خط المصحف القرآني Scheherazade New (SIL، رخصة OFL 1.1،
-/// ملف الرخصة مع التطبيق): مصمم لترميز النص العثماني عندنا
-/// (نص Tanzil كما هو حرفيًا بلا أي تغيير) فيعرض الهمزات
-/// والألفات وعلامات الوقف والرسم العثماني صحيحة، مثل
-/// «وَبِٱلْـَٔاخِرَةِ» و«أُو۟لَٰٓئِكَ» و«ٱلصَّلَوٰةَ»،
-/// بدل خط النظام الذي كان يشوّهها. إن غاب الخط لأي سبب
-/// يرجع لخط النظام حتى لا يختفي النص أبدًا.
+/// خط المصحف الرسمي لمجمع الملك فهد KFGQPC HAFS Uthmanic
+/// Script v3.0 (uthmanic-hafs.ttf، نفس ملف أندرويد/هواوي
+/// حرفيًا) مع نص مصحف المدينة حفص KFGQPC UthmanicHafs
+/// v3.0 كما هو دون أي تعديل، فيعرض الهمزات والألفات
+/// الخنجرية والوصل وعلامات الوقف والسجدة والربع وعلامة
+/// نهاية الآية ۝ كما في المطبوع، مثل «وَبِٱلۡأٓخِرَةِ»
+/// و«أُوْلَٰٓئِكَ» و«ٱلصَّلَوٰةَ». اسم PostScript داخل
+/// الملف KFGQPCHAFSUthmanicScript-Regula واسم العائلة
+/// KFGQPC HAFS Uthmanic Script؛ نجرب الاثنين، وإن غاب
+/// الخط لأي سبب يرجع لخط النظام حتى لا يختفي النص أبدًا.
 func mushafFont(_ size: CGFloat) -> Font {
-    if UIFont(name: "ScheherazadeNew-Regular", size: size) != nil {
-        return .custom("ScheherazadeNew-Regular", size: size * 1.08)
+    for name in ["KFGQPCHAFSUthmanicScript-Regula",
+                 "KFGQPC HAFS Uthmanic Script"] {
+        if UIFont(name: name, size: size) != nil {
+            return .custom(name, size: size)
+        }
     }
     return .system(size: size)
 }

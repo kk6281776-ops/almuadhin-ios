@@ -117,7 +117,16 @@ func gunzip(resource: String) -> String? {
     return String(data: dst, encoding: .utf8)
 }
 
-// MARK: - المصحف: نص تنزيل العثماني حرفيًا بدون أي تعديل
+// MARK: - المصحف: نص مصحف المدينة حفص KFGQPC UthmanicHafs
+// v3.0 من مجمع الملك فهد حرفيًا بدون أي تعديل، نفس ملف
+// أندرويد/هواوي (quran-uthmani.txt.gz: سطر لكل آية
+// سورة|آية|نص، 114 سورة و6236 آية، بصمة النص المفكوك
+// 416e231a…cf3760b6) وبخط المجمع الرسمي uthmanic-hafs.ttf
+// (بصمة 5c476024…ad398). أسماء السور وعدد آياتها
+// ومكية/مدنية في suras.json من Tanzil Metadata 1.0
+// (CC BY)، وإشعار المصدر والرخصة في KFGQPC-NOTICE.txt.
+// البسملة آية أولى في الفاتحة فقط؛ تُعرض سطر عنوان غير
+// مرقّم قبل كل سورة عدا الفاتحة والتوبة منسوخة من 1:1.
 struct Sura: Decodable, Identifiable {
     let n: Int; let name: String; let ayas: Int; let type: String
     var id: Int { n }

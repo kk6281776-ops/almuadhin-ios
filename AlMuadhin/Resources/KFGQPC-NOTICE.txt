@@ -1,0 +1,26 @@
+نص المصحف وخطّه: مجمع الملك فهد لطباعة المصحف الشريف، المدينة المنورة.
+النص: النسخة الرقمية لمصحف المدينة النبوية برواية حفص عن عاصم
+(KFGQPC UthmanicHafs v3.0)، يُعرض كما هو دون أي تعديل على كلماته
+أو علاماته. أتاح المجمع النسخة الرقمية للاستخدام مجانًا في المجالات
+الشخصية والتجارية ومواقع الإنترنت والبرامج الحاسوبية داخل المملكة
+وخارجها.
+الخط: KFGQPC HAFS Uthmanic Script v3.0، © مجمع الملك فهد لطباعة
+المصحف الشريف 2010. رخصة الخط المضمّنة في ملفه تسمح بالاستخدام
+والنسخ والتوزيع مجانًا، وتمنع البيع والتعديل والترجمة والهندسة
+العكسية؛ يُستخدم هنا دون تعديل، والملكية باقية للمجمع.
+أسماء السور وعدد آياتها ومكية/مدنية: بيانات Tanzil Metadata 1.0
+(tanzil.net) بترخيص CC BY.
+هذا التطبيق مستقل، وليس تابعًا للمجمع ولا معتمدًا منه.
+
+Quran text and font: King Fahd Glorious Quran Printing Complex
+(KFGQPC), Madinah. Text: the digital Madinah Mushaf, Hafs narration
+(KFGQPC UthmanicHafs v3.0), shown exactly as published, unmodified.
+The Complex released the digital Mushaf for free use in personal and
+commercial work, websites and software, inside and outside Saudi
+Arabia. Font: KFGQPC HAFS Uthmanic Script v3.0, (c) 2010 KFGQPC;
+its embedded licence grants free use, copy and distribution, and
+forbids sale, modification, translation and reverse engineering.
+The font is used here unmodified; ownership remains with KFGQPC.
+Surah names, ayah counts and Meccan/Medinan data: Tanzil Metadata
+1.0 (tanzil.net), CC BY. This app is independent and is not
+affiliated with or endorsed by KFGQPC.
