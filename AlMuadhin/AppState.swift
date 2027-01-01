@@ -94,6 +94,14 @@ final class AppState: ObservableObject {
         appFontScale = CGFloat(fontScale * (accessibility ? 1.18 : 1))
     }
     func prayerName(_ i: Int) -> String { english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i] }
+    /// اسم الصلاة بتاريخها: الجمعة ظهرًا «الجمعة» للعبارات
+    /// (أذان/إقامة) و«صلاة الجمعة» للبطاقات.
+    func prayerName(_ i: Int, on date: Date) -> String {
+        PrayerCalc.shortName(i, on: date, timeZone: timeZone, english: english)
+    }
+    func prayerCardName(_ i: Int, on date: Date) -> String {
+        PrayerCalc.displayName(i, on: date, timeZone: timeZone, english: english)
+    }
 
     private init() {
         city = d.string(forKey: "city") ?? "جدة"

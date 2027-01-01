@@ -19,7 +19,7 @@ struct AudioReciter: Identifiable {
         AudioReciter(code: "saud-shuraim/r1", nameAr: "سعود الشريم", nameEn: "Saud Al-Shuraim"),
         AudioReciter(code: "ali-hudhaifi/r1", nameAr: "علي الحذيفي", nameEn: "Ali Al-Hudhaifi"),
         AudioReciter(code: "ali-jaber/r1", nameAr: "علي جابر", nameEn: "Ali Jaber"),
-        AudioReciter(code: "yousef-aidarous/r1", nameAr: "يوسف العيدروس", nameEn: "Yousef Al-Aidarous"),
+        AudioReciter(code: "yousef-aidarous/r1", nameAr: "يوسف عيدروس", nameEn: "Yousef Aidarous"),
         // تحقق 2026-12-31 من كتالوج MP3Quran الرسمي v4: كلاهما
         // حفص عن عاصم، مصحف كامل 114 سورة، has_ayah_timings،
         // وملف CDN مطابق ببصمته لملف خادمه الرسمي (سورة 1).

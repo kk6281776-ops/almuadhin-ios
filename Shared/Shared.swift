@@ -122,6 +122,34 @@ public enum PrayerCalc {
     public static let namesEN = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
     public static let prayers = [0, 2, 3, 4, 5]
 
+    /// يوم الجمعة فقط (بتوقيت المدينة): وقت الظهر هو صلاة
+    /// الجمعة، فيظهر «صلاة الجمعة» في البطاقات و«أذان
+    /// الجمعة»/«إقامة الجمعة» في العبارات، بدل الظهر. بقية
+    /// الأيام «الظهر» كما هو، ولا يتغير حساب الوقت ولا
+    /// مدة الإقامة. التحديد بتاريخ الصلاة نفسها لا بتاريخ
+    /// العرض، حتى لا يظهر اسم الجمعة لظهر السبت مثلًا.
+    public static func isFriday(_ date: Date, timeZone: TimeZone) -> Bool {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = timeZone
+        return cal.component(.weekday, from: date) == 6 // الجمعة
+    }
+    /// الاسم الكامل للبطاقات والعناوين المستقلة.
+    public static func displayName(_ index: Int, on date: Date,
+                                   timeZone: TimeZone, english: Bool) -> String {
+        if index == 2 && isFriday(date, timeZone: timeZone) {
+            return english ? "Jumu'ah" : "صلاة الجمعة"
+        }
+        return english ? namesEN[index] : names[index]
+    }
+    /// الاسم القصير داخل عبارة: «أذان الجمعة»، «إقامة
+    /// الجمعة»، «دخل وقت صلاة الجمعة».
+    public static func shortName(_ index: Int, on date: Date,
+                                 timeZone: TimeZone, english: Bool) -> String {
+        if index == 2 && isFriday(date, timeZone: timeZone) {
+            return english ? "Jumu'ah" : "الجمعة"
+        }
+        return english ? namesEN[index] : names[index]
+    }
+
     public static let methods: [PrayerMethod] = [
         .init("ummalqura", "أم القرى (السعودية)", 18.5, 0, 90, 120),
         .init("uae", "الإمارات (الرسمية)", 18.2, 18.2),
@@ -463,8 +491,8 @@ public enum WeatherText {
     public static func desc(code: Int, english: Bool) -> String {
         let ar: String, en: String
         switch code {
-        case 0: ar = "صافي"; en = "Clear"
-        case 1: ar = "صافي غالبًا"; en = "Mostly clear"
+        case 0: ar = "صافٍ"; en = "Clear"
+        case 1: ar = "صافٍ غالبًا"; en = "Mostly clear"
         case 2: ar = "غائم جزئيًا"; en = "Partly cloudy"
         case 3: ar = "غائم"; en = "Cloudy"
         case 45, 48: ar = "ضباب"; en = "Fog"

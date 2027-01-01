@@ -181,27 +181,16 @@ struct SettingsView: View {
         .androidCard()
     }
 
-    // بطاقة أصحاب الهمم في الفهرس كما أندرويد، وسماع المواقيت
-    // هنا فقط عند التفعيل
+    // بطاقة أصحاب الهمم في الفهرس: خط أكبر وتباين أعلى
+    // وأزرار أكبر. لا سماع مواقيت في آيفون (أندرويد فقط).
     private var accessibilityCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(state.t("أصحاب الهمم ♿", "Accessibility ♿"),
                    isOn: $state.accessibility)
                 .font(.system(size: fs(17), weight: .bold))
-            Text(state.t("خط أكبر وتباين أعلى وأزرار ومناطق لمس أكبر، وزر سماع المواقيت هنا داخل بطاقة أصحاب الهمم فقط.",
-                         "Larger text, higher contrast and bigger buttons and touch areas; hearing the prayer times lives only in this card."))
+            Text(state.t("خط أكبر وتباين أعلى وأزرار ومناطق لمس أكبر.",
+                         "Larger text, higher contrast and bigger buttons and touch areas."))
                 .font(.system(size: fs(14))).foregroundColor(Theme.muted)
-            if state.accessibility {
-                AndroidButton(title: state.t("🔊 سماع المواقيت", "🔊 Hear prayer times")) {
-                    SpeechService.speakTimes(state: state)
-                }
-                AndroidButton(title: state.t("إيقاف السماع", "Stop")) {
-                    SpeechService.stop()
-                }
-                Text(state.t("يوقفه أيضًا زر رفع الصوت أو خفضه.",
-                             "The volume buttons also stop it."))
-                    .font(.system(size: fs(13))).foregroundColor(Theme.muted)
-            }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity,
@@ -637,7 +626,7 @@ struct WeatherSettingsView: View {
 
 
 /// خلفية شاشة الطقس حسب الحالة والوقت (اقتراح عمر): تدرجات
-/// ورسومات مرسومة داخل التطبيق، هادية، والنص فوق بطاقات
+/// ورسومات مرسومة داخل التطبيق، هادئة، والنص فوق بطاقات
 /// شبه شفافة يبقى واضحًا. لشاشة الطقس فقط.
 struct WeatherBackground: View {
     let weather: WeatherInfo?
@@ -705,7 +694,7 @@ struct WeatherBackground: View {
                 let cloudC = Color.white.opacity(scene == "rain" ? 0.16 : 0.22)
                 switch scene {
                 case "sun", "partly", "wind":
-                    // شمس بأشعة هادية أعلى الشاشة
+                    // شمس بأشعة هادئة أعلى الشاشة
                     let cx = w * 0.78, cy = h * 0.13, r: CGFloat = 34
                     for i in 0..<12 {
                         let a = Double(i) * Double.pi / 6
@@ -924,7 +913,7 @@ struct InterfaceSettingsView: View {
                     ColorRow(title: state.t("لون الرأس", "Header color"),
                              hex: $state.headerHex)
                 } else {
-                    Text(state.t("الرأس نهاري هادي من الشروق وليلي من المغرب.",
+                    Text(state.t("الرأس نهاري هادئ من الشروق وليلي من المغرب.",
                                  "Header is calm daylight from sunrise, night from Maghrib."))
                         .font(.system(size: fs(13))).foregroundColor(Theme.muted)
                 }
@@ -975,10 +964,16 @@ struct BgColorRow: View {
     }
 }
 
+/// اختيار المدينة يدويًا: دولة ← منطقة ← مدينة، مثل
+/// أندرويد. البحث عن مدينة مباشرة يبقى، ودولة بلا مناطق
+/// تنتقل لمدنها مباشرة، و«كل المدن» تبقي مدن الدولة كلها
+/// في المتناول. الاختيار يوقف GPS ويبقى محفوظًا.
 struct CityPickerView: View {
     @EnvironmentObject var state: AppState
     @State private var query = ""
     @State private var country: Country? = nil
+    @State private var region: Region? = nil
+    @State private var allCities = false
     var body: some View {
         List {
             if !query.isEmpty {
@@ -986,14 +981,47 @@ struct CityPickerView: View {
                     Button { choose(place) } label: { placeRow(place) }
                 }
             } else if let country {
-                ForEach(PlacesData.places(country: country.code, region: nil).prefix(200)) { place in
-                    Button { choose(place) } label: { placeRow(place) }
+                let countryRegions = PlacesData.regions(country: country.code)
+                if region == nil && !allCities && !countryRegions.isEmpty {
+                    backRow { self.country = nil }
+                    Button { allCities = true } label: {
+                        Text(state.t("كل المدن", "All cities"))
+                            .font(.system(size: fs(17), weight: .bold))
+                    }
+                    ForEach(countryRegions) { r in
+                        Button { region = r } label: {
+                            HStack {
+                                Text(r.name).font(.system(size: fs(17)))
+                                Spacer()
+                                Text(state.english ? "›" : "‹")
+                                    .font(.system(size: fs(22), weight: .bold))
+                                    .foregroundColor(Theme.gold)
+                            }
+                        }
+                    }
+                } else {
+                    backRow {
+                        if countryRegions.isEmpty { self.country = nil }
+                        region = nil; allCities = false
+                    }
+                    ForEach(PlacesData.places(country: country.code,
+                                              region: region?.code).prefix(500)) { place in
+                        Button { choose(place) } label: { placeRow(place) }
+                    }
                 }
             } else {
                 ForEach(PlacesData.countries) { c in
-                    Button { country = c } label: {
-                        Text(state.english ? c.nameEn : c.nameAr)
-                            .font(.system(size: fs(17)))
+                    Button {
+                        country = c; region = nil; allCities = false
+                    } label: {
+                        HStack {
+                            Text(state.english ? c.nameEn : c.nameAr)
+                                .font(.system(size: fs(17)))
+                            Spacer()
+                            Text(state.english ? "›" : "‹")
+                                .font(.system(size: fs(22), weight: .bold))
+                                .foregroundColor(Theme.gold)
+                        }
                     }
                 }
             }
@@ -1004,9 +1032,22 @@ struct CityPickerView: View {
         .foregroundColor(Theme.text)
         .tint(Theme.gold)
         .searchable(text: $query, prompt: state.t("ابحث عن مدينة", "Search city"))
-        .navigationTitle(country.map { state.english ? $0.nameEn : $0.nameAr }
-                         ?? state.t("الدولة", "Country"))
+        .navigationTitle(title)
         .onAppear { PlacesData.loadIfNeeded() }
+    }
+    private var title: String {
+        if let region { return region.name }
+        if let country {
+            return state.english ? country.nameEn : country.nameAr
+        }
+        return state.t("الدولة", "Country")
+    }
+    private func backRow(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(state.t("↩ رجوع", "↩ Back"))
+                .font(.system(size: fs(17), weight: .bold))
+                .foregroundColor(Theme.gold)
+        }
     }
     private func placeRow(_ p: Place) -> some View {
         HStack {
@@ -1213,35 +1254,6 @@ struct AboutView: View {
         return "تعذّرت قراءة إشعار الحقوق"
     }
 }
-
-import AVFoundation
-enum SpeechService {
-    private static let synth = AVSpeechSynthesizer()
-    private static var volumeObservation: NSKeyValueObservation?
-    private static var lastVolume: Float = 0
-    static func speakTimes(state: AppState) {
-        stop()
-        let times = DayTimes.compute(snapshot: state.snapshot(), on: Date())
-        let intro = state.t("مواقيت الصلاة في \(state.city): ",
-                            "Prayer times in \(state.city): ")
-        let text = intro + PrayerCalc.prayers.map {
-            "\(state.prayerName($0)) \(fmtTime(times.dates[$0], tz: state.timeZone, english: state.english))"
-        }.joined(separator: "، ")
-        let u = AVSpeechUtterance(string: text)
-        u.voice = AVSpeechSynthesisVoice(language: state.english ? "en-US" : "ar-SA")
-        synth.speak(u)
-        lastVolume = AVAudioSession.sharedInstance().outputVolume
-        volumeObservation = AVAudioSession.sharedInstance()
-            .observe(\.outputVolume, options: [.new]) { _, change in
-                if let v = change.newValue, v != lastVolume { stop() }
-            }
-    }
-    static func stop() {
-        synth.stopSpeaking(at: .immediate)
-        volumeObservation?.invalidate(); volumeObservation = nil
-    }
-}
-
 
 /// صوت القارئ (آيفون فقط، تجربة المصحف الصوتي): اختيار قارئ
 /// المصحف الصوتي والضغط على الآية من قراء MP3Quran الذين

@@ -150,8 +150,8 @@ struct HomeView: View {
                     // شريط عدّاد الصلاة القادمة الداكن داخل الرأس
                     VStack(spacing: 2) {
                         HStack {
-                            Text(state.t("أذان \(state.prayerName(nextAdhan.index)) \(fmtTime(nextAdhan.date, tz: state.timeZone, english: state.english))",
-                                         "\(state.prayerName(nextAdhan.index)) adhan \(fmtTime(nextAdhan.date, tz: state.timeZone, english: state.english))"))
+                            Text(state.t("أذان \(state.prayerName(nextAdhan.index, on: nextAdhan.date)) \(fmtTime(nextAdhan.date, tz: state.timeZone, english: state.english))",
+                                         "\(state.prayerName(nextAdhan.index, on: nextAdhan.date)) adhan \(fmtTime(nextAdhan.date, tz: state.timeZone, english: state.english))"))
                                 .font(.system(size: fs(18), weight: .bold))
                                 .foregroundColor(Theme.gold)
                             Spacer()
@@ -161,8 +161,8 @@ struct HomeView: View {
                                 .monospacedDigit()
                         }
                         if let iq = iqamaPhase {
-                            Text(state.t("إقامة \(state.prayerName(iq.index)) بعد \(durationText(to: iq.date, now: now, english: false))",
-                                         "\(state.prayerName(iq.index)) iqama in \(durationText(to: iq.date, now: now, english: true))"))
+                            Text(state.t("إقامة \(state.prayerName(iq.index, on: iq.date)) بعد \(durationText(to: iq.date, now: now, english: false))",
+                                         "\(state.prayerName(iq.index, on: iq.date)) iqama in \(durationText(to: iq.date, now: now, english: true))"))
                                 .font(.system(size: fs(16), weight: .bold))
                                 .foregroundColor(Theme.gold)
                                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -339,8 +339,8 @@ struct HomeView: View {
             get: { editingIqamaOrder.map { IqamaEdit(order: $0) } },
             set: { editingIqamaOrder = $0?.order })) { edit in
             VStack(spacing: 16) {
-                Text(state.t("إقامة \(state.prayerName(PrayerCalc.prayers[edit.order]))",
-                             "\(state.prayerName(PrayerCalc.prayers[edit.order])) iqama"))
+                Text(state.t("إقامة \(state.prayerName(PrayerCalc.prayers[edit.order], on: Date()))",
+                             "\(state.prayerName(PrayerCalc.prayers[edit.order], on: Date())) iqama"))
                     .font(.system(size: fs(22), weight: .bold)).foregroundColor(Theme.gold)
                 Text(state.t("بعد كم دقيقة من الأذان تقام الصلاة؟",
                              "How many minutes after the adhan is iqama?"))
@@ -400,7 +400,7 @@ struct HomeView: View {
             }
         } label: {
         VStack(spacing: 2) {
-            Text("\(prayerIcons[i]) \(state.prayerName(i))")
+            Text("\(prayerIcons[i]) \(state.prayerCardName(i, on: times.dates[i]))")
                 .font(.system(size: fs(isPadDevice ? 15.5 : 19), weight: .bold))
                 .foregroundColor(highlighted ? Theme.inkOnGold : Theme.text)
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -443,7 +443,7 @@ struct HomeView: View {
             }
         } label: {
             VStack(spacing: 3) {
-                Text("\(prayerIcons[i]) \(state.prayerName(i))")
+                Text("\(prayerIcons[i]) \(state.prayerCardName(i, on: times.dates[i]))")
                     .font(.system(size: fs(16), weight: .bold))
                     .foregroundColor(highlighted ? Theme.inkOnGold : Theme.text)
                     .lineLimit(1).minimumScaleFactor(0.65)
@@ -978,7 +978,7 @@ struct MushafView: View {
                     .lineLimit(isPadDevice ? 2 : nil)
                     .minimumScaleFactor(isPadDevice ? 0.65 : 1)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(state.t("\(arabicNum(sura.ayas)) آية • \(sura.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)",
+                Text(state.t("\(arabicNum(sura.ayas)) آية • \(sura.type == "Meccan" ? "مكية" : "مدنية")",
                              "\(arabicNum(sura.ayas)) ayahs • \(sura.type == "Meccan" ? "Meccan" : "Medinan") (per Tanzil data)"))
                     .font(.system(size: fs(14))).foregroundColor(mMuted)
                     .lineLimit(isPadDevice ? 2 : nil)
@@ -1075,7 +1075,7 @@ struct SuraView: View {
         return state.english ? suraNamesEN[n - 1] : s.name
     }
     private func meta(_ s: Sura) -> String {
-        state.t("\(arabicNum(s.ayas)) آية • \(s.type == "Meccan" ? "مكية" : "مدنية") (حسب بيانات تنزيل)",
+        state.t("\(arabicNum(s.ayas)) آية • \(s.type == "Meccan" ? "مكية" : "مدنية")",
                 "\(arabicNum(s.ayas)) ayahs • \(s.type == "Meccan" ? "Meccan" : "Medinan") (per Tanzil data)")
     }
     private func clampedAya(sura n: Int, aya: Int) -> Int {
@@ -1574,7 +1574,7 @@ struct SuraView: View {
                                         showToast(state.t("أُزيلت العلامة المرجعية", "Bookmark removed"))
                                     } else {
                                         bookmarkSura = sura.n; bookmarkAya = aya
-                                        showToast(state.t("انحفظت العلامة: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))",
+                                        showToast(state.t("حُفظت العلامة: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))",
                                                           "Bookmark saved: Surah \(suraName(sura.n)), ayah \(arabicNum(aya))"))
                                     }
                                 } label: {
@@ -1789,7 +1789,7 @@ struct SuraView: View {
                     } else {
                         bookmarkSura = sura.n
                         bookmarkAya = aya
-                        showToast(state.t("انحفظت العلامة: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))",
+                        showToast(state.t("حُفظت العلامة: سورة \(suraName(sura.n))، الآية \(arabicNum(aya))",
                                           "Bookmark saved: Surah \(suraName(sura.n)), ayah \(arabicNum(aya))"))
                     }
                 } label: {

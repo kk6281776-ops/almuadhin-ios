@@ -4,6 +4,10 @@ import Compression
 // MARK: - مدن العالم (GeoNames + CLDR، نفس بيانات أندرويد)
 struct Country: Identifiable { let code: String; let nameAr: String; let nameEn: String
     var id: String { code } }
+struct Region: Identifiable {
+    let code: String; let name: String
+    var id: String { code }
+}
 struct Place: Identifiable {
     let country: String; let admin1: String; let nameEn: String; let nameAr: String
     let lat: Double; let lng: Double; let tz: String; let population: Int
@@ -12,7 +16,7 @@ struct Place: Identifiable {
 
 enum PlacesData {
     static private(set) var countries: [Country] = []
-    static private(set) var regions: [String: [String]] = [:] // cc -> أسماء مناطق
+    static private(set) var regions: [String: [Region]] = [:] // cc -> مناطق برموزها
     static private(set) var places: [Place] = []
     private static var loaded = false
 
@@ -38,7 +42,8 @@ enum PlacesData {
                 guard p.count >= 2 else { continue }
                 let key = String(p[0]) // CC.code
                 let cc = String(key.prefix(2))
-                regions[cc, default: []].append(String(p[1]))
+                let code = String(key.dropFirst(3))
+                regions[cc, default: []].append(Region(code: code, name: String(p[1])))
             }
         }
         if let text = gunzip(resource: "places.txt") {
@@ -55,10 +60,21 @@ enum PlacesData {
         }
     }
 
+    /// مناطق دولة فيها مدن فعلًا في البيانات، مرتبة بالاسم.
+    /// دولة بلا مناطق (أو مدنها بلا رمز منطقة) ترجع فارغة
+    /// فينتقل الاختيار من الدولة للمدينة مباشرة.
+    static func regions(country: String) -> [Region] {
+        loadIfNeeded()
+        let codes = Set(places.filter { $0.country == country }.map(\.admin1))
+        return (regions[country] ?? []).filter { codes.contains($0.code) }
+            .sorted { $0.name < $1.name }
+    }
+    /// مدن دولة، أو مدن منطقة واحدة منها إن حُددت برمزها.
     static func places(country: String, region: String?) -> [Place] {
         loadIfNeeded()
-        return places.filter { $0.country == country }
-            .sorted { $0.population > $1.population }
+        return places.filter {
+            $0.country == country && (region == nil || $0.admin1 == region)
+        }.sorted { $0.population > $1.population }
     }
     static func normalize(_ text: String) -> String {
         var t = text.lowercased()

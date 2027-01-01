@@ -30,7 +30,7 @@ struct WidgetConfig {
     /// (طلب عمر): يختارها المستخدم لكل ويدجت على حدة أو
     /// يلغيها؛ مفعّلة = خامة زجاجية بلا إطار ولا حدود
     /// بطاقات ولا أسود صلب، ملغاة = الداكنة كما هي.
-    /// نسخ «شفاف» أصلًا يبدأ خيارها مفعّلًا.
+    /// نسخ «زجاجي» أصلًا يبدأ خيارها مفعّلًا.
     var glassBackground = false
     /// لون هذا الويدجت وحده؛ «لون التطبيق» هو لون التمييز
     /// المختار في إعدادات التطبيق كما كان.
@@ -320,8 +320,23 @@ func wTime(_ d: Date, _ s: WidgetSnapshot) -> String {
     f.dateFormat = "h:mm a"
     return f.string(from: d)
 }
+/// اسم الصلاة القادمة المستقل: الجمعة ظهرًا «صلاة الجمعة».
 func wName(_ e: Entry) -> String {
-    e.snapshot.english ? PrayerCalc.namesEN[e.next.index] : PrayerCalc.names[e.next.index]
+    PrayerCalc.displayName(e.next.index, on: e.next.date,
+        timeZone: TimeZone(identifier: e.snapshot.timeZoneID) ?? .current,
+        english: e.snapshot.english)
+}
+/// الاسم القصير داخل عبارة: «أذان الجمعة»/«إقامة الجمعة».
+func wShortName(_ e: Entry) -> String {
+    PrayerCalc.shortName(e.next.index, on: e.next.date,
+        timeZone: TimeZone(identifier: e.snapshot.timeZoneID) ?? .current,
+        english: e.snapshot.english)
+}
+/// اسم بطاقة في مواقيت اليوم بتاريخ وقتها نفسه.
+func wCardName(_ e: Entry, _ i: Int) -> String {
+    PrayerCalc.displayName(i, on: e.times.dates[i],
+        timeZone: TimeZone(identifier: e.snapshot.timeZoneID) ?? .current,
+        english: e.snapshot.english)
 }
 func wHijri(_ e: Entry) -> String {
     let m = e.snapshot.english ? Hijri.monthsEN[e.hijri.1] : Hijri.months[e.hijri.1]
@@ -576,8 +591,8 @@ struct TimesWidgetView: View {
                 }
                 HStack {
                     Text(entry.next.isIqama
-                         ? (entry.snapshot.english ? "Iqama \(wName(entry))" : "إقامة \(wName(entry))")
-                         : (entry.snapshot.english ? "Adhan \(wName(entry))" : "أذان \(wName(entry))"))
+                         ? (entry.snapshot.english ? "Iqama \(wShortName(entry))" : "إقامة \(wShortName(entry))")
+                         : (entry.snapshot.english ? "Adhan \(wShortName(entry))" : "أذان \(wShortName(entry))"))
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Spacer()
                     if entry.config.showCountdown {
@@ -607,7 +622,7 @@ struct TimesWidgetView: View {
                       font: CGFloat) -> some View {
         let isNext = i == entry.next.index
         HStack(spacing: 4) {
-            Text("\(prayerEmoji[i]) \(entry.snapshot.english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i])")
+            Text("\(prayerEmoji[i]) \(wCardName(entry, i))")
                 .fontWeight(isNext ? .bold : .regular)
                 .lineLimit(1).minimumScaleFactor(0.65)
             Spacer(minLength: 2)
@@ -652,7 +667,7 @@ struct TimesWidgetView: View {
                          rowH: CGFloat) -> some View {
         let isNext = i == entry.next.index
         VStack(spacing: max(2, rowH * 0.05)) {
-            Text("\(prayerEmoji[i]) \(entry.snapshot.english ? PrayerCalc.namesEN[i] : PrayerCalc.names[i])")
+            Text("\(prayerEmoji[i]) \(wCardName(entry, i))")
                 .font(.system(size: font, weight: isNext ? .bold : .regular))
                 .lineLimit(1).minimumScaleFactor(0.65)
             Text(wTime(entry.times.dates[i], entry.snapshot))
@@ -1094,7 +1109,7 @@ struct IstighfarConfigIntent: WidgetConfigurationIntent {
 }
 
 
-/// نسخ الويدجتات الشفافة أصلًا: خيار «خلفية زجاجية» فيها
+/// نسخ الويدجتات الزجاجية أصلًا: خيار «خلفية زجاجية» فيها
 /// يبدأ مفعّلًا في تحرير الويدجت، ويقدر المستخدم يلغيه.
 @available(iOSApplicationExtension 17.0, *)
 struct PrayerSmallTransparentConfigIntent: WidgetConfigurationIntent {
@@ -1259,7 +1274,7 @@ struct SmallWidget: Widget {
         .containerBackgroundRemovable(true)
     }
 }
-/// الصلاة القادمة – شفاف بدون إطار، بكل أحجام الصغير.
+/// الصلاة القادمة – زجاجي بدون إطار، بكل أحجام الصغير.
 struct SmallTransparentWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "SmallPrayerTransparent",
@@ -1268,8 +1283,8 @@ struct SmallTransparentWidget: Widget {
             SmallWidgetView(entry: entry, transparent: entry.config.glassBackground)
                 .widgetBackground(glass: entry.config.glassBackground)
         }
-        .configurationDisplayName("الصلاة القادمة – شفاف")
-        .description("شفاف بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
+        .configurationDisplayName("الصلاة القادمة – زجاجي")
+        .description("زجاجي بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1303,7 +1318,7 @@ struct TimesWidget: Widget {
         .containerBackgroundRemovable(true)
     }
 }
-/// مواقيت اليوم – شفاف بدون إطار ولا حدود بطاقات، بكل الأحجام.
+/// مواقيت اليوم – زجاجي بدون إطار ولا حدود بطاقات، بكل الأحجام.
 struct TimesTransparentWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "TodayTimesTransparent",
@@ -1312,8 +1327,8 @@ struct TimesTransparentWidget: Widget {
             TimesWidgetView(entry: entry, transparent: entry.config.glassBackground)
                 .widgetBackground(glass: entry.config.glassBackground)
         }
-        .configurationDisplayName("مواقيت اليوم – شفاف")
-        .description("شفاف بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
+        .configurationDisplayName("مواقيت اليوم – زجاجي")
+        .description("زجاجي بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
@@ -1392,7 +1407,7 @@ struct LockIstighfarView: View {
         }
     }
 }
-/// المسبحة – شفاف بدون إطار، بكل أحجام الشاشة الرئيسية.
+/// المسبحة – زجاجي بدون إطار، بكل أحجام الشاشة الرئيسية.
 struct TasbihTransparentWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "TasbihTransparent",
@@ -1401,13 +1416,13 @@ struct TasbihTransparentWidget: Widget {
             TasbihWidgetView(entry: entry)
                 .widgetBackground(glass: entry.config.glassBackground)
         }
-        .configurationDisplayName("المسبحة – شفاف")
-        .description("شفاف بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
+        .configurationDisplayName("المسبحة – زجاجي")
+        .description("زجاجي بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }
 }
-/// استغفر الله – شفاف بدون إطار، بكل أحجام الشاشة الرئيسية.
+/// استغفر الله – زجاجي بدون إطار، بكل أحجام الشاشة الرئيسية.
 struct IstighfarTransparentWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "IstighfarTransparent",
@@ -1416,8 +1431,8 @@ struct IstighfarTransparentWidget: Widget {
             IstighfarWidgetView(entry: entry)
                 .widgetBackground(glass: entry.config.glassBackground)
         }
-        .configurationDisplayName("استغفر الله – شفاف")
-        .description("شفاف بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
+        .configurationDisplayName("استغفر الله – زجاجي")
+        .description("زجاجي بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
         .supportedFamilies([.systemSmall, .systemExtraLarge])
         .containerBackgroundRemovable(true)
     }

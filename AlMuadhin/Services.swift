@@ -144,10 +144,10 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                 let dayID = idFmt.string(from: t)
                 if t > now {
                     requests.append((t, make(id: "adhan-\(dayID)-\(order)", date: t,
-                                         title: state.t("أذان \(state.prayerName(idx))",
-                                                        "\(state.prayerName(idx)) adhan"),
-                                         body: state.t("دخل وقت صلاة \(state.prayerName(idx)) — الإقامة بعد \(state.iqama[order]) دقيقة",
-                                                       "It is \(state.prayerName(idx)) time — iqama in \(state.iqama[order]) min"),
+                                         title: state.t("أذان \(state.prayerName(idx, on: t))",
+                                                        "\(state.prayerName(idx, on: t)) adhan"),
+                                         body: state.t("دخل وقت صلاة \(state.prayerName(idx, on: t)) — الإقامة بعد \(state.iqama[order]) دقيقة",
+                                                       "It is \(state.prayerName(idx, on: t)) time — iqama in \(state.iqama[order]) min"),
                                          sound: state.adhanSound
                                             ? "takbir_\(state.voice).caf" : nil,
                                          prayerIndex: idx, kind: "adhan")))
@@ -159,8 +159,8 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                 if iqama > now {
                     requests.append((iqama, make(
                         id: "iqama-\(dayID)-\(order)", date: iqama,
-                        title: state.t("حان وقت إقامة صلاة \(state.prayerName(idx))",
-                                       "It is iqama time for \(state.prayerName(idx))"),
+                        title: state.t("حان وقت إقامة صلاة \(state.prayerName(idx, on: t))",
+                                       "It is iqama time for \(state.prayerName(idx, on: t))"),
                         body: state.t("تقبل الله منا ومنكم",
                                       "May Allah accept it from us and from you"),
                         sound: "default", prayerIndex: idx, kind: "iqama")))

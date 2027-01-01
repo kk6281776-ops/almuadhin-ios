@@ -24,6 +24,18 @@ final class AlMuadhinTests: XCTestCase {
         let b = PrayerCalc.qiblaBearing(lat: 21.4858, lng: 39.1925)
         XCTAssertTrue(b > 85 && b < 100) // جدة غرب مكة تقريبًا: شرق مائل شمال
     }
+    func testFridayDhuhrNames() {
+        let tz = TimeZone(identifier: "Asia/Riyadh")!
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = tz
+        // 2027-01-01 جمعة، و2027-01-02 سبت
+        let friday = cal.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 12))!
+        let saturday = cal.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 12))!
+        XCTAssertEqual(PrayerCalc.displayName(2, on: friday, timeZone: tz, english: false), "صلاة الجمعة")
+        XCTAssertEqual(PrayerCalc.shortName(2, on: friday, timeZone: tz, english: false), "الجمعة")
+        XCTAssertEqual(PrayerCalc.displayName(2, on: saturday, timeZone: tz, english: false), "الظهر")
+        XCTAssertEqual(PrayerCalc.shortName(2, on: saturday, timeZone: tz, english: false), "الظهر")
+        XCTAssertEqual(PrayerCalc.displayName(3, on: friday, timeZone: tz, english: false), "العصر")
+    }
     func testNoHijriNewYearOccasion() {
         XCTAssertNil(Hijri.occasion(month0: 0, day: 1))
     }
