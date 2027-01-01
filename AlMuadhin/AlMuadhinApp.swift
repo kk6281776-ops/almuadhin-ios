@@ -68,8 +68,8 @@ struct AlMuadhinApp: App {
             AndroidDialog(
                 title: state.t("وش الجديد في نسخة \(version)؟ ✨",
                                "What's new in version \(version)? ✨"),
-                message: state.t("• إصلاحات",
-                                 "• Fixes"),
+                message: state.t("• المصحف صفحات كاملة",
+                                 "• Mushaf in full pages"),
                 bodySize: 16,
                 footer: state.t(
                     "تظهر هذه النافذة مرة واحدة فقط بعد التحديث.",

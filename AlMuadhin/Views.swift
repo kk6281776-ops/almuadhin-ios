@@ -1358,8 +1358,12 @@ struct SuraView: View {
     // الصفحة نفسها بلا قصّ ولا تداخل. ضغط الآية يشغّلها
     // كاملة ويقف عند نهايتها كما هو، والعلامة ومتابعة
     // القراءة تحفظان السورة/الآية وترجعان لنفس الصفحة.
+    /// خط الصفحة الكاملة أكبر من خط «كل آية لحالها» حتى تملأ
+    /// الآيات الشاشة مثل مصحف المدينة؛ زرّا الخط +/− يغيّرانه
+    /// بنفس النسبة ويُحفظ الاختيار كما هو.
     private var pageFontSize: Double {
-        isPadDevice ? padFontSize : fontSize
+        isPadDevice ? min(52, max(30, padFontSize * 1.08))
+                    : min(48, max(20, fontSize * 1.18))
     }
     private func setPageWithoutSaving(_ index: Int) {
         suppressPageSave = true
@@ -1408,34 +1412,78 @@ struct SuraView: View {
             MushafPages.pageIndex(sura: bookmarkSura, aya: aya))
     }
 
+    /// زر صغير مدمج لشريط أدوات الصفحة حتى لا تزحم الأزرار
+    /// الصفحة ولا تصغّرها وسط الشاشة.
+    private func smallChip(_ title: String, gold: Bool) -> some View {
+        Text(title)
+            .font(.system(size: fs(13), weight: gold ? .bold : .regular))
+            .foregroundColor(gold ? Theme.inkOnGold : mText)
+            .lineLimit(1).minimumScaleFactor(0.65)
+            .frame(maxWidth: .infinity)
+            .frame(height: 34)
+            .padding(.horizontal, 6)
+            .background(gold
+                ? AnyShapeStyle(LinearGradient(colors: [mAccent.opacity(0.96), Theme.goldDark],
+                                               startPoint: .top, endPoint: .bottom))
+                : AnyShapeStyle(mCard))
+            .overlay(RoundedRectangle(cornerRadius: 10)
+                .stroke(gold ? mAccent.opacity(0.65) : mStroke, lineWidth: 1))
+            .cornerRadius(10)
+    }
+
+    /// صفحة المصحف كامل الشاشة: شريط أدوات مدمج من سطرين
+    /// صغيرين فقط، والصفحة نفسها تملأ بقية الشاشة كلها بلا
+    /// بطاقة صغيرة وسطها وبلا فراغات كبيرة، وتمتد ورقتها خلف
+    /// الشريط السفلي العائم. التنقل بالسحب أو بزرّي أسفل
+    /// الصفحة، ورقمها ظاهر أسفلها فوق الشريط.
     private var pagesBody: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
                     Button { dismiss() } label: {
-                        chip(state.t("☰ السور", "☰ Surahs"), gold: false)
+                        smallChip(state.t("☰ السور", "☰ Surahs"), gold: false)
                     }
                     .buttonStyle(.plain)
-                    .frame(width: isPadDevice ? 130 : 96)
-                    VStack(spacing: 1) {
+                    .frame(width: isPadDevice ? 120 : 84)
+                    VStack(spacing: 0) {
                         Text(state.t("سورة \(suraName(suraNum))",
                                      "Surah \(suraName(suraNum))"))
-                            .font(.system(size: fs(24), weight: .bold))
+                            .font(.system(size: fs(19), weight: .bold))
                             .foregroundColor(mText)
                             .lineLimit(1).minimumScaleFactor(0.7)
                         Text(state.t("الجزء \(arabicNum(MushafPages.juz(sura: suraNum, aya: currentAya))) • صفحة \(arabicNum(pageIndex + 1)) من \(arabicNum(MushafPages.all.count))",
                                      "Juz \(arabicNum(MushafPages.juz(sura: suraNum, aya: currentAya))) • Page \(arabicNum(pageIndex + 1)) of \(arabicNum(MushafPages.all.count))"))
-                            .font(.system(size: fs(13))).foregroundColor(mMuted)
+                            .font(.system(size: fs(11.5))).foregroundColor(mMuted)
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
-                    Button { night.toggle() } label: {
-                        chip(night ? "☀️" : "🌙", gold: false)
+                    if bookmarkSura >= 1 && bookmarkSura <= 114
+                        && bookmarkAya >= 1 && !bookmarkIsCurrent {
+                        Button { goToBookmarkPage() } label: {
+                            smallChip(state.t("🔖 \(suraName(bookmarkSura)) \(arabicNum(clampedAya(sura: bookmarkSura, aya: bookmarkAya)))",
+                                              "🔖 \(suraName(bookmarkSura)) \(arabicNum(clampedAya(sura: bookmarkSura, aya: bookmarkAya)))"),
+                                      gold: false)
+                        }
+                        .buttonStyle(.plain)
+                        .frame(width: isPadDevice ? 170 : 104)
                     }
-                    .buttonStyle(.plain).frame(width: 56)
+                    Button { night.toggle() } label: {
+                        smallChip(night ? "☀️" : "🌙", gold: false)
+                    }
+                    .buttonStyle(.plain).frame(width: 48)
                 }
-                .padding(.horizontal, 11).padding(.top, 10)
+                .padding(.horizontal, 8).padding(.top, 6)
                 HStack(spacing: 6) {
+                    Button { displayMode = "pages" } label: {
+                        smallChip(state.t("📖 صفحات كاملة", "📖 Full pages"),
+                                  gold: true)
+                    }
+                    .buttonStyle(.plain).frame(maxWidth: .infinity)
+                    Button { displayMode = "ayah" } label: {
+                        smallChip(state.t("كل آية لحالها", "Ayah by ayah"),
+                                  gold: false)
+                    }
+                    .buttonStyle(.plain).frame(maxWidth: .infinity)
                     Button {
                         if isPadDevice {
                             padFont = min(48, max(24, padFontSize - 2))
@@ -1443,13 +1491,14 @@ struct SuraView: View {
                             fontSize = max(18, min(42, fontSize - 2))
                         }
                     } label: {
-                        chip(state.t("الخط −", "Font −"), gold: false)
+                        smallChip("−", gold: false)
                     }
-                    .buttonStyle(.plain).frame(maxWidth: .infinity)
+                    .buttonStyle(.plain).frame(width: isPadDevice ? 64 : 42)
+                    .accessibilityLabel(state.t("تصغير الخط", "Smaller font"))
                     Text("\(Int(pageFontSize))")
-                        .font(.system(size: fs(15), weight: .bold))
+                        .font(.system(size: fs(14), weight: .bold))
                         .foregroundColor(mMuted)
-                        .frame(width: 44)
+                        .frame(width: 32)
                     Button {
                         if isPadDevice {
                             padFont = min(48, max(24, padFontSize + 2))
@@ -1457,87 +1506,71 @@ struct SuraView: View {
                             fontSize = max(18, min(42, fontSize + 2))
                         }
                     } label: {
-                        chip(state.t("الخط +", "Font +"), gold: false)
+                        smallChip("+", gold: false)
                     }
-                    .buttonStyle(.plain).frame(maxWidth: .infinity)
+                    .buttonStyle(.plain).frame(width: isPadDevice ? 64 : 42)
+                    .accessibilityLabel(state.t("تكبير الخط", "Larger font"))
                     Button { toggleBookmarkCurrent() } label: {
-                        chip(bookmarkIsCurrent
-                             ? state.t("🔖 محفوظة", "🔖 Bookmarked")
-                             : state.t("🔖 علامة", "🔖 Bookmark"),
-                             gold: bookmarkIsCurrent)
+                        smallChip(bookmarkIsCurrent
+                                  ? state.t("🔖 محفوظة", "🔖 Saved")
+                                  : state.t("🔖 علامة", "🔖 Mark"),
+                                  gold: bookmarkIsCurrent)
                     }
-                    .buttonStyle(.plain).frame(maxWidth: .infinity)
-                    if bookmarkSura >= 1 && bookmarkSura <= 114
-                        && bookmarkAya >= 1 && !bookmarkIsCurrent {
-                        Button { goToBookmarkPage() } label: {
-                            chip(state.t("🔖 \(suraName(bookmarkSura)) \(arabicNum(clampedAya(sura: bookmarkSura, aya: bookmarkAya)))",
-                                         "🔖 \(suraName(bookmarkSura)) \(arabicNum(clampedAya(sura: bookmarkSura, aya: bookmarkAya)))"),
-                                 gold: false)
+                    .buttonStyle(.plain).frame(width: isPadDevice ? 110 : 72)
+                }
+                .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 6)
+                ZStack(alignment: .top) {
+                    if isPadDevice {
+                        TabView(selection: Binding(
+                            get: { pageIndex / 2 },
+                            set: { pageIndex = $0 * 2 })) {
+                            ForEach(0..<((MushafPages.all.count + 1) / 2),
+                                    id: \.self) { spread in
+                                fullSpreadView(spread).tag(spread)
+                            }
                         }
-                        .buttonStyle(.plain).frame(maxWidth: .infinity)
+                        .tabViewStyle(.page(indexDisplayMode: .never))
+                        .environment(\.layoutDirection, .rightToLeft)
+                        .onChange(of: pageIndex) { pageTurned(to: $0) }
+                    } else {
+                        TabView(selection: $pageIndex) {
+                            ForEach(MushafPages.all) { page in
+                                fullPageView(page).tag(page.number - 1)
+                            }
+                        }
+                        .tabViewStyle(.page(indexDisplayMode: .never))
+                        .environment(\.layoutDirection, .rightToLeft)
+                        .onChange(of: pageIndex) { pageTurned(to: $0) }
                     }
                 }
-                .padding(.horizontal, 11).padding(.top, 6)
-                displayModeToggle
-                    .padding(.horizontal, 11).padding(.top, 6)
-                Text(state.t("اسحب للتنقل بين الصفحات، واضغط أي آية لتشغيلها بصوت \(audio.reciter.nameAr) وتقف عند نهايتها، وزر 🔖 يحفظ علامتك عند آخر آية ضغطتها أو أول الصفحة",
-                             "Swipe between pages; tap an ayah to play it in \(audio.reciter.nameAr)'s voice, stopping at its end; 🔖 bookmarks the last ayah you tapped or the page start"))
-                    .font(.system(size: fs(12))).foregroundColor(mMuted)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 2)
-                if isPadDevice {
-                    TabView(selection: Binding(
-                        get: { pageIndex / 2 },
-                        set: { pageIndex = $0 * 2 })) {
-                        ForEach(0..<((MushafPages.all.count + 1) / 2),
-                                id: \.self) { spread in
-                            fullSpreadView(spread).tag(spread)
-                        }
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    .environment(\.layoutDirection, .rightToLeft)
-                    .onChange(of: pageIndex) { pageTurned(to: $0) }
-                } else {
-                    TabView(selection: $pageIndex) {
-                        ForEach(MushafPages.all) { page in
-                            fullPageView(page).tag(page.number - 1)
-                        }
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    .environment(\.layoutDirection, .rightToLeft)
-                    .onChange(of: pageIndex) { pageTurned(to: $0) }
-                }
-                HStack(spacing: 6) {
-                    Button {
-                        let step = isPadDevice ? 2 : 1
-                        if pageIndex >= step { pageIndex -= step }
-                    } label: {
-                        chip(state.t("الصفحة السابقة", "Previous page"),
-                             gold: false)
-                    }
-                    .buttonStyle(.plain).frame(maxWidth: .infinity)
-                    .opacity(pageIndex > 0 ? 1 : 0.5)
-                    Text(state.t("صفحة \(arabicNum(pageIndex + 1)) من \(arabicNum(MushafPages.all.count))",
-                                 "Page \(arabicNum(pageIndex + 1)) of \(arabicNum(MushafPages.all.count))"))
-                        .font(.system(size: fs(14), weight: .bold))
-                        .foregroundColor(mMuted)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(width: 150)
-                    Button {
-                        let step = isPadDevice ? 2 : 1
-                        if pageIndex + step < MushafPages.all.count {
-                            pageIndex += step
-                        }
-                    } label: {
-                        chip(state.t("الصفحة التالية", "Next page"),
-                             gold: false)
-                    }
-                    .buttonStyle(.plain).frame(maxWidth: .infinity)
-                    .opacity(pageIndex + 1 < MushafPages.all.count ? 1 : 0.5)
-                }
-                .padding(.horizontal, 11).padding(.top, 6)
-                .padding(.bottom, 104)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            // زرّا الصفحة السابقة/التالية أسفل الصفحة فوق الشريط
+            // السفلي، صغيران لا يغطيان الآيات
+            HStack {
+                Button {
+                    let step = isPadDevice ? 2 : 1
+                    if pageIndex >= step { pageIndex -= step }
+                } label: {
+                    smallChip(state.t("الصفحة السابقة", "Previous page"),
+                              gold: false)
+                }
+                .buttonStyle(.plain).frame(width: isPadDevice ? 150 : 118)
+                .opacity(pageIndex > 0 ? 1 : 0.45)
+                Spacer()
+                Button {
+                    let step = isPadDevice ? 2 : 1
+                    if pageIndex + step < MushafPages.all.count {
+                        pageIndex += step
+                    }
+                } label: {
+                    smallChip(state.t("الصفحة التالية", "Next page"),
+                              gold: false)
+                }
+                .buttonStyle(.plain).frame(width: isPadDevice ? 150 : 118)
+                .opacity(pageIndex + 1 < MushafPages.all.count ? 1 : 0.45)
+            }
+            .padding(.horizontal, 10).padding(.bottom, 100)
             if audio.currentSura >= 1 {
                 HStack(spacing: 14) {
                     Text(state.t("🎧 \(audio.reciter.nameAr)\(audio.currentAya >= 1 ? " • الآية \(arabicNum(audio.currentAya))" : "")",
@@ -1564,7 +1597,7 @@ struct SuraView: View {
                     .stroke(Theme.gold, lineWidth: 1))
                 .cornerRadius(18)
                 .frame(maxWidth: isPadDevice ? 720 : .infinity)
-                .padding(.horizontal, 14).padding(.bottom, 176)
+                .padding(.horizontal, 14).padding(.bottom, 142)
             }
             if let toast {
                 Text(toast)
@@ -1572,7 +1605,7 @@ struct SuraView: View {
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(Color.black.opacity(0.82))
                     .cornerRadius(20)
-                    .padding(.bottom, 160)
+                    .padding(.bottom, 142)
                     .transition(.opacity)
             }
         }
@@ -1602,24 +1635,23 @@ struct SuraView: View {
                                               mStroke.opacity(0.55),
                                               mStroke.opacity(0.0)],
                                      startPoint: .leading, endPoint: .trailing))
-                .frame(width: 14)
+                .frame(width: 8)
             if MushafPages.all.indices.contains(left) {
                 fullPageView(MushafPages.all[left])
             } else {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(mCard.opacity(0.35))
-                    .overlay(RoundedRectangle(cornerRadius: 6)
-                        .stroke(mStroke.opacity(0.6), lineWidth: 1))
+                Rectangle()
+                    .fill(mCard)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 4)
         .environment(\.layoutDirection, .rightToLeft)
     }
 
-    /// صفحة كاملة: ترويسة (سورة/جزء)، نص متصل، ورقم الصفحة
-    /// أسفلها. النص يمرّر عموديًا داخل الصفحة عند كبر الخط
-    /// فلا يُقصّ ولا يتداخل، والسحب الأفقي لقلب الصفحة.
+    /// صفحة كاملة الشاشة مثل مصحف المدينة: ورقة تملأ الشاشة
+    /// كلها بلا بطاقة ولا إطار ولا حشوات كبيرة، ترويسة صغيرة
+    /// (سورة/جزء)، آيات متصلة بخط كبير، ورقم الصفحة أسفلها
+    /// فوق الشريط السفلي. النص يمرّر عموديًا داخل الصفحة عند
+    /// أكبر خط فلا يُقصّ ولا يتداخل، والسحب الأفقي لقلبها.
     private func fullPageView(_ page: MushafPage) -> some View {
         let size = pageFontSize
         let first = page.items.first
@@ -1643,46 +1675,46 @@ struct SuraView: View {
                         : state.t("سورة \(suraName($0.sura))",
                                   "Surah \(suraName($0.sura))")
                 } ?? "")
-                    .font(.system(size: fs(15), weight: .bold))
+                    .font(.system(size: fs(14), weight: .bold))
                     .foregroundColor(mAccent).lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
                 Text(state.t("الجزء \(arabicNum(juz))",
                              "Juz \(arabicNum(juz))"))
-                    .font(.system(size: fs(13), weight: .bold))
+                    .font(.system(size: fs(12.5), weight: .bold))
                     .foregroundColor(mMuted).lineLimit(1)
             }
-            .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 4)
-            Divider().background(mStroke).padding(.horizontal, 18)
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 3)
+            Divider().background(mStroke).padding(.horizontal, 16)
             ScrollView {
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                         if group.ayas.first == 1 {
                             VStack(spacing: 2) {
                                 Text(state.t("سورة \(suraName(group.sura))",
                                              "Surah \(suraName(group.sura))"))
-                                    .font(.system(size: fs(24), weight: .bold))
+                                    .font(.system(size: fs(21), weight: .bold))
                                     .foregroundColor(mAccent)
                                     .multilineTextAlignment(.center)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 6)
-                                    .background(mCard)
-                                    .overlay(RoundedRectangle(cornerRadius: 12)
+                                    .padding(.vertical, 4)
+                                    .background(mAccent.opacity(0.12))
+                                    .overlay(RoundedRectangle(cornerRadius: 10)
                                         .stroke(mAccent.opacity(0.7), lineWidth: 1))
-                                    .cornerRadius(12)
+                                    .cornerRadius(10)
                                 if group.sura != 1 && group.sura != 9 {
                                     Text(QuranData.basmala)
                                         .font(mushafFont(size))
                                         .foregroundColor(mText)
                                         .multilineTextAlignment(.center)
                                         .frame(maxWidth: .infinity)
-                                        .padding(.top, 4)
+                                        .padding(.top, 2)
                                 }
                             }
                         }
                         Text(continuousText(sura: group.sura,
                                             ayas: group.ayas, size: size))
-                            .lineSpacing(size * 0.65)
+                            .lineSpacing(size * 0.45)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .tint(mText)
@@ -1697,24 +1729,20 @@ struct SuraView: View {
                             })
                     }
                 }
-                .padding(.horizontal, 20).padding(.vertical, 14)
+                .padding(.horizontal, 16).padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, .rightToLeft)
             }
             Text(arabicNum(page.number))
                 .font(.system(size: fs(14), weight: .bold))
                 .foregroundColor(mMuted)
-                .padding(.vertical, 8)
+                .frame(height: 30)
+            // الورقة تمتد خلف الشريط السفلي العائم، والنص ورقم
+            // الصفحة فوقه فلا يغطي الشريط أي آية
+            Spacer().frame(height: 96)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(mCard.opacity(0.5))
-        .overlay(RoundedRectangle(cornerRadius: 6)
-            .stroke(mAccent.opacity(0.75), lineWidth: 1.5))
-        .overlay(RoundedRectangle(cornerRadius: 6)
-            .stroke(mStroke, lineWidth: 1).padding(5))
-        .cornerRadius(6)
-        .padding(.horizontal, isPadDevice ? 0 : 12)
-        .padding(.vertical, 4)
+        .background(mCard)
     }
 
     /// نص آيات متصل حرفيًا كما هو، كل آية رابط ضغط يشغّلها
@@ -1975,19 +2003,16 @@ struct SuraView: View {
                                               mStroke.opacity(0.55),
                                               mStroke.opacity(0.0)],
                                      startPoint: .leading, endPoint: .trailing))
-                .frame(width: 14)
+                .frame(width: 8)
             if pages.indices.contains(leftPage) {
                 pageView(page: leftPage)
             } else {
                 // آخر صفحة فردية: ورقة خالية نظيفة بجانبها
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(mCard.opacity(0.35))
-                    .overlay(RoundedRectangle(cornerRadius: 6)
-                        .stroke(mStroke.opacity(0.6), lineWidth: 1))
+                Rectangle()
+                    .fill(mCard)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 4)
         .environment(\.layoutDirection, .rightToLeft)
     }
 
