@@ -71,16 +71,13 @@ enum WidgetColorChoice: String, AppEnum {
 }
 
 struct Provider: TimelineProvider {
-    /// معاينة ثابتة خفيفة: بلا قراءة تخزين وبلا حساب، حتى لا
-    /// تعلّق إضافة الويدجت على الشاشات الكبيرة.
+    /// المعاينة مدخل حقيقي محسوب من اللقطة المشتركة نفسها:
+    /// المعاينة الوهمية السابقة كانت تظهر هيكلًا رماديًا
+    /// فارغًا على الشاشة الرئيسية كلما تأخر الخط الزمني أو
+    /// سقط الامتداد، فصارت المعاينة بيانات فعلية خفيفة
+    /// (قراءة واحدة وحساب مواقيت يوم واحد، بلا شبكة).
     func placeholder(in context: Context) -> Entry {
-        let now = Date()
-        return Entry(date: now, snapshot: WidgetSnapshot(),
-                     next: NextPrayer(index: 2, date: now.addingTimeInterval(3600),
-                                      isIqama: false),
-                     times: DayTimes(dates: Array(repeating: now, count: 6),
-                                     minutes: []),
-                     hijri: (1448, 0, 1), weather: nil)
+        make(Date(), context: makeContext())
     }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
         completion(make(Date(), context: makeContext()))
@@ -112,18 +109,13 @@ struct Provider: TimelineProvider {
         }
         dates = Array(Set(dates)).sorted()
         let entries = dates.map { make($0, context: ctx, config: config) }
-        let timeline = Timeline(entries: entries,
-                            policy: .after(now.addingTimeInterval(30 * 60)))
-        if !WeatherStore.isFresh(lat: ctx.snapshot.lat, lng: ctx.snapshot.lng) {
-            let lat = ctx.snapshot.lat, lng = ctx.snapshot.lng
-            Task {
-                await WeatherStore.refreshIfNeeded(lat: lat, lng: lng)
-                if WeatherStore.isFresh(lat: lat, lng: lng) {
-                    WidgetCenter.shared.reloadAllTimelines()
-                }
-            }
-        }
-        return timeline
+        // بلا أي شبكة وبلا إعادة تحميل من داخل الامتداد:
+        // جلب الطقس وإعادة التحميل من الويدجت كانا يستهلكان
+        // ميزانية تحديث الويدجتات وقد يتركانها على الهيكل
+        // الرمادي. التطبيق يجلب الطقس عند فتحه ويعيد تحميل
+        // الويدجتات، والويدجت يقرأ الكاش فقط.
+        return Timeline(entries: entries,
+                        policy: .after(now.addingTimeInterval(30 * 60)))
     }
     func snapshotEntry(config: WidgetConfig) -> Entry {
         make(Date(), context: makeContext(), config: config)
@@ -356,7 +348,8 @@ func wCardName(_ e: Entry, _ i: Int) -> String {
         english: e.snapshot.english)
 }
 func wHijri(_ e: Entry) -> String {
-    let m = e.snapshot.english ? Hijri.monthsEN[e.hijri.1] : Hijri.months[e.hijri.1]
+    let month = min(11, max(0, e.hijri.1))
+    let m = e.snapshot.english ? Hijri.monthsEN[month] : Hijri.months[month]
     return "\(e.hijri.2) \(m) \(e.hijri.0)"
 }
 func wWeekday(_ e: Entry) -> String {
@@ -745,7 +738,7 @@ struct TasbihWidgetView: View {
             let s = family == .accessoryCircular ? 1
                 : min(2.9, max(0.85, basis / 126))
             let accent = entry.config.accent(entry.snapshot)
-            let stage = min(entry.snapshot.tasbihStage, 3)
+            let stage = min(3, max(0, entry.snapshot.tasbihStage))
             let target = stage == 3 ? 1 : 33
             VStack(spacing: 3 * s) {
                 if family != .accessoryCircular {

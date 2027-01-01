@@ -63,6 +63,28 @@ public enum SharedStore {
         s.tasbihCount = defaults.integer(forKey: "tasbihCount")
         s.tasbihStage = defaults.integer(forKey: "tasbihStage")
         s.istighfarCount = defaults.integer(forKey: "istighfarCount")
+        // تحصين ضد لقطة قديمة/تالفة: قيمة واحدة خارج النطاق
+        // كانت تسقط امتداد الويدجت فيعرض النظام هيكلًا رماديًا
+        // فارغًا بدل البيانات. كل حقل يُرجع لنطاقه الآمن هنا،
+        // في التطبيق والويدجتات معًا.
+        if !s.lat.isFinite { s.lat = 21.4858 }
+        if !s.lng.isFinite { s.lng = 39.1925 }
+        s.lat = min(90, max(-90, s.lat))
+        s.lng = min(180, max(-180, s.lng))
+        if s.city.isEmpty { s.city = "جدة" }
+        if TimeZone(identifier: s.timeZoneID) == nil {
+            s.timeZoneID = "Asia/Riyadh"
+        }
+        s.hijriAdjust = min(2, max(-2, s.hijriAdjust))
+        s.asrOverride = min(2, max(0, s.asrOverride))
+        let iqamaDefaults = [25, 15, 15, 10, 15]
+        s.iqama = (0..<5).map { i in
+            let v = i < s.iqama.count ? s.iqama[i] : iqamaDefaults[i]
+            return min(120, max(0, v))
+        }
+        s.tasbihCount = max(0, s.tasbihCount)
+        s.tasbihStage = min(3, max(0, s.tasbihStage))
+        s.istighfarCount = max(0, s.istighfarCount)
         return s
     }
 }
