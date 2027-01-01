@@ -256,30 +256,41 @@ struct TransparentWidgetBackground: ViewModifier {
         }
     }
 }
-/// الخلفية الزجاجية في الشاشة الرئيسية: أقرب بديل رسمي لا
-/// يظهر أسود صلبًا في المظهر الافتراضي — خامة زجاجية
-/// شفافة فعليًا (ultraThinMaterial) مع تدرج أبيض خفيف
-/// جدًا، بلا إطار وبلا حدود وبلا ظل. ليست شفافية كاملة
-/// تُظهر خلفية الشاشة: iOS لا يسمح بذلك لويدجت واحد في
-/// الافتراضي، والشفافية الحقيقية هناك قرار مظهر النظام
-/// كله (Clear/Tinted). ومع `containerBackgroundRemovable
-/// (true)` في كل الويدجتات يزيل النظام هذه الخلفية في
-/// accented/Clear وStandBy حيث يدعم الإزالة.
+/// الخلفية الزجاجية في الشاشة الرئيسية (إصلاح 1.68):
+/// كانت خامة Material.ultraThinMaterial، لكن الويدجت يُرسم
+/// لقطة بلا خلفية شاشة خلفه يموّهها، فرسمها النظام سطحًا
+/// معتمًا داكنًا لا يختلف عن الخلفية العادية — قال عمر
+/// «خلفية زجاجية ما تشتغل». صارت الآن طبقات شفافة صريحة:
+/// صبغة زجاج مدخّن شفافة فوقها لمعة قطرية بيضاء، فيظهر
+/// الفرق فورًا عند التفعيل في أي مظهر، وتُظهر خلفية
+/// الشاشة من خلالها حيث يسمح النظام (Clear/Tinted)،
+/// بلا إطار وبلا حدود وبلا ظل وبلا أسود صلب. ليست شفافية
+/// كاملة في الافتراضي: iOS لا يسمح بذلك لويدجت واحد،
+/// والشفافية الحقيقية هناك قرار مظهر النظام كله. ومع
+/// `containerBackgroundRemovable(true)` في كل الويدجتات
+/// يزيل النظام هذه الخلفية في accented/Clear وStandBy
+/// حيث يدعم الإزالة.
 struct GlassWidgetBackground: ViewModifier {
+    /// طبقات الزجاج نفسها لكل الأنظمة: صبغة مدخّنة شفافة
+    /// ولمعة قطرية، بلا Material يُرسم معتمًا في الويدجت.
+    private var glassLayers: some View {
+        ZStack {
+            Rectangle()
+                .fill(Color(red: 0.10, green: 0.10, blue: 0.11)
+                    .opacity(0.42))
+            LinearGradient(
+                colors: [Color.white.opacity(0.30),
+                         Color.white.opacity(0.08),
+                         Color.white.opacity(0.18)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing)
+        }
+    }
     func body(content: Content) -> some View {
         if #available(iOSApplicationExtension 17.0, *) {
-            content.containerBackground(for: .widget) {
-                ZStack {
-                    Rectangle().fill(Material.ultraThinMaterial)
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.22),
-                                 Color.white.opacity(0.08)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing)
-                }
-            }
+            content.containerBackground(for: .widget) { glassLayers }
         } else {
-            content.background(Material.ultraThinMaterial)
+            content.background(glassLayers)
         }
     }
 }
