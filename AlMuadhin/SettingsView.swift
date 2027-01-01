@@ -511,7 +511,7 @@ struct WeatherSettingsView: View {
     private func hoursCard(_ allHours: [WeatherHour]) -> some View {
         // «الساعات القادمة» تبدأ من الساعة التالية، لا الحالية
         let hours = Array(allHours.filter { $0.date > Date() }.prefix(8))
-        SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
+        return SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
             Text(state.t("الساعات القادمة", "Next hours"))
                 .font(.system(size: fs(16), weight: .bold))
                 .foregroundColor(Theme.gold)
@@ -577,7 +577,7 @@ struct WeatherSettingsView: View {
         cal.timeZone = state.timeZone
         let todayStart = cal.startOfDay(for: Date())
         let days = Array(allDays.filter { $0.date > todayStart }.prefix(5))
-        SettingsCard(fill: Theme.card.opacity(0.66), compact: true,
+        return SettingsCard(fill: Theme.card.opacity(0.66), compact: true,
                      stretch: isPadDevice) {
             Text(state.t("الأيام القادمة", "Next days"))
                 .font(.system(size: fs(16), weight: .bold))
