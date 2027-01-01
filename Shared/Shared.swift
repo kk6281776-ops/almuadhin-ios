@@ -552,7 +552,7 @@ public enum WeatherStore {
             + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m"
             + "&hourly=temperature_2m,weather_code,is_day"
             + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"
-            + "&forecast_days=5&timezone=auto"
+            + "&forecast_days=6&timezone=auto"
         guard let url = URL(string: urlString) else { return }
         var req = URLRequest(url: url)
         req.timeoutInterval = 10
@@ -586,7 +586,7 @@ public enum WeatherStore {
             let now = Date()
             for i in times.indices {
                 guard let d = iso.date(from: times[i]),
-                      d.timeIntervalSince(now) > -3600,
+                      d > now,
                       let t = num(temps, i), let c = num(codes, i)
                 else { continue }
                 hours.append(WeatherHour(

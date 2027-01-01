@@ -332,6 +332,23 @@ func wShortName(_ e: Entry) -> String {
         timeZone: TimeZone(identifier: e.snapshot.timeZoneID) ?? .current,
         english: e.snapshot.english)
 }
+/// عبارة المرحلة كاملة: في الإقامة «إقامة الجمعة» يوم
+/// الجمعة (لا «صلاة الجمعة» وحدها ولا «الإقامة» منفصلة
+/// عنها)، و«إقامة الظهر» بقية الأيام؛ وقبلها «أذان …».
+func wPhaseName(_ e: Entry) -> String {
+    if e.next.isIqama {
+        return e.snapshot.english ? "Iqama \(wShortName(e))"
+                                  : "إقامة \(wShortName(e))"
+    }
+    return e.snapshot.english ? "Adhan \(wShortName(e))"
+                              : "أذان \(wShortName(e))"
+}
+/// الاسم المعروض للصلاة القادمة: في مرحلة الإقامة العبارة
+/// كاملة «إقامة الجمعة»، وقبل الأذان الاسم المستقل
+/// («صلاة الجمعة» الجمعة، «الظهر» بقية الأيام).
+func wNextLabel(_ e: Entry) -> String {
+    e.next.isIqama ? wPhaseName(e) : wName(e)
+}
 /// اسم بطاقة في مواقيت اليوم بتاريخ وقتها نفسه.
 func wCardName(_ e: Entry, _ i: Int) -> String {
     PrayerCalc.displayName(i, on: e.times.dates[i],
@@ -399,7 +416,7 @@ struct SmallWidgetView: View {
             HStack(spacing: 4) {
                 Text(prayerEmoji[entry.next.index])
                     .font(.system(size: 17 * s))
-                Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
+                Text("\(wNextLabel(entry)) \(wTime(entry.next.date, entry.snapshot))")
                     .font(.system(size: 17 * s, weight: .bold))
                     .foregroundColor(WTheme.text)
                     .lineLimit(1).minimumScaleFactor(0.65)
@@ -474,7 +491,7 @@ struct SmallWidgetView: View {
             }
             VStack(spacing: h * 0.04) {
                 Text(entry.next.isIqama
-                     ? (entry.snapshot.english ? "Iqama" : "الإقامة")
+                     ? (entry.snapshot.english ? "Iqama time" : "وقت الإقامة")
                      : (entry.snapshot.english ? "Next prayer" : "الصلاة القادمة"))
                     .font(.system(size: h * 0.07, weight: .bold))
                     .foregroundColor(accent)
@@ -482,7 +499,7 @@ struct SmallWidgetView: View {
                 HStack(spacing: h * 0.03) {
                     Text(prayerEmoji[entry.next.index])
                         .font(.system(size: h * 0.14))
-                    Text(wName(entry))
+                    Text(wNextLabel(entry))
                         .font(.system(size: h * 0.16, weight: .bold))
                         .foregroundColor(WTheme.text)
                         .lineLimit(1).minimumScaleFactor(0.6)
@@ -590,9 +607,7 @@ struct TimesWidgetView: View {
                     }
                 }
                 HStack {
-                    Text(entry.next.isIqama
-                         ? (entry.snapshot.english ? "Iqama \(wShortName(entry))" : "إقامة \(wShortName(entry))")
-                         : (entry.snapshot.english ? "Adhan \(wShortName(entry))" : "أذان \(wShortName(entry))"))
+                    Text(wPhaseName(entry))
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Spacer()
                     if entry.config.showCountdown {
@@ -700,7 +715,9 @@ struct TasbihIntent: AppIntent {
     static var description = IntentDescription("يزيد عدّاد التسبيح واحدًا")
     func perform() async throws -> some IntentResult {
         TasbihStore.increment()
+        // العادي والزجاجي معًا حتى يتحدث العدد فورًا في أي شكل
         WidgetCenter.shared.reloadTimelines(ofKind: "Tasbih")
+        WidgetCenter.shared.reloadTimelines(ofKind: "TasbihTransparent")
         return .result()
     }
 }
@@ -765,7 +782,9 @@ struct IstighfarIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         IstighfarStore.increment()
         WidgetCenter.shared.reloadTimelines(ofKind: "Istighfar")
+        WidgetCenter.shared.reloadTimelines(ofKind: "IstighfarTransparent")
         WidgetCenter.shared.reloadTimelines(ofKind: "Tasbih")
+        WidgetCenter.shared.reloadTimelines(ofKind: "TasbihTransparent")
         return .result()
     }
 }
@@ -776,7 +795,9 @@ struct IstighfarResetIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         IstighfarStore.reset()
         WidgetCenter.shared.reloadTimelines(ofKind: "Istighfar")
+        WidgetCenter.shared.reloadTimelines(ofKind: "IstighfarTransparent")
         WidgetCenter.shared.reloadTimelines(ofKind: "Tasbih")
+        WidgetCenter.shared.reloadTimelines(ofKind: "TasbihTransparent")
         return .result()
     }
 }
@@ -880,7 +901,7 @@ struct LockRectView: View {
                     HStack(spacing: 4 * s) {
                         Image(systemName: entry.next.index >= 4 ? "moon.fill" : "sun.max.fill")
                             .font(.system(size: 15 * s, weight: .bold))
-                        Text("\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
+                        Text("\(wNextLabel(entry)) \(wTime(entry.next.date, entry.snapshot))")
                             .font(.system(size: 16.5 * s, weight: .bold))
                             .lineLimit(1).minimumScaleFactor(0.65)
                     }
@@ -915,7 +936,7 @@ struct LockCircleView: View {
                 Text(wTime(entry.next.date, entry.snapshot))
                     .font(.system(size: m * 0.23, weight: .bold).monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.6)
-                Text(wName(entry))
+                Text(wNextLabel(entry))
                     .font(.system(size: m * 0.19, weight: .semibold))
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
@@ -930,8 +951,8 @@ struct LockInlineView: View {
         HStack(spacing: 4) {
             LockAppIcon(size: 15)
             Text(entry.config.showHijri
-                 ? "\(wName(entry)) \(wTime(entry.next.date, entry.snapshot)) • \(wHijri(entry))"
-                 : "\(wName(entry)) \(wTime(entry.next.date, entry.snapshot))")
+                 ? "\(wNextLabel(entry)) \(wTime(entry.next.date, entry.snapshot)) • \(wHijri(entry))"
+                 : "\(wNextLabel(entry)) \(wTime(entry.next.date, entry.snapshot))")
                 .font(.system(size: 15, weight: .semibold))
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
@@ -967,13 +988,13 @@ struct CarPlayWidgetView: View {
                 }
                 Spacer(minLength: 0)
                 Text(entry.next.isIqama
-                     ? (entry.snapshot.english ? "Iqama" : "إقامة")
+                     ? (entry.snapshot.english ? "Iqama time" : "وقت الإقامة")
                      : (entry.snapshot.english ? "Next prayer" : "الصلاة القادمة"))
                     .font(.system(size: 13 * s, weight: .bold)).foregroundColor(accent)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(prayerEmoji[entry.next.index]).font(.system(size: 26 * s))
-                    Text(wName(entry))
+                    Text(wNextLabel(entry))
                         .font(.system(size: 32 * s, weight: .bold))
                         .foregroundColor(WTheme.text)
                         .lineLimit(1).minimumScaleFactor(0.6)

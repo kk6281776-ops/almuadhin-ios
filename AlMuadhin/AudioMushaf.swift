@@ -596,7 +596,7 @@ final class AudioMushafPlayer: ObservableObject {
         guard currentSura >= 1 else { return }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle: suraTitle(currentSura, english: english),
-            MPMediaItemPropertyArtist: english ? reciter.nameEn : reciter.nameAr,
+            MPMediaItemPropertyArtist: reciter.nameAr,
             MPMediaItemPropertyAlbumTitle: english ? "Audio Mushaf" : "المصحف الصوتي",
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
@@ -700,7 +700,7 @@ struct AudioMushafView: View {
     private func phonePortrait(_ size: CGSize) -> some View {
         VStack(spacing: 0) {
             SectionHeader(title: state.t("المصحف الصوتي – \(audio.reciter.nameAr)",
-                                         "Audio Mushaf – \(audio.reciter.nameEn)"))
+                                         "Audio Mushaf – \(audio.reciter.nameAr)"))
             phoneSubtitle
             phoneReciters(columns: 4, height: 46)
             phoneSearch
@@ -731,7 +731,7 @@ struct AudioMushafView: View {
                     }
                     .buttonStyle(.plain)
                     Text(state.t("المصحف الصوتي – \(audio.reciter.nameAr)",
-                                 "Audio Mushaf – \(audio.reciter.nameEn)"))
+                                 "Audio Mushaf – \(audio.reciter.nameAr)"))
                         .font(.system(size: fs(17), weight: .bold))
                         .foregroundColor(Theme.gold)
                         .lineLimit(2).minimumScaleFactor(0.75)
@@ -786,7 +786,7 @@ struct AudioMushafView: View {
                 Button {
                     audio.setReciter(r, english: state.english)
                 } label: {
-                    Text(state.t(r.nameAr, r.nameEn))
+                    Text(r.nameAr)
                         .font(.system(size: fs(13), weight: .bold))
                         .foregroundColor(selected ? Theme.inkOnGold : Theme.text)
                         .multilineTextAlignment(.center)
@@ -950,7 +950,7 @@ struct AudioMushafView: View {
                         .font(.system(size: fs(14.5), weight: .bold))
                         .foregroundColor(Theme.text)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                    Text(state.t(audio.reciter.nameAr, audio.reciter.nameEn))
+                    Text(audio.reciter.nameAr)
                         .font(.system(size: fs(11.5))).foregroundColor(Theme.muted)
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
@@ -992,7 +992,7 @@ struct AudioMushafView: View {
     private func padBody(_ geo: GeometryProxy) -> some View {
         VStack(spacing: 0) {
             SectionHeader(title: state.t("المصحف الصوتي – \(audio.reciter.nameAr)",
-                                         "Audio Mushaf – \(audio.reciter.nameEn)"))
+                                         "Audio Mushaf – \(audio.reciter.nameAr)"))
             Text(state.t("المصحف كاملًا بالبث من MP3Quran • يحتاج إنترنت • يكمل في الخلفية",
                          "Full mushaf streamed from MP3Quran • needs internet • plays in background"))
                 .font(.system(size: fs(13))).foregroundColor(Theme.muted)
@@ -1009,7 +1009,7 @@ struct AudioMushafView: View {
                     Button {
                         audio.setReciter(r, english: state.english)
                     } label: {
-                        Text(state.t(r.nameAr, r.nameEn))
+                        Text(r.nameAr)
                             .font(.system(size: fs(15), weight: .bold))
                             .foregroundColor(selected ? Theme.inkOnGold : Theme.text)
                             .multilineTextAlignment(.center)
@@ -1139,7 +1139,7 @@ struct AudioMushafView: View {
         }()
         return VStack(spacing: 6) {
             HStack(spacing: 8) {
-                Text("🎧 \(title) • \(state.t(audio.reciter.nameAr, audio.reciter.nameEn))")
+                Text("🎧 \(title) • \(audio.reciter.nameAr)")
                     .font(.system(size: fs(16), weight: .bold))
                     .foregroundColor(Theme.text)
                     .lineLimit(2).minimumScaleFactor(0.65)

@@ -187,6 +187,78 @@ enum QuranData {
     }
 }
 
+
+// MARK: - صفحات المصحف الكاملة (ترقيم ثابت من بيانات الآيات نفسها)
+// لا توجد في المشروع بيانات صفحات مصحف المدينة الـ604، فلا
+// ندّعيها: الصفحات هنا ترقيم ثابت يُبنى مرة واحدة من آيات
+// النص الحالي نفسه (114 سورة/6236 آية) بسعة حروف ثابتة،
+// بلا تغيير أي حرف وبلا نسخ أصول من تطبيق آخر. الترقيم لا
+// يتغير بتغيّر حجم الخط؛ الخط الأكبر يمرّر داخل الصفحة
+// نفسها فلا يُقصّ نص ولا تتداخل الآيات. الآيات متصلة في
+// الصفحة ورقم كل آية داخل علامة ۝ كما في العرض الحالي.
+struct MushafPageItem: Hashable {
+    let sura: Int
+    let aya: Int
+}
+struct MushafPage: Identifiable {
+    let number: Int // ١-based كما يظهر للمستخدم
+    let items: [MushafPageItem]
+    var id: Int { number }
+}
+enum MushafPages {
+    /// سعة الصفحة بالحروف (مع كلفة عنوان السورة والبسملة).
+    static let capacity = 950
+    /// بدايات الأجزاء الثلاثين المعروفة (سورة:آية).
+    static let juzStarts: [(sura: Int, aya: Int)] = [
+        (1, 1), (2, 142), (2, 253), (3, 93), (4, 24), (4, 148),
+        (5, 82), (6, 111), (7, 88), (8, 41), (9, 93), (11, 6),
+        (12, 53), (15, 1), (17, 1), (18, 75), (21, 1), (23, 1),
+        (25, 21), (27, 56), (29, 46), (33, 31), (36, 28),
+        (39, 32), (41, 47), (46, 1), (51, 31), (58, 1),
+        (67, 1), (78, 1),
+    ]
+    static func juz(sura: Int, aya: Int) -> Int {
+        var result = 1
+        for (i, start) in juzStarts.enumerated()
+        where sura > start.sura || (sura == start.sura && aya >= start.aya) {
+            result = i + 1
+        }
+        return result
+    }
+    private static var cached: [MushafPage]? = nil
+    static var all: [MushafPage] {
+        if let cached { return cached }
+        QuranData.loadIfNeeded()
+        var pages: [MushafPage] = []
+        var items: [MushafPageItem] = []
+        var chars = 0
+        func flush() {
+            guard !items.isEmpty else { return }
+            pages.append(MushafPage(number: pages.count + 1, items: items))
+            items = []; chars = 0
+        }
+        for sura in QuranData.suras {
+            let verses = QuranData.verses[sura.n] ?? []
+            for (i, verse) in verses.enumerated() {
+                // عنوان السورة والبسملة يأخذان مكانًا في الصفحة
+                let cost = verse.count + 8 + (i == 0 ? 90 : 0)
+                if !items.isEmpty && chars + cost > capacity { flush() }
+                items.append(MushafPageItem(sura: sura.n, aya: i + 1))
+                chars += cost
+            }
+        }
+        flush()
+        cached = pages
+        return pages
+    }
+    /// رقم الصفحة (صفر-الأساس) التي فيها الآية، للعلامة
+    /// ومتابعة القراءة والبحث: الرجوع لنفس الصفحة دائمًا.
+    static func pageIndex(sura: Int, aya: Int) -> Int {
+        let target = MushafPageItem(sura: sura, aya: aya)
+        return all.firstIndex { $0.items.contains(target) } ?? 0
+    }
+}
+
 // MARK: - الأذكار والأدعية والرقية وأسماء الله (منقولة من أندرويد)
 struct AdhkarItem: Decodable {
     let text: String; let source: String; let repeatCount: Int

@@ -29,9 +29,9 @@ struct SettingsView: View {
                                 "Your city weather in semi detail"),
                    dest: AnyView(WeatherSettingsView())),
             Option(id: 12,
-                   title: state.t("صوت القارئ 🎧", "Reciter voice 🎧"),
+                   title: "صوت القارئ 🎧",
                    sub: state.t("قارئ المصحف الصوتي والآية: \(AudioReciter.selected.nameAr)",
-                                "Audio mushaf and ayah reciter: \(AudioReciter.selected.nameEn)"),
+                                "Audio mushaf and ayah reciter: \(AudioReciter.selected.nameAr)"),
                    dest: AnyView(ReciterSettingsView())),
             Option(id: 1,
                    title: state.t("صوت الأذان 🔊", "Adhan sound 🔊"),
@@ -508,7 +508,9 @@ struct WeatherSettingsView: View {
         return wind
     }
 
-    private func hoursCard(_ hours: [WeatherHour]) -> some View {
+    private func hoursCard(_ allHours: [WeatherHour]) -> some View {
+        // «الساعات القادمة» تبدأ من الساعة التالية، لا الحالية
+        let hours = Array(allHours.filter { $0.date > Date() }.prefix(8))
         SettingsCard(fill: Theme.card.opacity(0.66), compact: true) {
             Text(state.t("الساعات القادمة", "Next hours"))
                 .font(.system(size: fs(16), weight: .bold))
@@ -569,7 +571,12 @@ struct WeatherSettingsView: View {
         .cornerRadius(14)
     }
 
-    private func daysCard(_ days: [WeatherDay]) -> some View {
+    private func daysCard(_ allDays: [WeatherDay]) -> some View {
+        // «الأيام القادمة» من الغد، واليوم الحالي في بطاقته أعلى
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = state.timeZone
+        let todayStart = cal.startOfDay(for: Date())
+        let days = Array(allDays.filter { $0.date > todayStart }.prefix(5))
         SettingsCard(fill: Theme.card.opacity(0.66), compact: true,
                      stretch: isPadDevice) {
             Text(state.t("الأيام القادمة", "Next days"))
@@ -577,7 +584,7 @@ struct WeatherSettingsView: View {
                 .foregroundColor(Theme.gold)
             ForEach(Array(days.enumerated()), id: \.offset) { i, d in
                 HStack(spacing: 10) {
-                    Text(i == 0 ? state.t("اليوم", "Today") : dayText(d.date))
+                    Text(dayText(d.date))
                         .font(.system(size: fs(14.5), weight: .bold))
                         .frame(minWidth: fs(90), alignment: .leading)
                     Text(WeatherText.emoji(code: d.code, isDay: true))
@@ -822,7 +829,7 @@ struct IqamaSettingsView: View {
                     Stepper(value: Binding(get: { state.iqama[order] },
                                            set: { state.iqama[order] = $0 }),
                             in: 0...90) {
-                        Text("\(state.prayerName(idx)): \(state.iqama[order]) \(state.t("دقيقة", "min"))")
+                        Text("\(state.prayerCardName(idx, on: Date())): \(state.iqama[order]) \(state.t("دقيقة", "min"))")
                             .font(.system(size: fs(17)))
                     }
                     if order < PrayerCalc.prayers.count - 1 {
@@ -1004,8 +1011,14 @@ struct CityPickerView: View {
                         if countryRegions.isEmpty { self.country = nil }
                         region = nil; allCities = false
                     }
-                    ForEach(PlacesData.places(country: country.code,
-                                              region: region?.code).prefix(500)) { place in
+                    // كل المدن بلا قصّ صامت: القائمة كسولة
+                    // التمرير والبحث أعلى يوصل لأي مدينة
+                    let cityList = PlacesData.places(country: country.code,
+                                                     region: region?.code)
+                    Text(state.t("\(arabicNum(cityList.count)) مدينة — مرّر أو ابحث للوصول لأي مدينة",
+                                 "\(cityList.count) cities — scroll or search to reach any city"))
+                        .font(.system(size: fs(13))).foregroundColor(Theme.muted)
+                    ForEach(cityList) { place in
                         Button { choose(place) } label: { placeRow(place) }
                     }
                 }
@@ -1263,7 +1276,7 @@ struct ReciterSettingsView: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var audio = AudioMushafPlayer.shared
     var body: some View {
-        SettingsScreen(title: state.t("صوت القارئ 🎧", "Reciter voice 🎧")) {
+        SettingsScreen(title: "صوت القارئ 🎧") {
             SettingsCard {
                 Text(state.t("اختر قارئ المصحف الصوتي والضغط على الآية. كلهم مصحف كامل بالبث من MP3Quran ويحتاج إنترنت، والآية تشتغل لحالها وتقف عند نهايتها.",
                              "Choose the reciter for the audio mushaf and tapping an ayah. All are full mushafs streamed from MP3Quran and need internet; an ayah plays alone and stops at its end."))
@@ -1294,7 +1307,7 @@ struct ReciterSettingsView: View {
         } label: {
             HStack(spacing: 10) {
                 Text("🎧").font(.system(size: fs(17)))
-                Text(state.t(r.nameAr, r.nameEn))
+                Text(r.nameAr)
                     .font(.system(size: fs(17),
                                   weight: audio.reciterCode == r.code ? .bold : .regular))
                     .foregroundColor(audio.reciterCode == r.code ? Theme.gold : Theme.text)
