@@ -77,7 +77,12 @@ struct Provider: TimelineProvider {
     /// سقط الامتداد، فصارت المعاينة بيانات فعلية خفيفة
     /// (قراءة واحدة وحساب مواقيت يوم واحد، بلا شبكة).
     func placeholder(in context: Context) -> Entry {
-        make(Date(), context: makeContext())
+        // معاينة خفيفة محسوبة من الافتراضيات فقط، بلا قراءة
+        // تخزين مشترك: إن تأخر الخط الزمني أو غابت مجموعة
+        // التطبيق عن شهادة التوقيع ظهرت بيانات حقيقية لا
+        // هيكل رمادي فارغ.
+        let s = WidgetSnapshot()
+        return make(Date(), context: ContextBox(snapshot: s, weather: nil))
     }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
         completion(make(Date(), context: makeContext()))
@@ -176,7 +181,15 @@ struct Provider: TimelineProvider {
 /// تعيد بناء الخط الزمني الثقيل (طقس شبكي + مواقيت) قبل ظهور
 /// العدد الجديد. الآن النقر يزيد العدّاد ويعيد التحميل فورًا.
 struct CounterProvider: TimelineProvider {
-    func placeholder(in context: Context) -> Entry { make() }
+    func placeholder(in context: Context) -> Entry {
+        // بلا قراءة تخزين: عدّاد صفر حقيقي بدل هيكل رمادي
+        let now = Date()
+        return Entry(date: now, snapshot: WidgetSnapshot(),
+                     next: NextPrayer(index: 0, date: now, isIqama: false),
+                     times: DayTimes(dates: Array(repeating: now, count: 6),
+                                     minutes: []),
+                     hijri: (1448, 0, 1), weather: nil, config: WidgetConfig())
+    }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
         completion(make())
     }
@@ -1281,6 +1294,7 @@ struct SmallWidget: Widget {
                                provider: PrayerIntentProvider<PrayerSmallConfigIntent>()) { entry in
             SmallWidgetView(entry: entry, transparent: entry.config.glassBackground)
                 .widgetBackground(glass: entry.config.glassBackground)
+                .unredacted()
         }
         .configurationDisplayName("الصلاة القادمة – صغير")
         .description("اليوم والتاريخان الميلادي والهجري والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
@@ -1296,6 +1310,7 @@ struct SmallTransparentWidget: Widget {
                                provider: PrayerIntentProvider<PrayerSmallTransparentConfigIntent>()) { entry in
             SmallWidgetView(entry: entry, transparent: entry.config.glassBackground)
                 .widgetBackground(glass: entry.config.glassBackground)
+                .unredacted()
         }
         .configurationDisplayName("الصلاة القادمة – زجاجي")
         .description("زجاجي بدون إطار: اليوم والتاريخان والصلاة القادمة والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
@@ -1311,6 +1326,7 @@ struct CarPlayWidget: Widget {
                                provider: PrayerIntentProvider<CarPlayConfigIntent>()) { entry in
             CarPlayWidgetView(entry: entry)
                 .carPlayWidgetBackground(glass: entry.config.glassBackground)
+                .unredacted()
         }
         .configurationDisplayName("الصلاة القادمة – كار بلاي")
         .description("لمحة كبيرة للسيارة: الصلاة القادمة ووقتها والعدّاد والمدينة. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
@@ -1325,6 +1341,7 @@ struct TimesWidget: Widget {
                                provider: PrayerIntentProvider<TimesConfigIntent>()) { entry in
             TimesWidgetView(entry: entry, transparent: entry.config.glassBackground)
                 .widgetBackground(glass: entry.config.glassBackground)
+                .unredacted()
         }
         .configurationDisplayName("مواقيت اليوم")
         .description("مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
@@ -1340,6 +1357,7 @@ struct TimesTransparentWidget: Widget {
                                provider: PrayerIntentProvider<TimesTransparentConfigIntent>()) { entry in
             TimesWidgetView(entry: entry, transparent: entry.config.glassBackground)
                 .widgetBackground(glass: entry.config.glassBackground)
+                .unredacted()
         }
         .configurationDisplayName("مواقيت اليوم – زجاجي")
         .description("زجاجي بدون إطار: مواقيت الصلوات الخمس والعدّاد. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
@@ -1352,7 +1370,7 @@ struct TasbihWidget: Widget {
         AppIntentConfiguration(kind: "Tasbih",
                                intent: TasbihConfigIntent.self,
                                provider: CounterIntentProvider<TasbihConfigIntent>()) { entry in
-            TasbihEntryView(entry: entry)
+            TasbihEntryView(entry: entry).unredacted()
         }
         .configurationDisplayName("المسبحة")
         .description("اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
@@ -1373,6 +1391,7 @@ struct TasbihEntryView: View {
         } else {
             TasbihWidgetView(entry: entry)
                 .widgetBackground(glass: entry.config.glassBackground)
+                .unredacted()
         }
     }
 }
@@ -1429,6 +1448,7 @@ struct TasbihTransparentWidget: Widget {
                                provider: CounterIntentProvider<TasbihTransparentConfigIntent>()) { entry in
             TasbihWidgetView(entry: entry)
                 .widgetBackground(glass: entry.config.glassBackground)
+                .unredacted()
         }
         .configurationDisplayName("المسبحة – زجاجي")
         .description("زجاجي بدون إطار: اضغط الويدجت للتسبيح بدون فتح التطبيق. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
@@ -1444,6 +1464,7 @@ struct IstighfarTransparentWidget: Widget {
                                provider: CounterIntentProvider<IstighfarTransparentConfigIntent>()) { entry in
             IstighfarWidgetView(entry: entry)
                 .widgetBackground(glass: entry.config.glassBackground)
+                .unredacted()
         }
         .configurationDisplayName("استغفر الله – زجاجي")
         .description("زجاجي بدون إطار: اضغط للعدّ بدون حد، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
@@ -1456,7 +1477,7 @@ struct IstighfarWidget: Widget {
         AppIntentConfiguration(kind: "Istighfar",
                                intent: IstighfarConfigIntent.self,
                                provider: CounterIntentProvider<IstighfarConfigIntent>()) { entry in
-            IstighfarEntryView(entry: entry)
+            IstighfarEntryView(entry: entry).unredacted()
         }
         .configurationDisplayName("استغفر الله")
         .description("اضغط الويدجت للعدّ بدون حد وبدون فتح التطبيق، والسهم للإعادة لصفر. اضغط مطولًا لتحرير اللون والخلفية الزجاجية والخيارات")
@@ -1478,7 +1499,7 @@ struct LockWidget: Widget {
         AppIntentConfiguration(kind: "LockPrayer",
                                intent: LockConfigIntent.self,
                                provider: PrayerIntentProvider<LockConfigIntent>()) { entry in
-            LockEntryView(entry: entry)
+            LockEntryView(entry: entry).unredacted()
         }
         .configurationDisplayName("الصلاة القادمة – شاشة القفل")
         .description("الصلاة القادمة ووقتها والعدّاد والتاريخ الهجري. اضغط مطولًا لتحرير الخيارات")

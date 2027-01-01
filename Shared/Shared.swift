@@ -45,8 +45,66 @@ public struct WidgetSnapshot: Codable {
 
 public enum SharedStore {
     public static let groupID = "group.com.omar.almuadhin"
+
+    /// مجموعات التطبيق التي تمنحها شهادة التوقيع فعليًا،
+    /// مقروءة من ملف التهيئة المضمّن بعد إعادة التوقيع.
+    /// شهادة عمر قد لا تمنح المجموعة الأصلية
+    /// `group.com.omar.almuadhin` (هي مسجلة لفريق آخر)،
+    /// فتستبدل أداة التوقيع مجموعة من ملفها أو تحذف
+    /// الصلاحية؛ والكود الذي يطلب الاسم الأصلي وحده لا
+    /// يجد حاوية مشتركة فيبقى الويدجت على المعاينة
+    /// الرمادية. التطبيق والامتداد يقرآن الملف نفسه
+    /// فيجدان المجموعة نفسها أيًا كان اسمها.
+    private static let profileGroupIDs: [String] = {
+        var urls: [URL] = []
+        if let u = Bundle.main.url(forResource: "embedded",
+                                    withExtension: "mobileprovision") {
+            urls.append(u)
+        }
+        // داخل الامتداد: ملف التطبيق الأب أيضًا إن وُجد
+        let parent = Bundle.main.bundleURL
+            .deletingLastPathComponent().deletingLastPathComponent()
+        urls.append(parent.appendingPathComponent("embedded.mobileprovision"))
+        for url in urls {
+            guard let data = try? Data(contentsOf: url),
+                  let text = String(data: data, encoding: .isoLatin1),
+                  let start = text.range(of: "<?xml"),
+                  let end = text.range(of: "</plist>"),
+                  let plistData = String(text[start.lowerBound..<end.upperBound])
+                      .data(using: .utf8),
+                  let obj = try? PropertyListSerialization.propertyList(
+                      from: plistData, options: [], format: nil),
+                  let dict = obj as? [String: Any],
+                  let ent = dict["Entitlements"] as? [String: Any],
+                  let groups = ent["com.apple.security.application-groups"]
+                      as? [String], !groups.isEmpty
+            else { continue }
+            return groups
+        }
+        return []
+    }()
+
+    /// أول مجموعة لها حاوية مشتركة حقيقية على هذا الجهاز:
+    /// الأصلية أولًا، ثم ما منحته الشهادة. التحقق بالحاوية
+    /// نفسها لا بالاسم، لأن تفضيلات مجموعة غير ممنوحة قد
+    /// تبدو عاملة وهي غير مشتركة فعليًا.
+    public static let resolvedGroupID: String? = {
+        for id in [groupID] + profileGroupIDs {
+            if FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier: id) != nil {
+                return id
+            }
+        }
+        return nil
+    }()
+
+    /// التخزين المشترك إن وُجدت مجموعة ممنوحة، وإلا تخزين
+    /// العملية نفسها: الويدجت يرسم بيانات محسوبة حقيقية
+    /// بدل الفراغ الرمادي، والعدّادات تعمل داخل الويدجت.
     public static var defaults: UserDefaults {
-        UserDefaults(suiteName: groupID) ?? .standard
+        if let id = resolvedGroupID,
+           let d = UserDefaults(suiteName: id) { return d }
+        return .standard
     }
     public static func save(_ s: WidgetSnapshot) {
         if let data = try? JSONEncoder().encode(s) {
