@@ -33,11 +33,36 @@ cp -R "$APP" Payload/
 find Payload -name embedded.mobileprovision -delete
 # توقيع هيكلي (ad-hoc) للامتداد ثم التطبيق: بعض أدوات التوقيع تتجاهل
 # الامتداد غير الموقّع أصلًا فما يطلع في الأدوات/شاشة القفل.
+# لازم الصلاحيات (entitlements) تكون مضمّنة في التوقيع نفسه: البناء بدون
+# توقيع يحذفها، وبعض أدوات إعادة التوقيع تقرؤها من التوقيع الأصلي وترفض
+# الملف أو تسقط مجموعة التطبيق والويدجتات إذا ما لقتها (فشل توقيع 1.58).
 # عمر يوقّع بشهادته فوقه، ولازم يفعّل توقيع الإضافات وما يغيّر معرّف التطبيق.
-codesign --force --sign - Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex
-codesign --force --sign - Payload/AlMuadhin.app
+ENT="build/almuadhin.entitlements"
+cat > "$ENT" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.omar.almuadhin</string>
+	</array>
+	<key>com.apple.developer.usernotifications.time-sensitive</key>
+	<true/>
+</dict>
+</plist>
+PLIST
+codesign --force --sign - --entitlements "$ENT" Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex
+codesign --force --sign - --entitlements "$ENT" Payload/AlMuadhin.app
 codesign --verify --deep --strict Payload/AlMuadhin.app
+# تأكد أن الصلاحيات مضمّنة فعلًا في توقيع التطبيق والامتداد قبل الضغط
+codesign -d --entitlements :- Payload/AlMuadhin.app 2>/dev/null | grep -q 'group.com.omar.almuadhin' || { echo "خطأ: صلاحيات التطبيق مو مضمّنة في التوقيع"; exit 1; }
+codesign -d --entitlements :- Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex 2>/dev/null | grep -q 'group.com.omar.almuadhin' || { echo "خطأ: صلاحيات الامتداد مو مضمّنة في التوقيع"; exit 1; }
+APP_VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/AlMuadhin.app/Info.plist)
+APP_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/AlMuadhin.app/Info.plist)
+echo "النسخة: $APP_VER ($APP_BUILD)"
 zip -qry muadhin-ios.ipa Payload
+unzip -tq muadhin-ios.ipa >/dev/null || { echo "خطأ: ملف IPA تالف بعد الضغط"; exit 1; }
 rm -rf Payload
 echo "تم: $(pwd)/muadhin-ios.ipa"
 shasum -a 256 muadhin-ios.ipa
