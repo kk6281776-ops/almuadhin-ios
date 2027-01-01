@@ -1359,11 +1359,11 @@ struct SuraView: View {
     // كاملة ويقف عند نهايتها كما هو، والعلامة ومتابعة
     // القراءة تحفظان السورة/الآية وترجعان لنفس الصفحة.
     /// خط الصفحة الكاملة أكبر من خط «كل آية لحالها» حتى تملأ
-    /// الآيات الشاشة مثل مصحف المدينة؛ زرّا الخط +/− يغيّرانه
+    /// الآيات الصفحة مثل مصحف المدينة؛ زرّا الخط +/− يغيّرانه
     /// بنفس النسبة ويُحفظ الاختيار كما هو.
     private var pageFontSize: Double {
-        isPadDevice ? min(52, max(30, padFontSize * 1.08))
-                    : min(48, max(20, fontSize * 1.18))
+        isPadDevice ? min(52, max(30, padFontSize * 1.04))
+                    : min(48, max(20, fontSize * 1.12))
     }
     private func setPageWithoutSaving(_ index: Int) {
         suppressPageSave = true
@@ -1416,26 +1416,26 @@ struct SuraView: View {
     /// الصفحة ولا تصغّرها وسط الشاشة.
     private func smallChip(_ title: String, gold: Bool) -> some View {
         Text(title)
-            .font(.system(size: fs(13), weight: gold ? .bold : .regular))
+            .font(.system(size: fs(13.5), weight: gold ? .bold : .regular))
             .foregroundColor(gold ? Theme.inkOnGold : mText)
             .lineLimit(1).minimumScaleFactor(0.65)
             .frame(maxWidth: .infinity)
-            .frame(height: 34)
+            .frame(height: 38)
             .padding(.horizontal, 6)
             .background(gold
                 ? AnyShapeStyle(LinearGradient(colors: [mAccent.opacity(0.96), Theme.goldDark],
                                                startPoint: .top, endPoint: .bottom))
                 : AnyShapeStyle(mCard))
-            .overlay(RoundedRectangle(cornerRadius: 10)
+            .overlay(RoundedRectangle(cornerRadius: 12)
                 .stroke(gold ? mAccent.opacity(0.65) : mStroke, lineWidth: 1))
-            .cornerRadius(10)
+            .cornerRadius(12)
     }
 
-    /// صفحة المصحف كامل الشاشة: شريط أدوات مدمج من سطرين
-    /// صغيرين فقط، والصفحة نفسها تملأ بقية الشاشة كلها بلا
-    /// بطاقة صغيرة وسطها وبلا فراغات كبيرة، وتمتد ورقتها خلف
-    /// الشريط السفلي العائم. التنقل بالسحب أو بزرّي أسفل
-    /// الصفحة، ورقمها ظاهر أسفلها فوق الشريط.
+    /// صفحة المصحف كبيرة أصغر قليلًا من كامل الشاشة (طلب
+    /// عمر): مكان واضح للخيارات فوقها (السور، شكل العرض،
+    /// الخط، العلامة) وتحتها (الصفحة السابقة/التالية ورقم
+    /// الصفحة)، والصفحة بينهما بهوامش صغيرة متناسقة بلا
+    /// بطاقة صغيرة وسط الشاشة وبلا فراغات كبيرة.
     private var pagesBody: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
@@ -1472,7 +1472,7 @@ struct SuraView: View {
                     }
                     .buttonStyle(.plain).frame(width: 48)
                 }
-                .padding(.horizontal, 8).padding(.top, 6)
+                .padding(.horizontal, 12).padding(.top, 10)
                 HStack(spacing: 6) {
                     Button { displayMode = "pages" } label: {
                         smallChip(state.t("📖 صفحات كاملة", "📖 Full pages"),
@@ -1518,7 +1518,7 @@ struct SuraView: View {
                     }
                     .buttonStyle(.plain).frame(width: isPadDevice ? 110 : 72)
                 }
-                .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 6)
+                .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 10)
                 ZStack(alignment: .top) {
                     if isPadDevice {
                         TabView(selection: Binding(
@@ -1544,10 +1544,10 @@ struct SuraView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            // زرّا الصفحة السابقة/التالية أسفل الصفحة فوق الشريط
-            // السفلي، صغيران لا يغطيان الآيات
-            HStack {
+                .padding(.horizontal, isPadDevice ? 16 : 12)
+                // خيارات أسفل الصفحة في مكانها الواضح: السابقة،
+                // رقم الصفحة، التالية، فوق الشريط السفلي العائم
+                HStack {
                 Button {
                     let step = isPadDevice ? 2 : 1
                     if pageIndex >= step { pageIndex -= step }
@@ -1557,7 +1557,12 @@ struct SuraView: View {
                 }
                 .buttonStyle(.plain).frame(width: isPadDevice ? 150 : 118)
                 .opacity(pageIndex > 0 ? 1 : 0.45)
-                Spacer()
+                Text(state.t("صفحة \(arabicNum(pageIndex + 1)) من \(arabicNum(MushafPages.all.count))",
+                             "Page \(arabicNum(pageIndex + 1)) of \(arabicNum(MushafPages.all.count))"))
+                    .font(.system(size: fs(13.5), weight: .bold))
+                    .foregroundColor(mMuted)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .frame(maxWidth: .infinity)
                 Button {
                     let step = isPadDevice ? 2 : 1
                     if pageIndex + step < MushafPages.all.count {
@@ -1570,7 +1575,8 @@ struct SuraView: View {
                 .buttonStyle(.plain).frame(width: isPadDevice ? 150 : 118)
                 .opacity(pageIndex + 1 < MushafPages.all.count ? 1 : 0.45)
             }
-            .padding(.horizontal, 10).padding(.bottom, 100)
+            .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 104)
+            }
             if audio.currentSura >= 1 {
                 HStack(spacing: 14) {
                     Text(state.t("🎧 \(audio.reciter.nameAr)\(audio.currentAya >= 1 ? " • الآية \(arabicNum(audio.currentAya))" : "")",
@@ -1597,7 +1603,7 @@ struct SuraView: View {
                     .stroke(Theme.gold, lineWidth: 1))
                 .cornerRadius(18)
                 .frame(maxWidth: isPadDevice ? 720 : .infinity)
-                .padding(.horizontal, 14).padding(.bottom, 142)
+                .padding(.horizontal, 14).padding(.bottom, 154)
             }
             if let toast {
                 Text(toast)
@@ -1605,7 +1611,7 @@ struct SuraView: View {
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(Color.black.opacity(0.82))
                     .cornerRadius(20)
-                    .padding(.bottom, 142)
+                    .padding(.bottom, 154)
                     .transition(.opacity)
             }
         }
@@ -1647,11 +1653,11 @@ struct SuraView: View {
         .environment(\.layoutDirection, .rightToLeft)
     }
 
-    /// صفحة كاملة الشاشة مثل مصحف المدينة: ورقة تملأ الشاشة
-    /// كلها بلا بطاقة ولا إطار ولا حشوات كبيرة، ترويسة صغيرة
-    /// (سورة/جزء)، آيات متصلة بخط كبير، ورقم الصفحة أسفلها
-    /// فوق الشريط السفلي. النص يمرّر عموديًا داخل الصفحة عند
-    /// أكبر خط فلا يُقصّ ولا يتداخل، والسحب الأفقي لقلبها.
+    /// صفحة كبيرة مثل مصحف المدينة أصغر قليلًا من كامل
+    /// الشاشة حتى يبقى مكان واضح للخيارات حولها: ترويسة
+    /// صغيرة (سورة/جزء) وآيات متصلة بخط كبير. النص يمرّر
+    /// عموديًا داخل الصفحة عند أكبر خط فلا يُقصّ ولا
+    /// يتداخل، والسحب الأفقي لقلبها.
     private func fullPageView(_ page: MushafPage) -> some View {
         let size = pageFontSize
         let first = page.items.first
@@ -1733,16 +1739,12 @@ struct SuraView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, .rightToLeft)
             }
-            Text(arabicNum(page.number))
-                .font(.system(size: fs(14), weight: .bold))
-                .foregroundColor(mMuted)
-                .frame(height: 30)
-            // الورقة تمتد خلف الشريط السفلي العائم، والنص ورقم
-            // الصفحة فوقه فلا يغطي الشريط أي آية
-            Spacer().frame(height: 96)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(mCard)
+        .overlay(RoundedRectangle(cornerRadius: 16)
+            .stroke(mAccent.opacity(0.55), lineWidth: 1.2))
+        .cornerRadius(16)
     }
 
     /// نص آيات متصل حرفيًا كما هو، كل آية رابط ضغط يشغّلها
