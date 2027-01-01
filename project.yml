@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.61"
-    CURRENT_PROJECT_VERSION: "62"
+    MARKETING_VERSION: "1.62"
+    CURRENT_PROJECT_VERSION: "63"
     TARGETED_DEVICE_FAMILY: "1,2"
 targets:
   AlMuadhin:
@@ -36,7 +36,6 @@ targets:
       path: AlMuadhin/AlMuadhin.entitlements
       properties:
         com.apple.security.application-groups: [group.com.omar.almuadhin]
-        com.apple.developer.usernotifications.time-sensitive: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.omar.almuadhin
@@ -62,7 +61,6 @@ targets:
       path: AlMuadhinWidgets/AlMuadhinWidgets.entitlements
       properties:
         com.apple.security.application-groups: [group.com.omar.almuadhin]
-        com.apple.developer.usernotifications.time-sensitive: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.omar.almuadhin.widgets

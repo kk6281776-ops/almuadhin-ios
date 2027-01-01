@@ -173,7 +173,8 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                 // «لا تنسى تحط الجوال صامت» بدون صوت حتى لا يزعج
                 // في المسجد، وبعد الأذان بنصف ساعة «لا تنسى ترجع
                 // الجوال عام» بصوت الإشعار العادي. كلاهما
-                // timeSensitive حتى لا يحجبه التركيز/الصامت.
+                // مستوى .active: يظهر منبثقًا دون صلاحية مقيدة
+                // (time-sensitive) قد ترفضها بعض شهادات التوقيع.
                 // وإن فات وقته بقليل أثناء إعادة جدولة (فتح التطبيق
                 // بعد الأذان مباشرة) يُجدول فورًا مرة واحدة بدل أن
                 // يضيع، بعلامة محفوظة حتى لا يتكرر عند كل فتح.
@@ -253,7 +254,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     private func make(id: String, date: Date, title: String, body: String,
                       sound: String?, prayerIndex: Int,
                       kind: String,
-                      interruption: UNNotificationInterruptionLevel = .timeSensitive)
+                      interruption: UNNotificationInterruptionLevel = .active)
         -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = title

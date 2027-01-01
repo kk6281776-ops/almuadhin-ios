@@ -37,6 +37,9 @@ find Payload -name embedded.mobileprovision -delete
 # توقيع يحذفها، وبعض أدوات إعادة التوقيع تقرؤها من التوقيع الأصلي وترفض
 # الملف أو تسقط مجموعة التطبيق والويدجتات إذا ما لقتها (فشل توقيع 1.58).
 # عمر يوقّع بشهادته فوقه، ولازم يفعّل توقيع الإضافات وما يغيّر معرّف التطبيق.
+# لا تضف صلاحية الإشعارات الحساسة للوقت (time-sensitive): صلاحية مقيدة
+# لا تمنحها كل الشهادات/الملفات، وبقاؤها في التوقيع أسقط توقيع 1.61
+# عند عمر عند 70٪ بإحدى شهاداته. الإشعارات بمستوى .active بلا صلاحية.
 ENT="build/almuadhin.entitlements"
 cat > "$ENT" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -47,8 +50,6 @@ cat > "$ENT" <<'PLIST'
 	<array>
 		<string>group.com.omar.almuadhin</string>
 	</array>
-	<key>com.apple.developer.usernotifications.time-sensitive</key>
-	<true/>
 </dict>
 </plist>
 PLIST
@@ -58,6 +59,9 @@ codesign --verify --deep --strict Payload/AlMuadhin.app
 # تأكد أن الصلاحيات مضمّنة فعلًا في توقيع التطبيق والامتداد قبل الضغط
 codesign -d --entitlements :- Payload/AlMuadhin.app 2>/dev/null | grep -q 'group.com.omar.almuadhin' || { echo "خطأ: صلاحيات التطبيق مو مضمّنة في التوقيع"; exit 1; }
 codesign -d --entitlements :- Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex 2>/dev/null | grep -q 'group.com.omar.almuadhin' || { echo "خطأ: صلاحيات الامتداد مو مضمّنة في التوقيع"; exit 1; }
+# تأكد أن الصلاحية المقيدة غير موجودة في توقيع التطبيق ولا الامتداد
+if codesign -d --entitlements :- Payload/AlMuadhin.app 2>/dev/null | grep -q 'time-sensitive'; then echo "خطأ: صلاحية time-sensitive موجودة في التطبيق"; exit 1; fi
+if codesign -d --entitlements :- Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex 2>/dev/null | grep -q 'time-sensitive'; then echo "خطأ: صلاحية time-sensitive موجودة في الامتداد"; exit 1; fi
 APP_VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/AlMuadhin.app/Info.plist)
 APP_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/AlMuadhin.app/Info.plist)
 echo "النسخة: $APP_VER ($APP_BUILD)"
