@@ -55,7 +55,15 @@ cat > "$ENT" <<'PLIST'
 PLIST
 codesign --force --sign - --entitlements "$ENT" Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex
 codesign --force --sign - --entitlements "$ENT" Payload/AlMuadhin.app
+codesign --verify --strict Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex
 codesign --verify --deep --strict Payload/AlMuadhin.app
+# نسخة الامتداد لازم تطابق نسخة التطبيق، وإلا اختفت الويدجتات بعد التثبيت
+EXT_VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex/Info.plist)
+EXT_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex/Info.plist)
+APP_VER0=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/AlMuadhin.app/Info.plist)
+APP_BUILD0=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/AlMuadhin.app/Info.plist)
+[ "$EXT_VER" = "$APP_VER0" ] && [ "$EXT_BUILD" = "$APP_BUILD0" ] || { echo "خطأ: نسخة الامتداد $EXT_VER ($EXT_BUILD) لا تطابق التطبيق $APP_VER0 ($APP_BUILD0)"; exit 1; }
+test -f Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex/_CodeSignature/CodeResources || { echo "خطأ: توقيع الامتداد ناقص"; exit 1; }
 # تأكد أن الصلاحيات مضمّنة فعلًا في توقيع التطبيق والامتداد قبل الضغط
 codesign -d --entitlements :- Payload/AlMuadhin.app 2>/dev/null | grep -q 'group.com.omar.almuadhin' || { echo "خطأ: صلاحيات التطبيق مو مضمّنة في التوقيع"; exit 1; }
 codesign -d --entitlements :- Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex 2>/dev/null | grep -q 'group.com.omar.almuadhin' || { echo "خطأ: صلاحيات الامتداد مو مضمّنة في التوقيع"; exit 1; }
