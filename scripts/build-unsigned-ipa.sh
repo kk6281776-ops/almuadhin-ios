@@ -31,30 +31,18 @@ rm -rf Payload muadhin-ios.ipa
 mkdir Payload
 cp -R "$APP" Payload/
 find Payload -name embedded.mobileprovision -delete
-# توقيع هيكلي (ad-hoc) للامتداد ثم التطبيق: بعض أدوات التوقيع تتجاهل
-# الامتداد غير الموقّع أصلًا فما يطلع في الأدوات/شاشة القفل.
-# لازم الصلاحيات (entitlements) تكون مضمّنة في التوقيع نفسه: البناء بدون
-# توقيع يحذفها، وبعض أدوات إعادة التوقيع تقرؤها من التوقيع الأصلي وترفض
-# الملف أو تسقط مجموعة التطبيق والويدجتات إذا ما لقتها (فشل توقيع 1.58).
-# عمر يوقّع بشهادته فوقه، ولازم يفعّل توقيع الإضافات وما يغيّر معرّف التطبيق.
-# لا تضف صلاحية الإشعارات الحساسة للوقت (time-sensitive): صلاحية مقيدة
-# لا تمنحها كل الشهادات/الملفات، وبقاؤها في التوقيع أسقط توقيع 1.61
-# عند عمر عند 70٪ بإحدى شهاداته. الإشعارات بمستوى .active بلا صلاحية.
-ENT="build/almuadhin.entitlements"
-cat > "$ENT" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>com.apple.security.application-groups</key>
-	<array>
-		<string>group.com.omar.almuadhin</string>
-	</array>
-</dict>
-</plist>
-PLIST
-codesign --force --sign - --entitlements "$ENT" Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex
-codesign --force --sign - --entitlements "$ENT" Payload/AlMuadhin.app
+# توقيع هيكلي (ad-hoc) للامتداد ثم التطبيق، بلا أي صلاحيات
+# (entitlements) مضمّنة: هذه بنية ما قبل 1.59 التي كانت تثبّت
+# فوق النسخة القديمة عاديًا والويدجتات ظاهرة عند عمر.
+# لا تضمّن صلاحية مجموعة التطبيق ولا time-sensitive في التوقيع:
+# تضمين المجموعة منذ 1.59 جعل أداة إعادة التوقيع بشهادة عمر
+# تحاول الحفاظ على مجموعة ليست في ملف شهادتها، فتغيّر مسار
+# التوقيع عن النسخة المثبتة (لزم حذف القديم) ولم يُسجَّل
+# الامتداد (اختفت الويدجتات). أداة التوقيع تضيف صلاحيات ملف
+# الشهادة نفسها. عمر يوقّع بنفس شهادته التي كانت تثبّت عادي،
+# ويفعّل توقيع الإضافات، ولا يغيّر معرّف التطبيق.
+codesign --force --sign - Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex
+codesign --force --sign - Payload/AlMuadhin.app
 codesign --verify --strict Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex
 codesign --verify --deep --strict Payload/AlMuadhin.app
 # نسخة الامتداد لازم تطابق نسخة التطبيق، وإلا اختفت الويدجتات بعد التثبيت
@@ -64,12 +52,11 @@ APP_VER0=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payloa
 APP_BUILD0=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/AlMuadhin.app/Info.plist)
 [ "$EXT_VER" = "$APP_VER0" ] && [ "$EXT_BUILD" = "$APP_BUILD0" ] || { echo "خطأ: نسخة الامتداد $EXT_VER ($EXT_BUILD) لا تطابق التطبيق $APP_VER0 ($APP_BUILD0)"; exit 1; }
 test -f Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex/_CodeSignature/CodeResources || { echo "خطأ: توقيع الامتداد ناقص"; exit 1; }
-# تأكد أن الصلاحيات مضمّنة فعلًا في توقيع التطبيق والامتداد قبل الضغط
-codesign -d --entitlements :- Payload/AlMuadhin.app 2>/dev/null | grep -q 'group.com.omar.almuadhin' || { echo "خطأ: صلاحيات التطبيق مو مضمّنة في التوقيع"; exit 1; }
-codesign -d --entitlements :- Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex 2>/dev/null | grep -q 'group.com.omar.almuadhin' || { echo "خطأ: صلاحيات الامتداد مو مضمّنة في التوقيع"; exit 1; }
-# تأكد أن الصلاحية المقيدة غير موجودة في توقيع التطبيق ولا الامتداد
-if codesign -d --entitlements :- Payload/AlMuadhin.app 2>/dev/null | grep -q 'time-sensitive'; then echo "خطأ: صلاحية time-sensitive موجودة في التطبيق"; exit 1; fi
-if codesign -d --entitlements :- Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex 2>/dev/null | grep -q 'time-sensitive'; then echo "خطأ: صلاحية time-sensitive موجودة في الامتداد"; exit 1; fi
+# تأكد أن لا صلاحيات مضمّنة في توقيع التطبيق ولا الامتداد
+for B in Payload/AlMuadhin.app Payload/AlMuadhin.app/PlugIns/AlMuadhinWidgets.appex; do
+  if codesign -d --entitlements :- "$B" 2>/dev/null | grep -q 'application-groups'; then echo "خطأ: مجموعة التطبيق مضمّنة في توقيع $B"; exit 1; fi
+  if codesign -d --entitlements :- "$B" 2>/dev/null | grep -q 'time-sensitive'; then echo "خطأ: صلاحية time-sensitive موجودة في $B"; exit 1; fi
+done
 APP_VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/AlMuadhin.app/Info.plist)
 APP_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/AlMuadhin.app/Info.plist)
 echo "النسخة: $APP_VER ($APP_BUILD)"
