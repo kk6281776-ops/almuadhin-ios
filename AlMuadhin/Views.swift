@@ -1060,6 +1060,14 @@ struct SuraView: View {
     @AppStorage("mushafDisplayMode") private var displayMode = "pages"
     @State private var pageIndex: Int
     @State private var suppressPageSave = false
+    /// الآية المضغوطة في الصفحة الكاملة بانتظار اختيار عمر:
+    /// «علامة» تحفظ موضعه عليها، أو «سماع الآية صوت» تشغّلها
+    /// كاملة وتقف عند نهايتها وعند خروج التطبيق.
+    @State private var ayaChoice: AyaChoice?
+    private struct AyaChoice: Equatable {
+        let sura: Int
+        let aya: Int
+    }
     @ObservedObject private var audio = AudioMushafPlayer.shared
 
     init(sura: Sura, initialAya: Int = 1, fontSize: Binding<Double>,
@@ -1355,9 +1363,10 @@ struct SuraView: View {
     // والتنقل بالسحب. آيفون صفحة واحدة، وآيباد صفحتان جنب
     // بعض. الترقيم ثابت من بيانات الآيات (MushafPages) ولا
     // يتغير بحجم الخط: الخط محفوظ، والأكبر يمرّر داخل
-    // الصفحة نفسها بلا قصّ ولا تداخل. ضغط الآية يشغّلها
-    // كاملة ويقف عند نهايتها كما هو، والعلامة ومتابعة
-    // القراءة تحفظان السورة/الآية وترجعان لنفس الصفحة.
+    // الصفحة نفسها بلا قصّ ولا تداخل. ضغط الآية يخيّر عمر
+    // «علامة» تحفظ موضعه عليها أو «سماع الآية صوت» تشغّلها
+    // كاملة وتقف عند نهايتها وعند خروج التطبيق، والعلامة
+    // ومتابعة القراءة تحفظان السورة/الآية وترجعان لنفس الصفحة.
     /// خط الصفحة الكاملة أكبر من خط «كل آية لحالها» حتى تملأ
     /// الآيات الصفحة مثل مصحف المدينة؛ زرّا الخط +/− يغيّرانه
     /// بنفس النسبة ويُحفظ الاختيار كما هو.
@@ -1380,16 +1389,116 @@ struct SuraView: View {
         currentAya = first.aya
         saveLast(sura: first.sura, aya: first.aya)
     }
+    /// ضغط الآية في الصفحة الكاملة يخيّر عمر: «علامة» أو
+    /// «سماع الآية صوت»، ولا يحفظ ولا يشغّل شيئًا قبل اختياره.
     private func tapAya(sura n: Int, aya: Int) {
-        pendingSaveWork?.cancel(); pendingSaveWork = nil; pendingSave = nil
-        suraNum = n
-        saveLast(sura: n, aya: aya)
-        if audio.currentSura == n && audio.currentAya == aya
-            && audio.isPlaying {
-            audio.toggle(english: state.english)
-        } else {
-            audio.play(sura: n, fromAya: aya, english: state.english)
+        withAnimation(.easeOut(duration: 0.2)) {
+            ayaChoice = AyaChoice(sura: n, aya: aya)
         }
+    }
+    /// «علامة»: تحفظ موضعه على الآية المضغوطة نفسها
+    /// (العلامة ومتابعة القراءة)، وترجع لها من زر العلامة.
+    private func chooseBookmark(_ choice: AyaChoice) {
+        ayaChoice = nil
+        pendingSaveWork?.cancel(); pendingSaveWork = nil; pendingSave = nil
+        suraNum = choice.sura
+        bookmarkSura = choice.sura
+        bookmarkAya = choice.aya
+        saveLast(sura: choice.sura, aya: choice.aya)
+        let page = MushafPages.pageIndex(sura: choice.sura,
+                                         aya: choice.aya) + 1
+        showToast(state.t("حُفظت العلامة: سورة \(suraName(choice.sura))، الآية \(arabicNum(choice.aya))، صفحة \(arabicNum(page))",
+                          "Bookmark saved: Surah \(suraName(choice.sura)), ayah \(arabicNum(choice.aya)), page \(arabicNum(page))"))
+    }
+    /// «سماع الآية صوت»: تشغّل الآية وحدها كاملة من أولها،
+    /// وتقف عند نهايتها وعند خروج التطبيق (وضع الآية الواحدة
+    /// في AudioMushafPlayer كما هو)، بثًّا بلا تنزيل ولا تخمين.
+    private func chooseListen(_ choice: AyaChoice) {
+        ayaChoice = nil
+        pendingSaveWork?.cancel(); pendingSaveWork = nil; pendingSave = nil
+        suraNum = choice.sura
+        saveLast(sura: choice.sura, aya: choice.aya)
+        audio.play(sura: choice.sura, fromAya: choice.aya,
+                   english: state.english)
+    }
+    /// نافذة الاختيار فوق الصفحة الكاملة: عنوانها السورة
+    /// والآية المضغوطة، وزرّان كبيران «علامة» و«سماع الآية
+    /// صوت» وإلغاء، والضغط خارجها يلغي دون حفظ ولا تشغيل.
+    private func ayaChoiceDialog(_ choice: AyaChoice) -> some View {
+        ZStack {
+            Color.black.opacity(0.38)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        ayaChoice = nil
+                    }
+                }
+            VStack(spacing: 10) {
+                Text(state.t("سورة \(suraName(choice.sura)) • الآية \(arabicNum(choice.aya))",
+                             "Surah \(suraName(choice.sura)) • Ayah \(arabicNum(choice.aya))"))
+                    .font(.system(size: fs(18), weight: .bold))
+                    .foregroundColor(mText)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity)
+                Button { chooseBookmark(choice) } label: {
+                    Text(state.t("🔖 علامة", "🔖 Bookmark"))
+                        .font(.system(size: fs(17), weight: .bold))
+                        .foregroundColor(Theme.inkOnGold)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                        .background(LinearGradient(
+                            colors: [mAccent.opacity(0.96), Theme.goldDark],
+                            startPoint: .top, endPoint: .bottom))
+                        .overlay(RoundedRectangle(cornerRadius: 14)
+                            .stroke(mAccent.opacity(0.65), lineWidth: 1))
+                        .cornerRadius(14)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(state.t("علامة", "Bookmark"))
+                Button { chooseListen(choice) } label: {
+                    Text(state.t("🎧 سماع الآية صوت",
+                                 "🎧 Listen to the ayah"))
+                        .font(.system(size: fs(17), weight: .bold))
+                        .foregroundColor(mText)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                        .background(mCard)
+                        .overlay(RoundedRectangle(cornerRadius: 14)
+                            .stroke(mAccent.opacity(0.65), lineWidth: 1))
+                        .cornerRadius(14)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(state.t("سماع الآية صوت",
+                                            "Listen to the ayah"))
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        ayaChoice = nil
+                    }
+                } label: {
+                    Text(state.t("إلغاء", "Cancel"))
+                        .font(.system(size: fs(16)))
+                        .foregroundColor(mMuted)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(18)
+            .frame(maxWidth: 460)
+            .background(mBg)
+            .overlay(RoundedRectangle(cornerRadius: 20)
+                .stroke(mStroke, lineWidth: 1))
+            .cornerRadius(20)
+            .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
+            .padding(.horizontal, 20)
+            .contentShape(Rectangle())
+            .onTapGesture { }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
     private var bookmarkIsCurrent: Bool {
         bookmarkSura == suraNum && bookmarkAya == currentAya
@@ -1614,9 +1723,13 @@ struct SuraView: View {
                     .padding(.bottom, 154)
                     .transition(.opacity)
             }
+            if let ayaChoice {
+                ayaChoiceDialog(ayaChoice)
+            }
         }
         .background(mBg)
         .navigationBarHidden(true)
+        .animation(.easeOut(duration: 0.2), value: ayaChoice)
         .onAppear {
             // الفتح والتبديل من «كل آية لحالها» يرجعان لنفس
             // صفحة الموضع الحالي دون مسح متابعة القراءة
@@ -1624,7 +1737,10 @@ struct SuraView: View {
             setPageWithoutSaving(
                 MushafPages.pageIndex(sura: suraNum, aya: currentAya))
         }
-        .onDisappear { flushPendingSave() }
+        .onDisappear {
+            ayaChoice = nil
+            flushPendingSave()
+        }
     }
 
     /// انتشار آيباد: الصفحة اليمنى أولًا ثم اليسرى، بالنص
@@ -1747,9 +1863,10 @@ struct SuraView: View {
         .cornerRadius(16)
     }
 
-    /// نص آيات متصل حرفيًا كما هو، كل آية رابط ضغط يشغّلها
-    /// وحدها، ورقمها داخل علامة ۝ بلون التمييز. العلامة
-    /// المرجعية مظللة، والآية المشغّلة مظللة بلون آخر.
+    /// نص آيات متصل حرفيًا كما هو، كل آية رابط ضغط يفتح
+    /// اختيار «علامة / سماع الآية صوت»، ورقمها داخل علامة ۝
+    /// بلون التمييز. الآية المضغوطة مظللة أثناء الاختيار،
+    /// والعلامة المرجعية مظللة، والمشغّلة مظللة بلون آخر.
     private func continuousText(sura n: Int, ayas: [Int],
                                 size: Double) -> AttributedString {
         var out = AttributedString()
@@ -1758,10 +1875,13 @@ struct SuraView: View {
             let isPlaying = audio.currentSura == n
                 && audio.currentAya == aya && audio.isPlaying
             let isBookmark = bookmarkSura == n && bookmarkAya == aya
+            let isChosen = ayaChoice?.sura == n && ayaChoice?.aya == aya
             var run = AttributedString(verses[aya - 1])
             run.font = mushafFont(size)
             run.foregroundColor = mText
-            if isPlaying {
+            if isChosen {
+                run.backgroundColor = mAccent.opacity(0.45)
+            } else if isPlaying {
                 run.backgroundColor = Theme.soft.opacity(0.65)
             } else if isBookmark {
                 run.backgroundColor = mAccent.opacity(0.30)
@@ -1771,7 +1891,9 @@ struct SuraView: View {
             var marker = AttributedString(" ۝\(arabicNum(aya)) ")
             marker.font = mushafFont(size * 0.72)
             marker.foregroundColor = mAccent
-            if isPlaying {
+            if isChosen {
+                marker.backgroundColor = mAccent.opacity(0.45)
+            } else if isPlaying {
                 marker.backgroundColor = Theme.soft.opacity(0.65)
             } else if isBookmark {
                 marker.backgroundColor = mAccent.opacity(0.30)
